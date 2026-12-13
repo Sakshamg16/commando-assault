@@ -1,5 +1,31 @@
 # Standalone game verification
 
+## Campaign and animation update · 13 December 2026
+
+All 120 tests passed with `npm test`. The static check validated 27 JavaScript modules, 21 images and 274 atlas cells. The [front tests](../tests/fronts.test.mjs) cover patrol warnings, repeated bosses, the early countdown, simultaneous losses, planted feet and music across lanes.
+
+The first boss normally arrives at 2:30. If the last enemy HQ falls first, the countdown shortens to at most six seconds. Later arrivals use the same mission boss on an available front and gain 5% health per arrival, up to 10%. The player still needs to defeat the first boss and destroy every enemy HQ.
+
+| Mission | Exclusive patrol | Regular health bars lost | Player HP lost in boss fight | Boss clear time |
+| --- | --- | ---: | ---: | ---: |
+| Grassland Front | Meadow Hornet | 4.07 | 28.5 | 8.2 s |
+| Frozen Front | Rime Owl | 5.01 | 36.3 | 11.7 s |
+| Military Complex | Vault Eye | 5.35 | 120.7 | 15.5 s |
+| Volcanic Siege | Ash Drake | 6.25 | 153.6 | 24.6 s |
+| The Last Stronghold | Oni Watcher | 8.09 | 397.9 | 30.3 s |
+
+The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. The table reports mean cumulative damage in health bars, including health restored by supplies and respawns. Active dodging cleared 20/20 missions. The same policy without dodging cleared 15/20.
+
+The last two columns come from [isolated boss fights](../scripts/boss-balance.mjs) on 24 seeds per boss with a 500 HP commando. Reading warnings and aiming at exposed weak points cleared 120/120 fights. The simpler strategy cleared 96/120, losing every Samurai fight. Army support can shorten encounters in the campaign, so individual fights can depart from this progression.
+
+The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 10/10 on Regular and 6/10 on Veteran. It lost both Veteran attempts at Military Complex and one each at Volcanic Siege and The Last Stronghold. All five solo and five unattended Regular runs ended in defeat. The results measure these scripted strategies and seeds. Human difficulty still needs playtesting.
+
+Chromium exercised deployment, all five boss themes, mute, pause, resume and victory. A quick press and release between frames fired once. Two rapid jump presses climbed one front. A separate check rendered 1,950 combat frames across all five missions with both commandos and reduced motion on and off. The instrumented drawing calls had finite coordinates and the canvas state stack balanced after each frame. The four README images are staged encounters captured directly from the game renderer.
+
+The grassland march gives way to half-time chimes, metallic percussion, galloping toms and a final reed and war drum theme. Upper lanes add melodic lines without restarting the track. Five stereo renders at 44.1 kHz with maximum music and effects settings, sustained fire, explosions and boss cues had no clipped samples. Device playback and other browsers remain untested.
+
+## Earlier December checks
+
 The local release uses browser ES modules, Canvas 2D and Web Audio. Its server and checks use Node's standard library. The browser loaded Mission 1 from the local menu and deployed its opening 17-unit wave with Space. A separate HTTP check compared every served game file with the checkout and confirmed that a malformed URL and a missing asset both leave the server able to serve the menu.
 
 The balance suite runs the same 60 Hz combat simulation as the browser. On each of the five missions, it drives the commando through movement, front changes, aiming, firing, collecting supplies and dispatching reinforcements. Seeds 42 and 91 are reused on every difficulty. Each mission also has a Regular solo run and a Regular unattended run that buys one opening wave and spends the rest of the mission idle. All runs start with normal mission resources.

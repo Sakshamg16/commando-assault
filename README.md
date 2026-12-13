@@ -1,24 +1,30 @@
 # Commando Assault
 
-An unofficial fan game inspired by *Commando Assault*, the Flash game on Miniclip. Across five side-scrolling missions, you fight alongside the troops you deploy, collect weapons and push through enemy towers to destroy their headquarters and defeat each mission’s boss. This version runs in a desktop browser with new sprites, music and sound effects.
+Dodge the Sling Raider’s ice spikes, call in a wave of tanks and break through to the last stronghold. This unofficial fan game takes inspiration from *Commando Assault* on Miniclip. Each of the five missions has its own patrol, boss and original score that changes as you fight.
 
-| Volcanic Siege | Warlord Samurai |
+| Grassland Front · Armored Helicopter | Frozen Front · Sling Raider |
 | :---: | :---: |
-| [![The commando and allied gunships fire on a rocket tower against a volcanic sunset.][siege]][siege] | [![The horned Warlord Samurai hovers above allied infantry and tanks in the snow.][samurai]][samurai] |
+| [![A tank and a fighter cover the commando as a helicopter and a Meadow Hornet close in at sunset.][grass]][grass] | [![The commando leaps over an ice spike and fires a lightning beam at the Sling Raider under a Rime Owl.][ice]][ice] |
+| **Volcanic Siege · Hell Bearer** | **The Last Stronghold · Warlord Samurai** |
+| [![Hell Bearer and an Ash Drake rain fire on a column of armored vehicles as a volcano erupts.][siege]][siege] | [![The Warlord Samurai fires a sweeping arc of glowing orbs over the snow beside an Oni Watcher.][samurai]][samurai] |
 
+[grass]: docs/screenshots/grassland-front.webp
+[ice]: docs/screenshots/frozen-front.webp
 [siege]: docs/screenshots/volcanic-siege.webp
 [samurai]: docs/screenshots/warlord-samurai.webp
 
 ## Play locally
 
-Install [Node.js](https://nodejs.org/) 20.11 or newer, then run:
+With [Node.js](https://nodejs.org/) 20.11 or newer installed, run these commands in a terminal.
 
 ```sh
-git clone https://github.com/Sakshamg16/commando-assualt.git commando-assault
+git clone https://github.com/Sakshamg16/commando-assault.git
 cd commando-assault
 npm start
 ```
 
-Open [the game](http://127.0.0.1:4173/) and select **Deploy to the front**. Use **A/D** to move, **W** to jump, the **mouse** to aim and fire, and **Space** to send the full highlighted wave to every front for one price. The in-game **How to Play** menu lists the other controls.
+Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy to the front**. Use **A/D** to move, **W** to jump and the **mouse** to aim and fire. Double-tap **W** or **S** to change fronts. Press **Space** to send the highlighted wave to every front for one price.
+
+Destroy all enemy headquarters and defeat the mission boss to advance. For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
 
 [MIT License](LICENSE) · [Contributing](CONTRIBUTING.md)
