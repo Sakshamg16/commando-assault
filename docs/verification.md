@@ -1,12 +1,28 @@
 # Standalone game verification
 
-## Boss attacks, campaign music and army support · 13 December 2026
+## Five mission playthroughs, boss attacks and battle music · 13 December 2026
 
-All 135 tests passed with `npm test`. The static check validated 33 JavaScript modules, 21 images and 274 atlas cells. The [combat tests](../tests/combat-pressure.test.mjs) cover every front, all seven follow-up moves, patrol effects, mounted firing and planted hooves.
+All 142 tests passed with `npm test`. The static check validated 33 JavaScript modules, 21 images and 274 atlas cells. The [combat tests](../tests/combat-pressure.test.mjs) cover every front, all seven follow-up moves, patrol effects, mounted firing and planted hooves.
 
 Gold armor accounts for 25% of each enemy HQ and 48% of each boss. Commando damage counts toward the breach from the first hit. Troops can deal the finishing blow once the gold is gone. Their siege damage falls when the commando leaves. A concentrated allied volley can remove at most 4.8% of a boss’s maximum health. This allowance replenishes at 2.7% per second.
 
 The first boss normally arrives at 2:30. If the last enemy HQ falls first, the countdown shortens to at most six seconds. Later arrivals use the same mission boss on an available front and gain 5% health per arrival, up to 10%. Victory requires the first boss and every enemy HQ to fall.
+
+When a boss falls, the next commando hit on an enemy HQ with living troops on that front starts a 15-second double damage bonus against HQs. A bugle and a gold timer signal the opening. Changing fronts before that first hit costs no time on the bonus. A fallen commando can also regroup behind a friendly tower already passed on a supported front. An enemy breakthrough can cut off that route.
+
+### Browser playthroughs
+
+Two passes through all five missions used Regular difficulty in Practice mode in Chromium, with scripted keyboard and pointer events. Both used the normal boss timer, health, money and reinforcements. The second pass included changes to movement, weapon selection and aim as well as the game changes. The times below measure each entire mission in game time.
+
+| Mission | First run | Replay | Lives left on replay |
+| --- | ---: | ---: | ---: |
+| Grassland Front | Victory 3:33 | Victory 3:13 | 3 |
+| Frozen Front | Victory 4:28 | Victory 3:44 | 3 |
+| Military Complex | Victory 4:06 | Victory 4:30 | 2 |
+| Volcanic Siege | Defeat 6:39 | Victory 4:41 | 3 |
+| The Last Stronghold | Defeat 5:24 | Victory 3:09 | 2 |
+
+The first runs on Volcanic Siege and The Last Stronghold stalled at the HQ after the first boss died. On the replay, the Terminator brought down Hell Bearer in about seven seconds. That prompted a new heat shield. In a follow-up with the same weapon, the fight lasted about 15 seconds and Hell Bearer launched three volleys. The replay results above predate the shield, final Military Complex tuning and the requirement for allied troops to activate the HQ bonus and forward respawn. The balance checks below use the final rules.
 
 ### Where attacks begin
 
@@ -17,9 +33,9 @@ Watch the helicopter’s rotor for the gust, Doomtraxx’s alternating barrels f
 ### What to watch for
 
 - Jump the Armored Helicopter’s rotor wash after the grenades. It can push you back into the formation.
-- Jump Sling Raider’s ground spikes, then duck the ice beam or move between the falling icicles.
+- Watch the second mark change sides between volleys. Jump Sling Raider’s ground spikes, then duck the ice beam or move between the falling icicles.
 - Watch for Doomtraxx’s returning shockwave or a high EMP pulse that can stall vehicles.
-- Hell Bearer ignites the vents from the outside in. Jump as the new fire waves spread out.
+- Hell Bearer ignites the vents from the outside in. Jump as the fire waves spread out. Explosions do less damage against the flaming shield. Aim for the jaw or wait for the shield to fade.
 - During the Warlord Samurai’s second phase, move between the blades or hit the glowing core during the warning to cancel the strike.
 
 Bosses can return fire for 2.4 seconds after a long-range hit. The retreat test starts the commando 105 pixels beyond each boss’s nominal range, fires while backing up, and checks for a response on the same front. All five bosses respond. Before the fix, this tactic defeated the first two bosses without either attacking.
@@ -28,17 +44,17 @@ Bosses can return fire for 2.4 seconds after a long-range hit. The retreat test 
 
 | Mission | Patrol attack | Regular health bars lost | HP lost to boss, basic | HP lost to boss, reactive | Reactive clear time |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Grassland Front | Meadow Hornet drops shootable pods | 4.97 | 139 | 59.3 | 10.3 s |
-| Frozen Front | Rime Owl slows movement | 6.04 | 351.1 | 91 | 14.2 s |
-| Military Complex | Vault Eye stalls vehicles | 6.50 | 353.6 | 191.5 | 18 s |
-| Volcanic Siege | Ash Drake fires bouncing coals | 6.86 | 481.4 | 207.9 | 27.9 s |
-| The Last Stronghold | Oni Watcher throws returning discs | 7.80 | 500 | 397.9 | 30.3 s |
+| Grassland Front | Meadow Hornet drops shootable pods | 4.99 | 139 | 59.3 | 10.3 s |
+| Frozen Front | Rime Owl slows movement | 6.06 | 383 | 95.7 | 15.1 s |
+| Military Complex | Vault Eye fans out three pulses. The center pulse can strike two targets. | 6.45 | 395 | 193.2 | 19.2 s |
+| Volcanic Siege | Ash Drake fires bouncing coals | 6.94 | 481.4 | 207.9 | 27.9 s |
+| The Last Stronghold | Oni Watcher throws returning discs | 7.82 | 500 | 397.9 | 30.3 s |
 
-The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. Health bars measure mean cumulative player damage over a mission, including health restored by supplies and respawns. The driver with evasive movement cleared 20/20 missions. With evasive movement disabled, the driver cleared 15/20. On Volcanic Siege it won four times with evasion and once without it.
+The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. Health bars measure mean cumulative player damage over a mission, including health restored by supplies and respawns. The driver with evasive movement cleared 20/20 missions. With evasive movement disabled, the driver cleared 10/20. On Volcanic Siege it won four times with evasion and once without it.
 
 The last three columns measure player health lost and encounter length in [isolated boss fights](../scripts/boss-balance.mjs). The two strategies use the same 500 HP commando and the same 24 seeds per boss. Timing and health loss can vary in the campaign because allies and earned equipment change the fight. Reading warnings and aiming at exposed weak points cleared 120/120 fights. The basic strategy cleared 81/120, including nine Hell Bearer fights and no Samurai fights.
 
-The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 10/10 on Regular and 6/10 on Veteran. Every win met the commando damage requirement for each HQ and the mission boss. All five solo and five unattended Regular runs ended in defeat. These results describe the scripted strategies and seeds. Human difficulty still needs playtesting.
+The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 10/10 on Regular and 4/10 on Veteran. Every win met the commando damage requirement for each HQ and the mission boss. All five solo and five unattended Regular runs ended in defeat. These results describe the scripted strategies and seeds. Human difficulty still needs playtesting.
 
 ### Browser and audio
 
@@ -54,7 +70,7 @@ Each [mission score](../dist/score.js) runs for 64 bars before repeating. Web Au
 | Volcanic Siege | 152 | Galloping strings and drums with a brass melody |
 | The Last Stronghold | 126 | Flute calls over a five-stroke taiko pattern and plucked strings |
 
-Changing fronts adds parts without restarting the music. Approaching a fort brings in heavier drums and brass. Each boss has a separate theme that intensifies at half health. Five stereo renders at 44.1 kHz with maximum music and effects settings, sustained fire, explosions and boss cues had no clipped samples. Device playback and other browsers remain untested.
+Changing fronts adds parts without restarting the music. Approaching a fort brings in heavier drums and brass. Each boss has a separate theme that intensifies at half health. Sustained fire and overlapping explosions fade back during boss warnings so the warning and the music stay audible. Five stereo renders at 44.1 kHz with maximum music and effects settings, sustained fire, explosions and boss cues had no clipped samples. Device playback and other browsers remain untested.
 
 ## Earlier December checks
 

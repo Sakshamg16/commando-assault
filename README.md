@@ -6,7 +6,7 @@ When Sling Raider curls its tail, get ready to jump. Dodge the ice volley and ca
 | :---: | :---: |
 | [![A tank and a fighter cover the commando as a helicopter and a Meadow Hornet close in at sunset.][grass]][grass] | [![The commando leaps over a cluster of ice crystals and fires a lightning beam at the Sling Raider under a Rime Owl.][ice]][ice] |
 | **Volcanic Siege · Hell Bearer** | **The Last Stronghold · Warlord Samurai** |
-| [![Hell Bearer and an Ash Drake rain fire on a column of armored vehicles as a volcano erupts.][siege]][siege] | [![The Warlord Samurai fires a sweeping arc of glowing orbs over the snow beside an Oni Watcher.][samurai]][samurai] |
+| [![Hell Bearer wraps its wings in flame as the commando aims for the gap at its jaw over a volcanic battlefield.][siege]][siege] | [![The Warlord Samurai fires a sweeping arc of glowing orbs over the snow beside an Oni Watcher.][samurai]][samurai] |
 
 [grass]: docs/screenshots/grassland-front.webp
 [ice]: docs/screenshots/frozen-front.webp
@@ -26,6 +26,8 @@ npm start
 Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy to the front**. Use **A/D** to move, **W** to jump and the **mouse** to aim and fire. Double-tap **W** or **S** to change fronts. Press **Space** to send the highlighted wave to every front for one price.
 
 Destroy all enemy headquarters and defeat the mission boss to advance. Only your commando can strip the **gold armor** on their health bars. Your hits count from the start, so allies can finish a fight after you break the armor. A gold **!** on the map marks an HQ waiting for you.
+
+After you beat a boss, hit an HQ with troops on that front to start **15 seconds of double HQ damage** for your commando. Listen for the bugle and watch the gold timer.
 
 For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
 
