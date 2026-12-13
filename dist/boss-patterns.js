@@ -1,3 +1,4 @@
+import {advanceCasts,tailPose} from './boss-motion.js';
 // World-space marks drive both the warning art and the hit tests.
 import {beginCounter} from './countermoves.js';
 import {WORLD_WIDTH} from './data.js';
@@ -10,7 +11,7 @@ const settings={
 };
 
 export function startBossPattern(boss,kind){
- if(settings[kind])boss.patternFight={kind,stage:'approach',timer:.75,beat:0,marks:[],hit:new Set()};
+ if(settings[kind])boss.patternFight={kind,stage:'approach',timer:.75,beat:0,marks:[],casts:[],hit:new Set()};
 }
 
 // The siege bosses shelter from troop volleys between recovery windows.
@@ -66,6 +67,7 @@ function ignite(g,e,s){
 }
 function arm(g,e,s,t){
  const dir=t.x>=e.x?1:-1;
+ s.elapsed=s.sent=s.restAge=0;
  e.facing=dir;s.shot=0;s.hit.clear();s.mark=clamp(t.x,80,WORLD_WIDTH-80);
  s.stage='warn';s.timer=settings[s.kind].windup;s.beat++;
  const floor=g.ground(s.mark,e.lane);
@@ -74,7 +76,11 @@ function arm(g,e,s,t){
   if(e.hp<e.maxHp*.5)s.marks.push(s.mark-dir*95);
  }else if(s.kind==='doom'){
   s.waveX=e.x+dir*e.w*.38;s.marks=[s.waveX,s.waveX+dir*(e.range+70)];
-  s.bearing=g.entityAim(e,{x:t.x,y:floor-46,h:40});
+  // Lock the midpoint of the twin barrels. The upper round skims over
+  // the target while the lower one catches the ground at its feet.
+  const aim={x:t.x,y:floor-46,h:40};
+  const top=g.entityAim(e,aim,0),bottom=g.entityAim(e,aim,1);
+  s.bearing=top+.5*Math.atan2(Math.sin(bottom-top),Math.cos(bottom-top));
   e.aim=s.bearing;
  }else{
   // A double row of vents fires from outside in, leaving one boot-width gap.
@@ -87,8 +93,9 @@ function arm(g,e,s,t){
 
 export function updateBossPattern(g,e,t,dt){
  const s=e.patternFight;
- s.timer-=dt;s.glow=Math.max(0,(s.glow||0)-dt);
+ s.timer-=dt;
  if(s.kind==='hell')e.y=g.ground(e.x,e.lane)-115+Math.sin(g.time*1.7)*9;
+ if(s.kind!=='doom')advanceCasts(g,e,dt);
  if(s.stage==='recover'){
   if(s.timer<=0){s.stage='approach';s.timer=0;}
   return;
@@ -105,15 +112,17 @@ export function updateBossPattern(g,e,t,dt){
   if(s.kind==='sling'&&s.marks.length===3){
    // The returning fracture sequence opens with an overhead shard. Staying low
    // clears its path while one sideways step clears the returning ice.
-   const x=e.x+e.facing*e.w*.35,y=g.ground(x,e.lane)-108;
-   g.addBullet({x,y,angle:e.facing<0?Math.PI:0,speed:310,range:e.range+70,team:e.team,
-    lane:e.lane,shooter:'boss',kind:'iceShard',damage:e.damage*g.difficulty.damage*1.7,structure:.35});
+   s.sinceLaunch=0;s.port=1;
+   const {x,y}=tailPose(e).tip();
+   const angle=Math.atan2(g.ground(s.mark,e.lane)-108-y,s.mark-x);
+   g.addBullet({x,y,angle,speed:310,range:e.range+70,team:e.team,
+    lane:e.lane,shooter:'boss',kind:'iceShard',damage:e.damage*g.difficulty.damage*1.32,structure:.35});
   }
  }
  if(s.kind==='doom'){
   sweep(g,e,s,dt);
   if(s.timer<=0 && s.shot<2){
-   e.aim=s.bearing;
+   e.aim=s.bearing;e.gunPort=s.shot;
    barrel(g,e);
    g.soundAt('bossStrike',e,{kind:s.kind,shot:s.shot});
    s.shot++;s.timer=.76;
@@ -121,9 +130,11 @@ export function updateBossPattern(g,e,t,dt){
   if((s.waveX-s.marks[1])*e.facing<0)return;
  }else{
   if(s.timer>0)return;
+  const cast=s.casts.find(c=>c.index===s.shot);
+  if(cast){cast.age=cast.duration;cast.landed=true;}
   if(s.kind==='sling')ice(g,e,s);else ignite(g,e,s);
   g.soundAt('bossStrike',e,{kind:s.kind,shot:s.shot},s.marks[s.shot]);
-  s.lastX=s.marks[s.shot];s.glow=.35;s.shot++;
+  s.shot++;
   if(s.kind==='hell'&&s.shot===2){
    // The mouth opens on the second vent. A short aimed fan crosses the retreat
    // route while the remaining vents erupt at their original marks.

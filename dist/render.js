@@ -2,7 +2,7 @@ import {drawCavalry} from './cavalry.js';
 import {drawCounter} from './counter-art.js';
 import {drawStride,stridePose} from './stride.js';
 import {drawPatrol,drawPatrolShot,drawHornetPod} from './patrol-art.js';
-import {drawBossPattern,drawBossHinge} from './boss-art.js';
+import {drawBossPattern,drawBossHinge,drawMaskCharge} from './boss-art.js';
 import {drawHelicopter} from './helicopter-art.js';
 import {drawSpecialist,drawDevice} from './specialist-art.js';
 import {samuraiPort,samuraiPattern} from './samurai.js';
@@ -159,7 +159,7 @@ export class Renderer {
    }else if(rigged){const {base}=vehiclePieces(e.sprite,cropSprite);c.drawImage(base,-e.w/2,-height,e.w,height);}
    else{
    const im=cropSprite('vehicles',e.sprite);
-   if(!dead&&!this.reducedMotion&&['sling','hell'].includes(e.patternFight?.kind))drawBossHinge(c,g,e,im);
+   if(!dead&&['sling','hell'].includes(e.patternFight?.kind))drawBossHinge(c,g,e,im,this.reducedMotion);
    else if(!dead&&e.recoil>0&&e.sprite>=2&&!e.air){const cut=im.height*.52;c.drawImage(im,0,cut,im.width,im.height-cut,-e.w/2,-height*.48,e.w,height*.48);c.drawImage(im,0,0,im.width,cut,-e.w/2-e.recoil*5,-height,e.w,height*.52);}
    else c.drawImage(im,-e.w/2,-height,e.w,height);}
    if(!dead&&!this.reducedMotion)drawRunningGear(c,e,cropSprite);
@@ -186,7 +186,7 @@ export class Renderer {
   }
   c.restore();
   if(dead)return;
-  if(e.duel)this.samuraiArmor(g,e);
+  if(e.duel){this.samuraiArmor(g,e);drawMaskCharge(c,e,this.reducedMotion);}
   if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
   if(e.type==='turret' && e.team<0 && e.pattern==='siege'){
    const open=launcherOpen(e),jammed=e.jammedUntil>g.time;

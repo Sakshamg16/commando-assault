@@ -152,6 +152,14 @@ export class AudioEngine extends Synth {
    this.arrivalUntil=t+1.55;
    this.duckMusic(1.55);
    arrival(this,BOSSES[e.boss]?.id,t);
+  }else if(e.type==='bossCast'){
+   if(e.kind==='sling'){
+    this.hiss(.33,.43,5400,t,this.fxBus,'bandpass',pan,1350);
+    this.tone(1420,.21,'glass',.11,t,this.fxBus,630,pan);
+   }else{
+    this.hiss(.51,.79,780,t,this.fxBus,'lowpass',pan,2680);
+    this.tone(101,.2,'triangle',.24,t,this.fxBus,58,pan);
+   }
   }else if(e.type==='counterCue'){
    const pitch=e.kind==='frost'||e.kind==='pulse'?740:e.kind==='blades'?440:330;
    for(let i=0;i<3;i++)this.tone(pitch*(1+i*.25),.1,'glass',.18,t+i*e.duration*.32,this.fxBus,null,pan);

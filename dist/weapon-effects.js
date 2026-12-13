@@ -1,3 +1,4 @@
+import {light,puff,shard} from './element-art.js';
 import {drawDoorGrenade} from './helicopter-art.js';
 // Timing and silhouettes follow the observed Flash weapon families. These are
 // original Canvas effects, not frames copied from the reference recording.
@@ -74,11 +75,14 @@ export function drawProjectile(c,b){
  }
  const age=b.age||0,a=Math.atan2(b.vy,b.vx),friendly=b.team>0;c.save();c.translate(b.x,b.y);c.rotate(a);
  if(b.kind==='iceShard'||b.kind==='ember'){
-  const ice=b.kind==='iceShard';
-  c.shadowColor=ice?'#6de5ff':'#ff7a26';c.shadowBlur=8;
-  c.fillStyle=ice?'#9edbed':'#fc7b24';c.strokeStyle=ice?'#e2faff':'#ffd18b';c.lineWidth=1.5;
-  c.beginPath();c.moveTo(8,0);c.lineTo(-3,-5);c.lineTo(ice?-17:-21,1);c.lineTo(-4,4);c.closePath();c.fill();c.stroke();
-  c.shadowBlur=0;c.fillStyle=ice?'#f1ffff':'#fff3b2';c.fillRect(-7,-1,12,2);
+  if(b.kind==='iceShard'){
+   puff(c,'mist',-19,0,61,20,0,.66);
+   light(c,-10,0,22,'#6edfff',.65);
+   shard(c,-26,0,Math.PI/2,12+Math.sin(age*24)*2,32,2);
+  }else{
+   puff(c,'flame',-17,0,56,28,Math.sin(age*24)*.12,1);
+   light(c,-7,0,19,'#ff7528',.86);
+  }
   c.restore();return;
  }
  if(art['siege-effects']&&(['rocket','cannon','bomb'].includes(b.kind)||b.kind==='grenade'&&b.projectileSprite!=null)){

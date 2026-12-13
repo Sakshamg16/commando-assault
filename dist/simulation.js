@@ -1,3 +1,4 @@
+import {dragonMouth,maskFocus,tailPose} from './boss-motion.js';
 import {cavalryMuzzle} from './cavalry.js';
 import {updateCounter} from './countermoves.js';
 import {advanceStride} from './stride.js';
@@ -283,6 +284,9 @@ export class Game {
  }
  muzzle(e){
   if(isFort(e))return towerPose(e).muzzle;
+  if(e.patternFight?.kind==='hell')return dragonMouth(e);
+  if(e.patternFight?.kind==='sling')return tailPose(e).tip();
+  if(e.duel)return maskFocus(e);
   if(e.unitIndex===3)return cavalryMuzzle(e,this.time);
   const vehicle=vehiclePose(e);
   if(vehicle)return vehicle.muzzle;

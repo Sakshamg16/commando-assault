@@ -17,6 +17,9 @@ export function beginCounter(g,boss,kind,target){
  const x=target.x+drift;
  const marks=kind==='icicles'?[x-148,x,x+148]:kind==='blades'?[x-162,x,x+162]:[x];
  boss.counter={...spec,kind,x,dir,marks,age:0,hit:new Set()};
+ // Freeze the release point of thrown attacks. A moving boss never drags a
+ // projectile across the field after committing to a target.
+ boss.counter.origin=g.muzzle(boss);
  g.soundAt('counterCue',boss,{kind,duration:spec.warning},x);
 }
 
