@@ -73,8 +73,10 @@ test('music follows the occupied front, prioritizes the Samurai, and leaves room
  const a=new AudioEngine(),ramps=[],tones=[],drums=[];
  a.ctx={currentTime:10};const gain={cancelScheduledValues(){},setTargetAtTime(...v){ramps.push(v)}};
  a.musicBus={gain};a.fxBus={gain};a.tone=(...v)=>tones.push(v);a.hiss=(...v)=>drums.push(v);
- a.musicStep(4,10,.12);assert.equal(drums.length,0);
- a.setScene('siege');a.musicStep(4,10,.12);assert.ok(drums.length);
+ a.musicStep(4,10,.12);
+ const march=drums.length;assert.ok(march>0,'the opening march has a backbeat');
+ drums.length=0;
+ a.setScene('siege');a.musicStep(4,10,.12);assert.ok(drums.length>march,'siege adds the low drum');
  a.setScene('march');assert.equal(a.scene,'siege');
  a.event({type:'bossArrival'});a.setScene('samurai');
  a.musicStep(0,11.5,.12);assert.equal(a.bossMix,0);

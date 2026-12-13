@@ -48,7 +48,7 @@ export function fireDoorGrenade(g,e,target,shot){
  gunner.angle=arc.angle;gunner.flash=.115;gunner.kick=1;
  g.addBullet({...arc,team:e.team,lane:e.lane,shooter:'boss',kind:'grenade',doorGrenade:true,
   range:e.range+e.w,splash:e.splash,damage:e.damage*g.difficulty.damage,structure:.55,homing:false});
- if(g.player.lane===e.lane&&Math.abs(e.x-g.player.x)<850)g.emit('doorGrenade');
+ g.soundAt('bossStrike',e,{kind:'helicopter',shot});
 }
 export function updateHelicopter(g,e,targets,dt){
  const flight=e.flight;
@@ -76,6 +76,7 @@ export function updateHelicopter(g,e,targets,dt){
  }
  if(!e.attack && target && e.cooldown<=0){
   e.attack={target:{x:target.x},shot:0,timer:.72};
+  g.soundAt('bossWindup',e,{kind:'helicopter',duration:e.attack.timer});
  }
  if(!e.attack){
   // Between salvos, both troopers lower their launchers toward their laps.

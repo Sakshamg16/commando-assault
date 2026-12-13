@@ -1,0 +1,145 @@
+// Effects stay independent of the musical clock so cues land on the frame
+// of the corresponding movement, strike or opening.
+export function position(offset=0){
+ return Math.sign(offset)*(Math.abs(offset)<90?0:Math.abs(offset)<340?.3:.6);
+}
+function distanceGain(offset=0){return 1-Math.min(.72,Math.abs(offset)/1100);}
+
+const shotPitch={
+ barreti:270,cult:239,defender:211,desert:172,
+ sg200:218,stingfire:250,catcher:194,mk150:168,avenger:157,lester:180,precision:262,
+ poncho:133,pa4514:155,double:112,terminator:141,
+};
+export function shot(a,e,t,gain){
+ const bus=a.fxBus,pan=position(e.offset);
+ const g=e.player?gain:gain*.43*distanceGain(e.offset);
+ const pitch=(shotPitch[e.weapon]??182)*(.96+Math.random()*.08);
+ if(['rocket','cannon','grenade','shell','bomb'].includes(e.kind)){
+  a.hiss(.25,.96*g,1700,t,bus,'lowpass',pan,390);
+  a.tone(137,.36,'triangle',.56*g,t,bus,42,pan);
+  if(e.kind==='rocket')a.hiss(.68,.58*g,790,t+.06,bus,'bandpass',pan,4100);
+  else a.tone(74,.38,'sine',.36*g,t+.015,bus,41,pan);
+ }else if(['electric','plasma','orb'].includes(e.kind)){
+  a.tone(820,.22,'lead',.26*g,t,bus,93,pan);
+  a.tone(410,.16,'triangle',.32*g,t,bus,1510,pan);
+  for(let i=0;i<3;i++)a.hiss(.085,.42*g,4300,t+i*.052,bus,'highpass',pan);
+ }else if(e.kind==='flame'){
+  a.hiss(.23,.65*g,1240,t,bus,'lowpass',pan);
+ }else{
+  const wide=e.kind==='shotgun'||e.kind==='spread',long=wide||e.kind==='sniper'||e.weapon==='precision';
+  const sidearm=e.kind==='pistol';
+  // A short crack, a lower pitched body, then a quieter mechanical return.
+  a.hiss(long?.24:.09,(wide?.84:.56)*g,sidearm?4700:3350,t,bus,'lowpass',pan,840);
+  a.tone(pitch,long?.29:sidearm?.18:.125,'triangle',.41*g,t,bus,pitch*.29,pan);
+  a.hiss(long?.37:.145,.51*g,wide?850:1250,t+.007,bus,'bandpass',pan,430);
+  if(!e.player)return;
+  const r=t+(wide?.19:.036);
+  a.hiss(.048,.17*g,5900,r,bus,'bandpass',.3);
+  a.tone(1130,.04,'triangle',.075*g,r+.006,bus,590,.3);
+  if(long)a.hiss(.3,.24*g,2300,t+.105,bus,'lowpass',-.6);
+  if(e.kind==='hybrid')a.tone(480,.08,'sine',.17*g,t,bus,1060);
+ }
+}
+
+export function blast(a,e,t,gain=1){
+ const bus=a.fxBus,pan=position(e.offset),g=gain*distanceGain(e.offset)*(e.large?1:.63);
+ a.hiss(.18,.7*g,3200,t,bus,'lowpass',pan);
+ a.hiss(.89,1.08*g,850,t+.018,bus,'lowpass',pan,270);
+ a.tone(146,.28,'triangle',.46*g,t,bus,45,pan);
+ a.tone(77,.94,'sine',.53*g,t+.026,bus,29,pan);
+ if(e.type==='vehicleDeath'||e.type==='bossDeath'){
+  for(let i=0;i<3;i++){
+   const at=t+.11+i*.14,side=i%2?.3:-.3;
+   a.hiss(.17,.29*g,2320,at,bus,'bandpass',side);
+   a.tone(590+i*193,.19,'triangle',.18*g,at,bus,173,side);
+  }
+ }
+ if(e.type==='bossDeath'){
+  a.duckMusic(.75);
+  a.tone(97,.75,'horn',.31,t,bus,62);
+  a.hiss(1.6,.96,1280,t+.41,bus,'lowpass',-.3,170);
+  a.tone(105,1.65,'sine',.71,t+.42,bus,28);
+ }
+}
+
+function gong(a,t,base,g){
+ // Inharmonic, slowly beating partials give the strike a metallic tail.
+ for(const [ratio,level] of [[1,.29],[1.013,.15],[1.48,.19],[2.34,.13],[3.71,.1],[5.2,.06]]){
+  a.tone(base*ratio,2.4/Math.sqrt(ratio),'sine',level*g,t,a.fxBus,base*ratio*.94);
+ }
+ a.hiss(.37,.4*g,2300,t,a.fxBus,'bandpass');
+}
+
+export function windup(a,kind,t,duration,pan){
+ const bus=a.fxBus;
+ if(kind==='helicopter'){
+  for(let i=0;i<8;i++){
+   const at=t+i*duration/8;
+   a.tone(94,.14,'triangle',.3,at,bus,60,pan);
+   a.hiss(.19,.54,720,at,bus,'lowpass',pan);
+  }
+ }else if(kind==='sling'){
+  a.tone(487,duration*.85,'glass',.22,t,bus,536,pan);
+  for(let i=0;i<3;i++)a.tone(1090+i*370,.35,'sine',.13,t+i*.19,bus,null,pan);
+ }else if(kind==='doom'){
+  for(let i=0;i<3;i++){
+   const at=t+i*duration*.31;
+   a.tone(86,.27,'drum',.39,at,bus,null,pan);
+   a.hiss(.15,.57,1450,at,bus,'lowpass',pan);
+  }
+ }else if(kind==='hell'){
+  a.hiss(1.35,.82,840,t,bus,'lowpass',pan,2300);
+  a.tone(61,duration*.91,'horn',.36,t,bus,76,pan);
+  a.tone(90,duration*.78,'drive',.22,t+.08,bus,109,pan);
+ }else if(kind==='samurai'){
+  gong(a,t,151,1.18);
+  a.tone(109,duration*.83,'horn',.29,t+.06,bus,115,pan);
+  a.hiss(.83,.45,5300,t+.09,bus,'bandpass',pan,1020);
+ }
+}
+
+export function arrival(a,kind,t){
+ const bus=a.fxBus;
+ // Double alarm pulse above a low, detuned horn section.
+ for(const at of [t,t+1.04]){
+  a.tone(587,.24,'reed',.14,at,bus,593);
+  a.tone(87,.34,'horn',.36,at,bus,85);
+ }
+ a.tone(74.1,1.24,'horn',.34,t+.23,bus,72,-.6);
+ a.tone(72.8,1.24,'horn',.34,t+.24,bus,71,.6);
+ a.hiss(1.18,.71,1450,t,bus,'lowpass',0,370);
+ a.tone(62,1.5,'drum',.6,t,bus);
+ windup(a,kind,t+.13,1.26,.3);
+}
+
+export function strike(a,e,t){
+ const bus=a.fxBus,pan=position(e.offset);
+ if(e.kind==='sling'){
+  a.hiss(.36,.52,4800,t,bus,'bandpass',pan,1400);
+  a.tone(190,.29,'triangle',.43,t,bus,53,pan);
+  for(const f of [960,1430,2280])a.tone(f*(1+e.shot*.085),.24,'glass',.11,t,bus,null,pan);
+ }else if(e.kind==='doom'){
+  blast(a,{large:true,offset:e.offset},t);
+  if(e.shot===0)a.tone(87,.78,'bass',.28,t,bus,39);
+ }else if(e.kind==='hell'){
+  a.hiss(.79,.95,1200,t,bus,'lowpass',pan,370);
+  a.tone(125,.43,'triangle',.38,t,bus,44,pan);
+  if(e.shot===1)a.tone(87,.44,'horn',.25,t,bus,69,pan);
+ }else if(e.kind==='helicopter'){
+  a.tone(159,.27,'triangle',.56,t,bus,40,pan);
+  a.hiss(.18,.56,1700,t,bus,'lowpass',pan);
+  a.tone(630,.09,'triangle',.16,t+.06,bus,185,pan);
+ }else if(e.kind==='samurai'){
+  const index=e.phase===2&&e.shot>=5?9-e.shot:e.shot;
+  a.tone(257*2**(index/12),.094,'glass',.17,t,bus,218,pan);
+  a.tone(108,.139,'drum',.36,t,bus,null,pan);
+  a.hiss(.21,.31,2800,t,bus,'bandpass',pan,720);
+ }
+}
+
+export function phaseChange(a,t){
+ a.duckMusic(.59);
+ gong(a,t,107,1.25);
+ a.tone(79,.55,'horn',.31,t,a.fxBus,67);
+ a.hiss(.63,.61,1200,t+.16,a.fxBus);
+}

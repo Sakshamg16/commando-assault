@@ -45,6 +45,7 @@ export function updateSamurai(game, boss, target, dt) {
   state.stage='brace';
   state.timer=state.phase===1?1.35:1.05;
   state.shot=0;
+  game.soundAt('bossWindup',boss,{kind:'samurai',duration:state.timer});
   boss.aim=state.bearing;
   return;
  }
@@ -59,12 +60,13 @@ export function updateSamurai(game, boss, target, dt) {
  const muzzle=game.muzzle(boss);
  game.addBullet({...muzzle,angle,speed:state.phase===1?290:335,range:boss.range+boss.w*.25,
   lane:boss.lane,team:boss.team,damage:boss.damage*game.difficulty.damage,kind:'orb',structure:.75,shooter:'boss'});
- if(Math.abs(boss.x-game.player.x)<750)game.emit('shot',{kind:'orb',player:false});
+ game.soundAt('bossStrike',boss,{kind:'samurai',shot:state.shot,phase:state.phase});
  state.stage='sweep';
  state.shot++;
  if(state.shot===offsets.length){
   state.completed[state.phase-1]++;
   state.stage='recovery';
+  game.soundAt('portOpen',boss);
   state.timer=state.phase===1?2.3:1.8;
  }else state.timer=state.phase===2&&state.shot===5?.52:.18;
 }

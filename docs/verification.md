@@ -102,6 +102,14 @@ Across 40 campaign runs on the final settings, the army-supported player cleared
 
 A separate 40-run Regular comparison paired the two campaign movement policies on four seeds per mission. The evasive player cleared all 20 missions and lost a mean of 4.17, 5.12, 5.58, 7.49 and 7.81 health bars across the respective missions, counting damage recovered with food or a respawn. The four-seed result measures this scripted strategy. [Paired Regular playthroughs](../scripts/regular-balance.mjs)
 
+### Mission music and boss effects
+
+Each mission has a 32-bar arrangement with a stronger percussion layer near enemy forts. The score follows the boss on the player's front, then the surviving mission objective or another live boss. All seven bosses have a theme that builds at half health. The five mission bosses also have sounds timed to their windups and strikes. [Audio regression tests](../tests/audio.test.mjs) cover these transitions, rapid fire, competing fronts, muted channels and the result fanfare.
+
+The audio revision passed 114 tests and static validation. All 40 campaign simulations and 240 isolated boss fights reproduced the outcomes above. The music and effects use Web Audio and draw no random numbers from the simulation.
+
+A local Chromium check brought each mission boss forward to test playback, mute, pause and resume. Separate 44.1 kHz stereo renders combined each boss with sustained fire, explosions and warning cues at maximum music and effects volume. No sample clipped in those five renders. Speaker balance and playback on other browsers still need listening checks.
+
 ## Earlier releases
 
 Verified 15 September 2026. Run `npm test`, `npm run check` and `npm run balance:check` from the project directory.

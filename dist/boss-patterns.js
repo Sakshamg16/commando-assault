@@ -81,7 +81,7 @@ function arm(g,e,s,t){
   s.marks=offsets.map(dx=>clamp(s.mark+dx,22,WORLD_WIDTH-22));
   if(e.hp<e.maxHp*.5)s.marks.push(s.mark);
  }
- if(g.player.lane===e.lane&&Math.abs(e.x-g.player.x)<900)g.emit('bossWindup',{kind:s.kind});
+ g.soundAt('bossWindup',e,{kind:s.kind,duration:s.timer});
 }
 
 export function updateBossPattern(g,e,t,dt){
@@ -113,12 +113,15 @@ export function updateBossPattern(g,e,t,dt){
   sweep(g,e,s,dt);
   if(s.timer<=0 && s.shot<2){
    e.aim=s.bearing;
-   barrel(g,e);s.shot++;s.timer=.76;
+   barrel(g,e);
+   g.soundAt('bossStrike',e,{kind:s.kind,shot:s.shot});
+   s.shot++;s.timer=.76;
   }
   if((s.waveX-s.marks[1])*e.facing<0)return;
  }else{
   if(s.timer>0)return;
   if(s.kind==='sling')ice(g,e,s);else ignite(g,e,s);
+  g.soundAt('bossStrike',e,{kind:s.kind,shot:s.shot},s.marks[s.shot]);
   s.lastX=s.marks[s.shot];s.glow=.35;s.shot++;
   if(s.kind==='hell'&&s.shot===2){
    // The mouth opens on the second vent. A short aimed fan crosses the retreat

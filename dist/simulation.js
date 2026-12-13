@@ -61,6 +61,12 @@ export class Game {
   this.emit('mission');return this;
  }
  emit(type,data={}){this.events.push({type,...data});}
+ // Positional audio uses the commando as listener, independent of camera shake.
+ soundAt(type,source,data={},x=source.x){
+  const offset=x-this.player.x;
+  if((source.lane==null||source.lane===this.player.lane)&&Math.abs(offset)<900)
+   this.emit(type,{...data,offset});
+ }
  toast(text,x=this.player?.x||0,y=this.player?.y-75||0,color='#f5d475'){this.texts.push({text,x,y,life:1.7,color});}
  bestUnit(){let best=-1;UNITS.forEach((u,i)=>{if(this.money>=u.cost)best=i;});return best;}
  deploymentPreview(index=this.selectedUnit>=0?this.selectedUnit:this.bestUnit()){
@@ -523,12 +529,12 @@ export class Game {
    }
    if(w.kind==='drill'&&!p.grounded&&(p.drillBoosts||0)<2){p.vy-=100;p.drillBoosts=(p.drillBoosts||0)+1;}this.emit(w.kind);return;
   }
-  if(w.discharge){this.fireDischarge(x,y,p.aim,w);this.emit('shot',{kind:w.kind,player:true});return;}
+  if(w.discharge){this.fireDischarge(x,y,p.aim,w);this.emit('shot',{kind:w.kind,weapon:w.id,player:true});return;}
   const spread=this.playerSpread(w);
   if(w.sustainedSpread)this.rifleBursts[w.id]={lastShot:this.time,load:Math.min(8,this.rifleLoad(w)+1)};
   for(let i=0;i<w.pellets;i++){const off=w.pellets>1?(i/(w.pellets-1)-.5)*spread:this.random()*spread-spread*.5;const a=p.aim+off;this.addBullet({x,y,angle:a,speed:w.speed,team:1,damage:w.damage,kind:w.kind,weapon:w.id,splash:w.splash||0,gravity:w.gravity||0,range:w.range,pierce:w.pierce||0,homing:w.homing||false,structure:w.structure,shooter:'player'});}
   if(w.kind==='hybrid'&&this.ammo[w.id]%9===0)this.addBullet({x,y,angle:p.aim,speed:640,team:1,damage:170,kind:'rocket',weapon:'terminator',splash:85,range:540,structure:1,shooter:'player'});
-  this.emit('shot',{kind:w.kind,player:true});
+  this.emit('shot',{kind:w.kind,weapon:w.id,player:true});
  }
  fireDischarge(x,y,angle,w){
   // ALX is a short, instantaneous multi-strand discharge, not a travelling bolt.
@@ -561,7 +567,7 @@ export class Game {
    const trajectory=this.mortarTrajectory(e,target,shot);e.aim=trajectory.angle;e.gunPort=shot;
    const range=target.spotterId?Math.abs(trajectory.impactX-trajectory.x)+550:1100;
    this.addBullet({...trajectory,mortarLocked:e.pattern==='mortar',range,lane:e.lane,team:e.team,damage:e.damage*(e.team<0?this.difficulty.damage:1),kind:'grenade',projectileSprite:isFort(e)?0:undefined,splash:e.splash||65,structure:1,shooter:e.type,homing:false});
-   e.flash=.14;e.lastShotKind='grenade';this.emit('shot',{kind:'grenade',player:false});return;
+   e.flash=.14;e.lastShotKind='grenade';this.soundAt('shot',e,{kind:'grenade',player:false});return;
   }
   const bracket=e.attack?.marks;
   if(bracket){
@@ -569,7 +575,7 @@ export class Game {
    e.gunPort=shot;e.aim=trajectory.angle;e.flash=.14;e.lastShotKind='rocket';
    this.addBullet({...trajectory,range:e.range+400,lane:e.lane,team:e.team,damage:e.damage*this.difficulty.damage,
     kind:'rocket',projectileSprite:e.projectileSprite,splash,structure:1,shooter:e.type,homing:false,mortarLocked:true});
-   if(Math.abs(e.x-this.player.x)<700)this.emit('shot',{kind:'rocket',player:false});
+   this.soundAt('shot',e,{kind:'rocket',player:false});
    return;
   }
   if(e.pattern==='sweep'){a+=(shot-(e.burstCount-1)/2)*.032;speed=480;}
@@ -597,7 +603,7 @@ export class Game {
    const impactX=e.x+Math.cos(angle)*110*flight;
    this.addBullet({x:e.x,y:e.y-10,angle,speed:110,range:500,gravity:600,lane:e.lane,team:e.team,damage:65*this.threat.damage*this.difficulty.damage,kind:'satchel',splash:60,impactX,impactY:this.ground(impactX,e.lane),structure:.7,shooter:e.type,homing:false});
   }
-  if(Math.abs(e.x-this.player.x)<700)this.emit('shot',{kind,player:false});
+  this.soundAt('shot',e,{kind,player:false});
  }
  interruptLauncher(tower,x,y){
   if(!launcherOpen(tower))return;
@@ -624,7 +630,10 @@ export class Game {
    const port=samuraiPort(e);
    const core=e.duel.stage==='recovery' && Math.hypot(shot.x-port.x,shot.y-port.y)<=port.radius+.01;
    amount*=core?2.25:e.duel.stage==='recovery'?.68:.25;
-   if(core)this.impacts.push({x:shot.x,y:shot.y,age:0,kind:'electric'});
+   if(core){
+    this.impacts.push({x:shot.x,y:shot.y,age:0,kind:'electric'});
+    if(shot.shooter==='player')this.soundAt('coreHit',e);
+   }
   }
   else if(isFort(e)){
    let feedback;
@@ -705,8 +714,12 @@ export class Game {
   }
   if(e.hp<=0){e.deadAt=this.time;e.attack=null;e.healing=null;e.planting=null;e.guard=false;e.death=beginDeath(e,{...impact,team},this.cosmeticRandom());
    const infantry=e.type==='player'||e.type==='unit'&&e.sprite<0;this.spark(e.x,e.y-e.h*.45,infantry?'#e4b087':'#f8c15a',infantry?12:26);
-   if(infantry){if(e.type!=='player'&&Math.abs(e.x-this.player.x)<800)this.emit('enemyDeath',{variant:e.death.variant});const weapon=e.type==='player'?this.weapon:WEAPON_MAP[e.weapon];if(weapon)this.debris(e.x,e.y-e.h*.5,e.lane,'weapons',weapon.sprite,38,16,e.death.dir*130);}
-   else if(e.type!=='player'){this.emit('vehicleDeath',{large:e.type==='boss'||e.type==='base'});for(const delay of [0,.22,.55])this.delayed.push({at:this.time+delay,x:e.x+(this.cosmeticRandom()-.5)*e.w*.8,y:e.y-e.h*(.3+this.cosmeticRandom()*.5),lane:e.lane,r:e.w*.45,damage:0});}
+   if(infantry){if(e.type!=='player')this.soundAt('enemyDeath',e,{variant:e.death.variant});const weapon=e.type==='player'?this.weapon:WEAPON_MAP[e.weapon];if(weapon)this.debris(e.x,e.y-e.h*.5,e.lane,'weapons',weapon.sprite,38,16,e.death.dir*130);}
+   else if(e.type!=='player'){
+    if(e.type==='boss')this.emit('bossDeath',{boss:e.bossIndex});
+    else if(e.type==='base')this.emit('vehicleDeath',{large:true});
+    else this.soundAt('vehicleDeath',e,{large:false});
+    for(const delay of [0,.22,.55])this.delayed.push({at:this.time+delay,x:e.x+(this.cosmeticRandom()-.5)*e.w*.8,y:e.y-e.h*(.3+this.cosmeticRandom()*.5),lane:e.lane,r:e.w*.45,damage:0});}
    if(e.role==='flamer')this.delayed.push({at:this.time+.8,x:e.x,y:e.y-24,lane:e.lane,r:90,damage:100});
    if(e.role==='raider')this.debris(e.x-e.facing*20,e.y-e.h*.5,e.lane,'enemy-reinforcements',21,44,34,-e.death.dir*95);
    if(e.role==='sapper')this.debris(e.x,e.y-e.h*.5,e.lane,'enemy-reinforcements',22,27,23,e.death.dir*70);
@@ -724,7 +737,7 @@ export class Game {
  }
  explode(x,y,r,damage,team,small=false,shot={team,kind:'rocket',structure:1,shooter:'player'}){
   for(const e of [...this.entities,this.player]){if(e.hp<=0||e.team===team||shot.lane!=null&&e.lane!==shot.lane||shot.damagedIds?.includes(e.id))continue;const [left,top,right,bottom]=hitBox(e),dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);let d=Math.hypot(dx,dy);if(e.duel?.stage==='recovery'){const port=samuraiPort(e);d=Math.min(d,Math.max(0,Math.hypot(x-port.x,y-port.y)-port.radius));}if(d<r){this.hit(e,damage*(.35+.65*(1-d/r)),{...shot,x,y,knockX:e.x-x});shot.damagedIds?.push(e.id);}}
-  this.particles.push({x,y,vx:0,vy:0,life:small?.15:.62,max:small?.15:.62,r:r*.68,color:small?'#ff9f32':'#ffd57e',blast:true,paintedBlast:!small});if(!small){this.spark(x,y,'#f29b3e',10);if(Math.abs(x-this.player.x)<750){this.screenShake=Math.max(this.screenShake,2.5);this.emit('explosion',{large:false});}}
+  this.particles.push({x,y,vx:0,vy:0,life:small?.15:.62,max:small?.15:.62,r:r*.68,color:small?'#ff9f32':'#ffd57e',blast:true,paintedBlast:!small});if(!small){this.spark(x,y,'#f29b3e',10);if(Math.abs(x-this.player.x)<750){this.screenShake=Math.max(this.screenShake,2.5);this.soundAt('explosion',shot,{large:r>=100},x);}}
  }
  spark(x,y,color,count){for(let i=0;i<count;i++){const life=.2+this.cosmeticRandom()*.5;this.particles.push({x,y,vx:(this.cosmeticRandom()-.5)*180,vy:-this.cosmeticRandom()*140,life,max:life,r:2+this.cosmeticRandom()*4,color});}}
  updatePickups(dt){for(const item of this.pickups){item.life-=dt;item.delay=Math.max(0,(item.delay||0)-dt);if(!this.player.alive||item.life<=0||item.delay>0)continue;const p=this.player;if(item.lane!=null&&item.lane!==p.lane||Math.hypot(p.x-item.x,p.y-24-item.y)>57)continue;
@@ -744,10 +757,10 @@ export class Game {
    if(e.hp>0||!e.death)continue;
    const d=e.death,landed=advanceDeath(e,this.time,dt,(x,lane)=>this.ground(x,lane));
    if(landed){
-    if(Math.abs(d.x-this.player.x)<800)this.emit('bodyImpact',{heavy:d.family==='vehicle'});
+    if(Math.abs(d.x-this.player.x)<800)this.emit('bodyImpact',{heavy:d.family==='vehicle',offset:d.x-this.player.x,distant:e.lane!==this.player.lane});
     const count=d.family==='vehicle'?14:7;
     for(let i=0;i<count;i++){const life=.3+this.cosmeticRandom()*.35;this.particles.push({x:d.x+(this.cosmeticRandom()-.5)*e.h*.7,y:d.y-4,vx:(this.cosmeticRandom()-.5)*90,vy:-15-this.cosmeticRandom()*35,life,max:life,r:3+this.cosmeticRandom()*5,color:'#b5a28785',smoke:true});}
-    if(d.family==='vehicle'){this.particles.push({x:d.x,y:d.y-e.h*.2,vx:0,vy:0,life:.42,max:.42,r:e.w*.3,color:'#ffd57e',blast:true});if(Math.abs(d.x-this.player.x)<800){this.emit('explosion',{large:false});this.screenShake=Math.max(this.screenShake,3);}}
+    if(d.family==='vehicle'){this.particles.push({x:d.x,y:d.y-e.h*.2,vx:0,vy:0,life:.42,max:.42,r:e.w*.3,color:'#ffd57e',blast:true});if(Math.abs(d.x-this.player.x)<800){this.soundAt('explosion',e,{large:false},d.x);this.screenShake=Math.max(this.screenShake,3);}}
    }
    if(d.kind==='flame'&&this.time-e.deadAt<1.2&&this.cosmeticRandom()<dt*12){const life=.4;this.particles.push({x:d.x,y:d.y-18,vx:(this.cosmeticRandom()-.5)*20,vy:-35,life,max:life,r:5,color:'#77604a99',smoke:true});}
   }
