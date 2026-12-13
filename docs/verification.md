@@ -1,26 +1,42 @@
 # Standalone game verification
 
-## Campaign and animation update · 13 December 2026
+## Army support, boss encounters and movement · 13 December 2026
 
-All 120 tests passed with `npm test`. The static check validated 27 JavaScript modules, 21 images and 274 atlas cells. The [front tests](../tests/fronts.test.mjs) cover patrol warnings, repeated bosses, the early countdown, simultaneous losses, planted feet and music across lanes.
+All 130 tests passed with `npm test`. The static check validated 30 JavaScript modules, 21 images and 274 atlas cells. The [combat tests](../tests/combat-pressure.test.mjs) cover every front, all seven follow-up moves, patrol effects, mounted firing and planted hooves.
 
-The first boss normally arrives at 2:30. If the last enemy HQ falls first, the countdown shortens to at most six seconds. Later arrivals use the same mission boss on an available front and gain 5% health per arrival, up to 10%. The player still needs to defeat the first boss and destroy every enemy HQ.
+Gold armor accounts for 25% of each enemy HQ and 48% of each boss. Commando damage counts toward the breach from the first hit. Troops can deal the finishing blow once the gold is gone. Their siege damage falls when the commando leaves. A concentrated allied volley can remove at most 4.8% of a boss’s maximum health. This allowance replenishes at 2.7% per second.
 
-| Mission | Exclusive patrol | Regular health bars lost | Player HP lost in boss fight | Boss clear time |
-| --- | --- | ---: | ---: | ---: |
-| Grassland Front | Meadow Hornet | 4.07 | 28.5 | 8.2 s |
-| Frozen Front | Rime Owl | 5.01 | 36.3 | 11.7 s |
-| Military Complex | Vault Eye | 5.35 | 120.7 | 15.5 s |
-| Volcanic Siege | Ash Drake | 6.25 | 153.6 | 24.6 s |
-| The Last Stronghold | Oni Watcher | 8.09 | 397.9 | 30.3 s |
+The first boss normally arrives at 2:30. If the last enemy HQ falls first, the countdown shortens to at most six seconds. Later arrivals use the same mission boss on an available front and gain 5% health per arrival, up to 10%. Victory requires the first boss and every enemy HQ to fall.
 
-The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. The table reports mean cumulative damage in health bars, including health restored by supplies and respawns. Active dodging cleared 20/20 missions. The same policy without dodging cleared 15/20.
+### What to watch for
 
-The last two columns come from [isolated boss fights](../scripts/boss-balance.mjs) on 24 seeds per boss with a 500 HP commando. Reading warnings and aiming at exposed weak points cleared 120/120 fights. The simpler strategy cleared 96/120, losing every Samurai fight. Army support can shorten encounters in the campaign, so individual fights can depart from this progression.
+- Jump the Armored Helicopter’s rotor wash after the grenades. It can push you back into the formation.
+- Jump Sling Raider’s ground spikes, then duck the ice beam or move between the falling icicles.
+- Watch for Doomtraxx’s returning shockwave or a high EMP pulse that can stall vehicles.
+- Hell Bearer ignites the vents from the outside in. Jump as the new fire waves spread out.
+- During the Warlord Samurai’s second phase, move between the blades or hit the glowing core during the warning to cancel the strike.
 
-The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 10/10 on Regular and 6/10 on Veteran. It lost both Veteran attempts at Military Complex and one each at Volcanic Siege and The Last Stronghold. All five solo and five unattended Regular runs ended in defeat. The results measure these scripted strategies and seeds. Human difficulty still needs playtesting.
+Bosses can return fire for 2.4 seconds after a long-range hit. The retreat test starts the commando 105 pixels beyond each boss’s nominal range, fires while backing up, and checks for a response on the same front. All five bosses respond. Before the fix, this tactic defeated the first two bosses without either attacking.
 
-Chromium exercised deployment, all five boss themes, mute, pause, resume and victory. A quick press and release between frames fired once. Two rapid jump presses climbed one front. A separate check rendered 1,950 combat frames across all five missions with both commandos and reduced motion on and off. The instrumented drawing calls had finite coordinates and the canvas state stack balanced after each frame. The four README images are staged encounters captured directly from the game renderer.
+### Balance results
+
+| Mission | Patrol attack | Regular health bars lost | HP lost to boss, basic | HP lost to boss, reactive | Reactive clear time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Grassland Front | Meadow Hornet drops shootable pods | 4.97 | 139 | 59.3 | 10.3 s |
+| Frozen Front | Rime Owl slows movement | 5.90 | 325.9 | 114 | 14.2 s |
+| Military Complex | Vault Eye stalls vehicles | 6.54 | 338.1 | 172.5 | 18 s |
+| Volcanic Siege | Ash Drake fires bouncing coals | 6.92 | 486.5 | 235.9 | 27.9 s |
+| The Last Stronghold | Oni Watcher throws returning discs | 7.80 | 500 | 397.9 | 30.3 s |
+
+The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. Health bars measure mean cumulative player damage over a mission, including health restored by supplies and respawns. The driver with evasive movement cleared 19/20 missions. The only loss with evasive movement came at Military Complex on seed 42. With evasive movement disabled, the driver cleared 13/20. On Volcanic Siege, it lost all four attempts without evasion and won all four with it.
+
+The last three columns measure player health lost and encounter length in [isolated boss fights](../scripts/boss-balance.mjs). The two strategies use the same 500 HP commando and the same 24 seeds per boss. Timing and health loss can vary in the campaign because allies and earned equipment change the fight. Reading warnings and aiming at exposed weak points cleared 120/120 fights. The basic strategy cleared 80/120, including eight Hell Bearer fights and no Samurai fights.
+
+The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 9/10 on Regular and 6/10 on Veteran. Every win met the commando damage requirement for each HQ and the mission boss. All five solo and five unattended Regular runs ended in defeat. These results describe the scripted strategies and seeds. Human difficulty still needs playtesting.
+
+### Browser and audio
+
+Chromium exercised deployment, all five boss themes, mute, pause, resume and victory. A press and release between frames fired once. Two rapid jump presses climbed one front. The field manual and all five briefings fit the desktop game viewport. A separate check rendered 3,100 combat frames across the five missions with both commandos and reduced motion on and off. All seven boss follow-ups appeared. Instrumented drawing calls had finite coordinates and the canvas state stack balanced after each frame. The four README images are staged encounters captured directly from the game renderer.
 
 The grassland march gives way to half-time chimes, metallic percussion, galloping toms and a final reed and war drum theme. Upper lanes add melodic lines without restarting the track. Five stereo renders at 44.1 kHz with maximum music and effects settings, sustained fire, explosions and boss cues had no clipped samples. Device playback and other browsers remain untested.
 
@@ -140,13 +156,13 @@ A local Chromium check brought each mission boss forward to test playback, mute,
 
 Verified 15 September 2026. Run `npm test`, `npm run check` and `npm run balance:check` from the project directory.
 
-## Automated checks
+### September automated checks
 
 All 54 deterministic tests pass. Coverage includes every mission/front jump, visible landing surfaces, sustained drill thrust, swept collision, every weapon, ownership and inventory replacement, enemy aim locking, crouch evasion, finite firing ranges, tower health, armor penetration, mixed waves, complete highlighted deployment waves and their single total charge, respawns and all five victory conditions. Large armies cannot evict live HQs during debris cleanup. New checks cover all eleven unit types across front boundaries, projectile and blast isolation, tower pattern order/aim/recovery, shield flanking and guard breaks, medic treatment and interruption, death cues/ejected equipment, low-health heartbeat timing, the six-slot mouse selector, and reinforcement routing to active fronts.
 
 The static check validates eleven JavaScript modules and their local imports, sixteen PNG images, 231 atlas cells, local entrypoint references and the existing hosting manifest. This static project has no dependency installation or compilation step.
 
-## Current campaign comparisons
+### September campaign comparisons
 
 The fixed scripted controller uses normal funds, health, ammunition, rewards, movement, and deployment rules. It gets no extra resources or invulnerability. It collects supplies, switches weapons, follows armor, changes fronts, crouches/jumps, and dodges marked mortar impact zones. It is a simple repeatable policy, not an expert human player.
 
@@ -162,7 +178,7 @@ Regular uses the previous fixture seeds: 91, 42, 42, 91, 91. The final scripted 
 
 `npm run balance:check` passes the retained progression criteria: five Recruit victories, an introductory Regular victory, substantial army contribution, greater supported combat progress/survival in every Regular mission, and five unsupported Regular defeats. All 15 unaltered final scenario results are written to `artifacts/balance-report.json`. No fixture seeds or acceptance thresholds were changed. These deterministic probes are not a population estimate or a substitute for human difficulty feedback.
 
-## Rendering and browser contracts
+### September rendering and browser contracts
 
 Offline rendering uses the actual Canvas game renderer and local sprite atlases. Inspected the revised projectiles, minimap, hover weapon selector, jump apex and mission battlefields. Additional renders show both commando rigs aiming left/right/up/down with recoil, food/ammo pickups, the new enemy roles and low-health treatment. Images can be regenerated with `scripts/render-art.mjs` and a local `@napi-rs/canvas` installation. The bottom deployment controls are DOM content and are therefore absent from the offline canvas images.
 

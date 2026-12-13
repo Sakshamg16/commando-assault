@@ -25,6 +25,8 @@ npm start
 
 Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy to the front**. Use **A/D** to move, **W** to jump and the **mouse** to aim and fire. Double-tap **W** or **S** to change fronts. Press **Space** to send the highlighted wave to every front for one price.
 
-Destroy all enemy headquarters and defeat the mission boss to advance. For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
+Destroy all enemy headquarters and defeat the mission boss to advance. Only your commando can strip the **gold armor** on their health bars. Your hits count from the start, so allies can finish a fight after you break the armor. A gold **!** on the map marks an HQ waiting for you.
+
+For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
 
 [MIT License](LICENSE) · [Contributing](CONTRIBUTING.md)
