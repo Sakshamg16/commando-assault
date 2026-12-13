@@ -1,12 +1,18 @@
 # Standalone game verification
 
-## Army support, boss encounters and movement · 13 December 2026
+## Boss attacks, campaign music and army support · 13 December 2026
 
-All 130 tests passed with `npm test`. The static check validated 30 JavaScript modules, 21 images and 274 atlas cells. The [combat tests](../tests/combat-pressure.test.mjs) cover every front, all seven follow-up moves, patrol effects, mounted firing and planted hooves.
+All 135 tests passed with `npm test`. The static check validated 33 JavaScript modules, 21 images and 274 atlas cells. The [combat tests](../tests/combat-pressure.test.mjs) cover every front, all seven follow-up moves, patrol effects, mounted firing and planted hooves.
 
 Gold armor accounts for 25% of each enemy HQ and 48% of each boss. Commando damage counts toward the breach from the first hit. Troops can deal the finishing blow once the gold is gone. Their siege damage falls when the commando leaves. A concentrated allied volley can remove at most 4.8% of a boss’s maximum health. This allowance replenishes at 2.7% per second.
 
 The first boss normally arrives at 2:30. If the last enemy HQ falls first, the countdown shortens to at most six seconds. Later arrivals use the same mission boss on an available front and gain 5% health per arrival, up to 10%. Victory requires the first boss and every enemy HQ to fall.
+
+### Where attacks begin
+
+Sling Raider curls its tail at three joints. The animation and the simulation use the same [joint positions](../dist/boss-motion.js). At launch, the game records the position of each stinger. The shard continues to its marked landing spot as the tail recoils. A trail of frost leads into a cluster of crystals that grows and shatters on impact. Hell Bearer uses the same flight timing system for fire from its jaw. The [boss tests](../tests/boss-patterns.test.mjs) check the launch and landing positions and the timing of the hits.
+
+Watch the helicopter’s rotor for the gust, Doomtraxx’s alternating barrels for the next shot and the Samurai’s glowing mask for the energy volley.
 
 ### What to watch for
 
@@ -23,22 +29,32 @@ Bosses can return fire for 2.4 seconds after a long-range hit. The retreat test 
 | Mission | Patrol attack | Regular health bars lost | HP lost to boss, basic | HP lost to boss, reactive | Reactive clear time |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Grassland Front | Meadow Hornet drops shootable pods | 4.97 | 139 | 59.3 | 10.3 s |
-| Frozen Front | Rime Owl slows movement | 5.90 | 325.9 | 114 | 14.2 s |
-| Military Complex | Vault Eye stalls vehicles | 6.54 | 338.1 | 172.5 | 18 s |
-| Volcanic Siege | Ash Drake fires bouncing coals | 6.92 | 486.5 | 235.9 | 27.9 s |
+| Frozen Front | Rime Owl slows movement | 6.04 | 351.1 | 91 | 14.2 s |
+| Military Complex | Vault Eye stalls vehicles | 6.50 | 353.6 | 191.5 | 18 s |
+| Volcanic Siege | Ash Drake fires bouncing coals | 6.86 | 481.4 | 207.9 | 27.9 s |
 | The Last Stronghold | Oni Watcher throws returning discs | 7.80 | 500 | 397.9 | 30.3 s |
 
-The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. Health bars measure mean cumulative player damage over a mission, including health restored by supplies and respawns. The driver with evasive movement cleared 19/20 missions. The only loss with evasive movement came at Military Complex on seed 42. With evasive movement disabled, the driver cleared 13/20. On Volcanic Siege, it lost all four attempts without evasion and won all four with it.
+The [Regular comparison](../scripts/regular-balance.mjs) uses seeds 42, 91, 19 and 2026 per mission. Health bars measure mean cumulative player damage over a mission, including health restored by supplies and respawns. The driver with evasive movement cleared 20/20 missions. With evasive movement disabled, the driver cleared 15/20. On Volcanic Siege it won four times with evasion and once without it.
 
-The last three columns measure player health lost and encounter length in [isolated boss fights](../scripts/boss-balance.mjs). The two strategies use the same 500 HP commando and the same 24 seeds per boss. Timing and health loss can vary in the campaign because allies and earned equipment change the fight. Reading warnings and aiming at exposed weak points cleared 120/120 fights. The basic strategy cleared 80/120, including eight Hell Bearer fights and no Samurai fights.
+The last three columns measure player health lost and encounter length in [isolated boss fights](../scripts/boss-balance.mjs). The two strategies use the same 500 HP commando and the same 24 seeds per boss. Timing and health loss can vary in the campaign because allies and earned equipment change the fight. Reading warnings and aiming at exposed weak points cleared 120/120 fights. The basic strategy cleared 81/120, including nine Hell Bearer fights and no Samurai fights.
 
-The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 9/10 on Regular and 6/10 on Veteran. Every win met the commando damage requirement for each HQ and the mission boss. All five solo and five unattended Regular runs ended in defeat. These results describe the scripted strategies and seeds. Human difficulty still needs playtesting.
+The [40-run campaign check](../scripts/verify-balance.mjs) passed. With army support the driver won 10/10 on Recruit, 10/10 on Regular and 6/10 on Veteran. Every win met the commando damage requirement for each HQ and the mission boss. All five solo and five unattended Regular runs ended in defeat. These results describe the scripted strategies and seeds. Human difficulty still needs playtesting.
 
 ### Browser and audio
 
 Chromium exercised deployment, all five boss themes, mute, pause, resume and victory. A press and release between frames fired once. Two rapid jump presses climbed one front. The field manual and all five briefings fit the desktop game viewport. A separate check rendered 3,100 combat frames across the five missions with both commandos and reduced motion on and off. All seven boss follow-ups appeared. Instrumented drawing calls had finite coordinates and the canvas state stack balanced after each frame. The four README images are staged encounters captured directly from the game renderer.
 
-The grassland march gives way to half-time chimes, metallic percussion, galloping toms and a final reed and war drum theme. Upper lanes add melodic lines without restarting the track. Five stereo renders at 44.1 kHz with maximum music and effects settings, sustained fire, explosions and boss cues had no clipped samples. Device playback and other browsers remain untested.
+Each [mission score](../dist/score.js) runs for 64 bars before repeating. Web Audio synthesizes the instruments, including a [percussion section](../dist/drumline.js) shared across missions.
+
+| Mission | BPM | Musical cues |
+| --- | ---: | --- |
+| Grassland Front | 132 | Bugle calls answered by low brass over rolling field snares |
+| Frozen Front | 116 | A descending violin line over climbing cellos, chimes and timpani |
+| Military Complex | 144 | Staggered metal strikes and clipped trombone phrases |
+| Volcanic Siege | 152 | Galloping strings and drums with a brass melody |
+| The Last Stronghold | 126 | Flute calls over a five-stroke taiko pattern and plucked strings |
+
+Changing fronts adds parts without restarting the music. Approaching a fort brings in heavier drums and brass. Each boss has a separate theme that intensifies at half health. Five stereo renders at 44.1 kHz with maximum music and effects settings, sustained fire, explosions and boss cues had no clipped samples. Device playback and other browsers remain untested.
 
 ## Earlier December checks
 

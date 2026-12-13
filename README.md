@@ -1,10 +1,10 @@
 # Commando Assault
 
-Dodge the Sling Raider’s ice spikes, call in a wave of tanks and break through to the last stronghold. This unofficial fan game takes inspiration from *Commando Assault* on Miniclip. Each of the five missions has its own patrol, boss and original score that changes as you fight.
+When Sling Raider curls its tail, get ready to jump. Dodge the ice volley and call in a wave of tanks to break through the enemy line. This unofficial fan game takes inspiration from *Commando Assault* on Miniclip. Each of the five missions has its own patrol, boss and original score. Listen for the drums to pick up as you close in on a stronghold.
 
 | Grassland Front · Armored Helicopter | Frozen Front · Sling Raider |
 | :---: | :---: |
-| [![A tank and a fighter cover the commando as a helicopter and a Meadow Hornet close in at sunset.][grass]][grass] | [![The commando leaps over an ice spike and fires a lightning beam at the Sling Raider under a Rime Owl.][ice]][ice] |
+| [![A tank and a fighter cover the commando as a helicopter and a Meadow Hornet close in at sunset.][grass]][grass] | [![The commando leaps over a cluster of ice crystals and fires a lightning beam at the Sling Raider under a Rime Owl.][ice]][ice] |
 | **Volcanic Siege · Hell Bearer** | **The Last Stronghold · Warlord Samurai** |
 | [![Hell Bearer and an Ash Drake rain fire on a column of armored vehicles as a volcano erupts.][siege]][siege] | [![The Warlord Samurai fires a sweeping arc of glowing orbs over the snow beside an Oni Watcher.][samurai]][samurai] |
 
