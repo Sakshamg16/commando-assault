@@ -43,3 +43,7 @@ A second sheet supplies the rotating slag, portable projector, tread ice and bur
 ## Armored Helicopter
 
 The helicopter sheet contains the open cabin, a seated door gunner and a grenade launcher. Both gunners use the same painted parts so their weapons can aim and recoil independently. The game draws the rotating blades over the hull. [Sprite sheet](../../dist/assets/helicopter-crew.png) · [Generation prompt](helicopter-crew.txt)
+
+## Flying patrols
+
+[The patrol atlas](../../dist/assets/patrol.png) contains one painted flying unit for each of the five missions and a spinning disc. The [ImageGen prompt](patrol.txt) and [measured bounds](../../dist/assets/patrol.bounds.json) accompany the original transparent PNG.

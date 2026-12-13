@@ -23,7 +23,7 @@ export class AudioEngine extends Synth {
  constructor(){
   super();
   this.musicVolume=.35;this.sfxVolume=.65;this.muted=false;
-  this.mission=0;this.scene='march';this.step=0;this.bossStep=0;
+  this.mission=0;this.front=0;this.scene='march';this.step=0;this.bossStep=0;
   this.arrivalUntil=0;this.duckUntil=0;this.siegeMix=0;this.bossMix=0;
   this.cooldowns=new Map();
  }
@@ -57,7 +57,7 @@ export class AudioEngine extends Synth {
   this.lastPlayerShot=-1;
   this.setVolumes();
   if(!resume){
-   this.mission=mission;this.scene='march';this.intense=false;
+   this.mission=mission;this.front=0;this.scene='march';this.intense=false;
    this.step=this.bossStep=this.siegeMix=this.bossMix=0;
   }
   this.nextNote=this.ctx.currentTime+.045;
@@ -66,6 +66,7 @@ export class AudioEngine extends Synth {
  }
  follow(game){
   if(!this.ctx)return;
+  this.front=game.player.lane;
   const boss=featuredBoss(game);
   this.setScene(battleMusic(game,boss),!!boss&&boss.hp<=boss.maxHp*.5);
  }

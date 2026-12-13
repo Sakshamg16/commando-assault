@@ -1,4 +1,6 @@
+import {drawStride,stridePose} from './stride.js';
 import {art,cropSprite,frameFor,drawSprite} from './assets.js';
+import {firingProfile} from './weapon-effects.js';
 import {weaponPose} from './combat-geometry.js';
 import {deathFrame} from './death-animation.js';
 const cap=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -17,40 +19,97 @@ function arm(c,row,shoulder,wrist,h,facing,atlas='infantry-rig'){
  const elbow={x:shoulder.x+Math.cos(a+facing*bend)*l1,y:shoulder.y+Math.sin(a+facing*bend)*l1};
  limb(c,row,4,shoulder,elbow,atlas);limb(c,row,5,elbow,wrist,atlas);
 }
-export function muzzleFlash(c,x,y,angle,kind,life=.08,size=1){
- if(life<=0)return;c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
- const energy=['electric','plasma','orb'].includes(kind),heavy=['rocket','cannon','shell','shotgun'].includes(kind);
- const phase=Math.floor(life*1000)%3,fade=Math.min(1,life/.035);c.globalAlpha=fade;
- if(energy){
-  c.strokeStyle='#e1f5ff';c.lineWidth=1.4;c.shadowColor='#86cced';c.shadowBlur=6;
-  for(let i=0;i<4;i++){const side=i%2?-1:1;c.beginPath();c.moveTo(0,0);c.lineTo(7+i*3,side*(4+phase));c.lineTo(13+i*4,side*2);c.lineTo(17+i*4,side*(6+i));c.stroke();}
- }else if(kind==='grenade'){
-  c.fillStyle='#e6dfc299';for(let i=0;i<4;i++){c.beginPath();c.arc(6+i*5,(i%2?1:-1)*3,5+i*1.1,0,Math.PI*2);c.fill();}
+// A hot core expands first, then separates into streaks and a cooling rim.
+export function muzzleFlash(c,x,y,angle,kind,life=.08,size=1,duration=.12){
+ if(!(life>0))return;
+ const u=cap(1-life/duration,0,1),energy=['electric','plasma','orb'].includes(kind);
+ const heavy=['rocket','cannon','shell','shotgun'].includes(kind);
+ const length=(kind==='pistol'?17:heavy?34:kind==='flame'?39:24)*(1+.24*Math.sin(u*5));
+ const width=heavy?13:8;
+ c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
+ c.globalAlpha*=Math.min(1,(1-u)*2.4);
+ if(kind==='grenade'){
+  c.fillStyle='#e6dfc299';
+  for(let i=0;i<5;i++){
+   c.beginPath();c.arc(3+i*3+u*14,Math.sin(i*4)*u*9-u*5,3+i*.83+u*4,0,Math.PI*2);c.fill();
+  }
  }else{
-  const length=(kind==='pistol'?15:kind==='shotgun'?32:heavy?30:kind==='flame'?35:21)*(1+phase*.12),width=heavy?12:kind==='pistol'?6:8;
-  c.shadowColor='#ffbd55';c.shadowBlur=5;c.fillStyle='#efab43';
-  c.beginPath();c.moveTo(-2,0);for(let i=0;i<11;i++){const a=(i/10-.5)*Math.PI,r=i%2?.5:1;c.lineTo(5+Math.cos(a)*length*r,Math.sin(a)*width*r);}c.closePath();c.fill();
-  c.fillStyle='#fff7d0';c.beginPath();c.moveTo(0,0);c.lineTo(length*.55,-width*.33);c.lineTo(length*.78,0);c.lineTo(length*.47,width*.38);c.closePath();c.fill();
+  const glow=c.createRadialGradient(3,0,0,3,0,length*.8);
+  glow.addColorStop(0,'#fffbdcad');glow.addColorStop(.36,energy?'#68ceff99':'#ffb34899');
+  glow.addColorStop(1,energy?'#5398ff00':'#e7711500');
+  c.fillStyle=glow;c.fillRect(-length,-length,length*2,length*2);
+  if(energy){
+   c.strokeStyle='#e1f5ff';c.lineWidth=1.5;
+   for(let i=0;i<4;i++){
+    const side=i%2?-1:1;c.beginPath();c.moveTo(0,0);
+    for(let k=1;k<=5;k++)c.lineTo(k*(4+i),side*(3+Math.sin(k*9+i+u*12)*4+k*.5));
+    c.stroke();
+   }
+  }else{
+   for(const scale of [1,.63]){
+    c.fillStyle=scale===1?'#ffad39':'#fffbdc';c.beginPath();c.moveTo(-2,0);
+    for(let i=0;i<=12;i++){
+     const a=(i/12-.5)*Math.PI,r=i%2?.39:.85+.15*Math.cos(i*2+u*8);
+     c.lineTo(3+Math.cos(a)*length*r*scale,Math.sin(a)*width*r*scale);
+    }
+    c.closePath();c.fill();
+   }
+  }
+  c.strokeStyle=energy?'#c9f8ff':'#ffda87';c.lineWidth=1.3;
+  for(let i=-2;i<=2;i++){
+   const dx=length*(.61+u*.82+.14*Math.sin(i*3.4)),dy=width*i*(.3+.58*u);
+   c.beginPath();c.moveTo(dx,dy);c.lineTo(dx+6*(1-u),dy*1.2);c.stroke();
+  }
  }
  c.restore();
 }
-export function drawHeldWeapon(c,e,weapon){
- const p=weaponPose(e,weapon),v=weapon.visual,image=cropSprite('weapons',weapon.sprite);if(!image)return p;
+
+function followThrough(c,e,w,p){
+ const age=e.shotAge??10;
+ if(w.kind==='melee'&&age<.21){
+  const t=age/.21;
+  c.save();c.translate(p.grip.x,p.grip.y);c.rotate(p.angle);c.scale(1,e.facing);
+  c.globalAlpha*=Math.sin(Math.PI*t)*.77;
+  c.strokeStyle='#fff4d8';c.lineWidth=3;
+  c.beginPath();c.arc(0,0,p.width*.6,-1.08,0);c.stroke();c.restore();
+ }else if(['shotgun','pistol','rifle','shell','rocket','hybrid'].includes(w.kind)&&age<.28){
+  const t=age/.28;
+  c.save();c.translate(p.muzzle.x,p.muzzle.y);
+  c.globalAlpha*=Math.sin(t*Math.PI)*.3;
+  c.fillStyle='#e2d9bf';
+  for(let i=0;i<3;i++){
+   const d=(6+i*8)*t;
+   c.beginPath();c.arc(Math.cos(p.angle)*d,Math.sin(p.angle)*d-15*t*t+Math.sin(i*4+t*5)*3,1+t*(3+i),0,Math.PI*2);c.fill();
+  }
+  c.restore();
+ }
+}
+
+export function drawHeldWeapon(c,e,weapon,p=weaponPose(e,weapon,undefined,true)){
+ const v=weapon.visual,image=cropSprite('weapons',weapon.sprite);if(!image)return p;
  c.save();c.translate(p.grip.x,p.grip.y);c.rotate(p.angle);c.scale(1,p.facing);
  c.drawImage(image,-p.width*v.gx,-p.height*v.gy,p.width,p.height);c.restore();
- if(!['melee','drill'].includes(weapon.kind))muzzleFlash(c,p.muzzle.x,p.muzzle.y,p.angle,e.role==='flamer'?'flame':weapon.kind,e.flash);
+ followThrough(c,e,weapon,p);
+ if(!['melee','drill'].includes(weapon.kind))muzzleFlash(c,p.muzzle.x,p.muzzle.y,p.angle,e.role==='flamer'?'flame':weapon.kind,e.flash,1,e.type==='player'?firingProfile(weapon).flash:.09);
  if(weapon.kind==='rocket'&&e.flash>0){const rear=p.fromGrip(-p.width*.35);muzzleFlash(c,rear.x,rear.y,p.angle+Math.PI,'flame',e.flash*.55,.45);}
- if(weapon.kind==='drill'&&e.flash>0){c.save();c.translate(p.muzzle.x,p.muzzle.y);c.rotate(p.angle);c.strokeStyle='#c9d0bc';c.lineWidth=1.5;for(let j=0;j<3;j++){c.beginPath();for(let i=0;i<15;i++){const x=i-15,y=Math.sin(i*.7+(e.shotSerial||0)*2+j*2.1)*(15-i)*.38;i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();}c.restore();}
+ if(weapon.kind==='drill'&&e.flash>0){c.save();c.translate(p.muzzle.x,p.muzzle.y);c.rotate(p.angle);c.strokeStyle='#c9d0bc';c.lineWidth=1.5;for(let j=0;j<3;j++){c.beginPath();for(let i=0;i<15;i++){const x=i-15,y=Math.sin(i*.7+(e.shotAge||0)*95+j*2.1)*(15-i)*.38;i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();}c.restore();}
  return p;
 }
 export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
  if(deadAge!==null){drawInfantryDeath(c,e,row,time);return;}
- const walk=Math.abs(e.vx||0)>8,bob=walk?Math.abs(Math.sin(e.frame*Math.PI*.5))*1.5:Math.sin(time*2+e.id)*.5;
- const atlas=e.rigAtlas||'infantry-rig',index=e.crouch||e.role==='raider'&&!e.boostTime?3:walk?[1,0,2,0][Math.floor(e.frame)%4]:0;
+ const bob=Math.sin(time*2+e.id)*.5;
+ const atlas=e.rigAtlas||'infantry-rig',index=e.crouch||e.role==='raider'&&!e.boostTime?3:0;
  const meta=frameFor(atlas,row*6+index);if(!meta)return;
  const b=meta.bounds,scale=e.h/art[atlas+'Bounds'].rowReferenceHeight[row],w=(b[2]-b[0])*scale,h=(b[3]-b[1])*scale;
  const shoulder={x:e.x+e.facing*(meta.shoulder.x-(b[0]+b[2])/2)*scale,y:e.y+(meta.shoulder.y-b[3])*scale-bob};
- const p=weaponPose(e,weapon);if(weapon.kind==='shotgun'&&(e.shotAge||0)>.1&&(e.shotAge||0)<.38){const pump=Math.sin((e.shotAge-.1)/.28*Math.PI)*e.h*.09;p.support.x-=p.axis.x*pump;p.support.y-=p.axis.y*pump;}const s2={x:shoulder.x+e.facing*e.h*.06,y:shoulder.y+2};
+ const pose=index===0&&!e.air&&(e.running>0||e.grounded===false||e.landing>0)?stridePose(e):null;
+ if(pose){
+  const dx=(shoulder.x-e.x)*e.facing,dy=(meta.shoulder.y-b[1])*scale-.605*h;
+  shoulder.x=e.x+e.facing*(dx*Math.cos(pose.lean)-dy*Math.sin(pose.lean));
+  shoulder.y=e.y+pose.y*h+dx*Math.sin(pose.lean)+dy*Math.cos(pose.lean);
+ }
+ const body=()=>pose?drawStride(c,cropSprite(atlas,row*6),e,pose,w,h):drawSprite(c,atlas,row*6+index,e.x,e.y-bob,w,h,e.facing<0);
+ const p=weaponPose(e,weapon,undefined,true);if(weapon.kind==='shotgun'&&(e.shotAge||0)>.1&&(e.shotAge||0)<.38){const pump=Math.sin((e.shotAge-.1)/.28*Math.PI)*e.h*.09;p.support.x-=p.axis.x*pump;p.support.y-=p.axis.y*pump;}const s2={x:shoulder.x+e.facing*e.h*.06,y:shoulder.y+2};
  if(e.planting){const reach=1-e.planting.timer/.9;p.grip={x:e.x+e.facing*e.h*(.2+reach*.16),y:e.y-e.h*(.25-reach*.1)};p.support={x:p.grip.x+e.facing*8,y:p.grip.y+3};}
  c.save();
  if(e.role==='raider'){
@@ -58,13 +117,13 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
   muzzleFlash(c,jetX,jetY,Math.PI/2,'flame',.04+Math.sin(time*55)*.012,.45*power);
   muzzleFlash(c,jetX+e.facing*9,jetY+1,Math.PI/2,'flame',.04+Math.cos(time*52)*.012,.33*power);
  }
- c.save();c.filter='brightness(.75)';arm(c,row,s2,p.support,e.h,e.facing,atlas);c.restore();
- drawSprite(c,atlas,row*6+index,e.x,e.y-bob,w,h,e.facing<0);
+ c.save();c.globalAlpha*=.89;arm(c,row,s2,p.support,e.h,e.facing,atlas);c.restore();
+ body();
  if(e.planting)drawSprite(c,'enemy-reinforcements',18,p.grip.x+e.facing*6,p.grip.y+9,29,18);
- else drawHeldWeapon(c,e,weapon);
+ else drawHeldWeapon(c,e,weapon,p);
  arm(c,row,shoulder,p.grip,e.h,e.facing,atlas);
  if(e.guard)drawSprite(c,'fortifications',7,e.x+e.facing*e.w*.47,e.y-3,e.h*.42,e.h*.75,e.facing<0);
- if(e.hurt>0){c.save();c.globalAlpha=(e.type==='player'?.55:.25)*Math.min(1,e.hurt/(e.type==='player'?.2:.14));c.globalCompositeOperation='screen';drawSprite(c,atlas,row*6+index,e.x,e.y-bob,w,h,e.facing<0);c.restore();}
+ if(e.hurt>0){c.save();c.globalAlpha=(e.type==='player'?.55:.25)*Math.min(1,e.hurt/(e.type==='player'?.2:.14));c.globalCompositeOperation='screen';body();c.restore();}
  c.restore();
 }
 

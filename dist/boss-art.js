@@ -10,7 +10,16 @@ function mark(c,x,y,r,color,next){
 }
 function eruption(c,x,y,ice,glow){
  c.save();c.translate(x,y);c.globalAlpha=Math.min(1,glow*5);
- const size=Math.sin(Math.PI*Math.min(1,(.36-glow)/.36))*.65+.35;
+ const age=Math.max(0,1-glow/.35);
+ const size=.32+.68*Math.sin(age*Math.PI)**.55;
+ // Small fragments follow separate arcs and settle as the vent subsides.
+ for(let i=0;i<13;i++){
+  const t=age*(1+(i%4)*.07);
+  const lift=(ice?75:165)*(.45+(i%5)*.15);
+  c.save();c.translate((i-6)*(3+t*9),-4*t*(1-t)*lift);
+  c.rotate(i+t*7);c.fillStyle=ice?i%2?'#a2e4fa':'#ecffff':i%2?'#ffbc4c':'#fff2a4';
+  c.beginPath();c.moveTo(-2,2);c.lineTo(0,ice?-9:-5);c.lineTo(2,2);c.fill();c.restore();
+ }
  if(ice){
   for(const [dx,h,lean] of [[-26,42,-12],[0,71,8],[27,51,9]]){
    const top=-h*size;c.fillStyle='#70bccb';c.strokeStyle='#b7f7ff';c.lineWidth=2;
@@ -46,13 +55,18 @@ export function drawBossPattern(c,g,e){
  }
  if(s.kind==='doom'&&active){
   if(s.stage==='warn'){
-   c.strokeStyle=color;c.lineWidth=2;c.setLineDash([12,11]);c.beginPath();
+   c.strokeStyle=color;c.lineWidth=2;c.setLineDash([12,11]);c.lineDashOffset=-g.time*90;c.beginPath();
    for(let i=0;i<=20;i++){const xx=s.marks[0]+(s.marks[1]-s.marks[0])*i/20;
     if(i===0)c.moveTo(xx,g.ground(xx,e.lane)-6);else c.lineTo(xx,g.ground(xx,e.lane)-6);}
    c.stroke();
   }else{
    const floor=g.ground(s.waveX,e.lane);c.strokeStyle='#fff0bd';c.lineWidth=3;
    for(let i=0;i<3;i++){const xx=s.waveX-e.facing*i*13;c.beginPath();c.ellipse(xx,floor,11,39-i*8,0,Math.PI,2*Math.PI);c.stroke();}
+   for(let i=0;i<12;i++){
+    const t=(g.time*3+i*.23)%1;
+    c.fillStyle=i%2?'#bc8d52':'#ffdf8e';
+    c.fillRect(s.waveX-e.facing*t*102,floor-4*t*(1-t)*(26+7*(i%5)),3+i%4,3);
+   }
    drawSprite(c,'siege-effects',9,s.waveX,floor+1,42,38);
   }
  }else if(s.kind!=='doom'){

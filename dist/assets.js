@@ -3,7 +3,7 @@ const cropped=new Map();
 export async function loadArt(names,onProgress=()=>{}){
  let completed=0;await Promise.all(names.map(async name=>{
   const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Unable to load '+name));image.src=`assets/${name}.png`;});art[name]=image;
-  if(['infantry','vehicles','structures','weapons','terrain','enemies','infantry-rig','fortifications','loot','infantry-deaths','enemy-reinforcements','siege-effects','front-specialists','specialist-effects','helicopter-crew'].includes(name)){const r=await fetch(`assets/${name}.bounds.json`);if(!r.ok)throw new Error('Missing sprite map: '+name);art[name+'Bounds']=await r.json();}
+  if(['infantry','vehicles','structures','weapons','terrain','enemies','infantry-rig','fortifications','loot','infantry-deaths','enemy-reinforcements','siege-effects','front-specialists','specialist-effects','patrol','helicopter-crew'].includes(name)){const r=await fetch(`assets/${name}.bounds.json`);if(!r.ok)throw new Error('Missing sprite map: '+name);art[name+'Bounds']=await r.json();}
   onProgress(++completed,names.length);
  }));return art;
 }

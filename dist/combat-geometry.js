@@ -1,9 +1,19 @@
 // Shared by simulation and drawing so bullets leave the visible muzzle and
 // both wrists follow the weapon instead of the body animation.
 import {firingProfile} from './weapon-effects.js';
-export function weaponPose(e,weapon,angle){
+export function weaponPose(e,weapon,angle,animate=false){
  const facing=e.facing||1,h=e.h||86,crouch=!!e.crouch;
  const profile=firingProfile(weapon),progress=Math.min(1,(e.shotAge??10)/profile.recovery);
+ if(animate&&angle==null){
+  const aim=e.aim??(facing>0?0:Math.PI);
+  // A quick lift and slower return keeps the first visible frame at the
+  // shared projectile origin. Only the drawn follow-through changes angle.
+  const lift=progress<.24?Math.sin(progress/.24*Math.PI/2):Math.cos((progress-.24)/.76*Math.PI/2)**2;
+  angle=aim-facing*profile.kick*lift;
+  if(weapon.kind==='melee'&&progress<1){
+   angle=aim+facing*Math.sin(progress*Math.PI*2-Math.PI)*Math.sin(progress*Math.PI)*1.32;
+  }
+ }
  angle??=(e.aim??(facing>0?0:Math.PI))-facing*profile.kick*Math.sin(progress*Math.PI)*(e.recoil||0);
  const width=weapon.kind==='pistol'?h*.49:weapon.kind==='melee'?h*.56:h*.86;
  const shoulder={x:e.x-facing*h*.1,y:e.y-h*(crouch?.45:.68)};

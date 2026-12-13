@@ -9,6 +9,8 @@ const voices={
  strings:{partials:[1,.81,.53,.45,.32,.39,.23,.21,.17,.1,.1,.135,.088,.084,.066,.048,.045,.037,.031,.03,.022],attack:.103,hold:.89,release:.4},
  lead:   {partials:[1,.53,.65,.24,.31,.18,.23,.14,.12,.09,.065,.05],attack:.011,hold:.74,release:.1},
  glass:  {partials:[1,.12,.26,.04,.01,.09],attack:.004,hold:.13,release:.3},
+ pluck:  {partials:[1,.77,.13,.09,.29,.12,.022,.18,.06,.12,.06,.09],attack:.003,hold:.055,release:.17},
+ steel:  {partials:[.6,.13,.8,.15,.045,.02,.12,.19,.07,.22,.15,.09],attack:.002,hold:.12,release:.08},
  reed:   {partials:[1,.08,.34,.04,.12,.02,.04],attack:.026,hold:.56,release:.12},
 };
 

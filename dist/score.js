@@ -29,6 +29,52 @@ const answers={
  '-2':[[0,14,5],[6,12,2],[8,10,3],[12,5,1.5],[14,7,1.6]],
 };
 
+// Mission-specific two-bar hooks above the changing bass line. Each
+// triple is an onset, a chord-relative interval and a sustain in steps.
+const arrangements=[
+ {kicks:[[0,3,8,10],[0,6,8,11]],snare:[4,12],accents:[0,3,6,10]},
+ {kicks:[[0,7,10],[0,6,11]],snare:[8],accents:[0,7],
+  hook:[[[0,12,5],[6,19,2],[9,14,2],[12,12,3]],[[2,7,3],[6,14,3],[11,12,5]]]},
+ {kicks:[[0,3,6,10,14],[0,3,6,9,11]],snare:[4,12],accents:[0,3,6,9,11,14],
+  hook:[[[0,0,2],[3,7,2],[6,12,4],[11,7,1],[14,14,1]],[[0,12,3],[5,7,1],[6,7,1],[9,0,5]]]},
+ {kicks:[[0,2,3,8,10,11],[0,3,7,8,10,14]],snare:[4,12],accents:[0,2,3,6,8,10,11,14],
+  hook:[[[0,7,4],[5,12,2],[8,13,1.5],[10,12,2],[13,7,3]],[[0,12,3],[4,14,2],[6,19,5],[12,14,3]]]},
+ {kicks:[[0,3,6,12],[0,6,10,14]],snare:[8],accents:[0,6,10],
+  hook:[[[0,12,5],[6,7,1.5],[8,5,2],[11,7,3]],[[0,0,3],[4,5,2],[7,7,3],[12,12,3]]]},
+];
+
+function localRhythm(a,bar,s,t,d,root,note){
+ const bus=a.musicBus;
+ switch(a.mission){
+  case 0: // Cadence rolls at the end of the marching band phrase.
+   if(bar%4===3&&[7,13,14,15].includes(s))snare(a,t,.32+(s%4)*.09);
+   break;
+  case 1: // Echoed chimes over an open half-time pulse.
+   if(s%4===2){
+    const n=root+[31,36,38,36][s>>2];
+    note(n,2.8,'glass',.22,-.6);
+    a.tone(hz(n),d*2.5,'glass',.125,t+d*1.5,bus,null,.6);
+   }
+   break;
+  case 2: // Alternating machinery, with a metallic answer on the offbeat.
+   if([0,3,6,10,14].includes(s))note(root+12,1,'steel',.26,s%2?.6:-.6);
+   if(s===7||s===15)a.hiss(.16,.26,3700,t,bus,'bandpass',.6,940);
+   break;
+  case 3: // Low rolling toms underneath the gallop.
+   if([0,3,6,10,11,14].includes(s))drum(a,t,s%2?.46:.65,s%2?125:87,s%2?-.6:.6);
+   break;
+  case 4: // The war drums foreshadow the Samurai's five accents.
+   if([0,3,6,10,14].includes(s))drum(a,t,.86,s%2?132:86,s%2?-.3:.3);
+   if([0,6,8,12].includes(s))note(root+(s===6?19:24),3,'pluck',.42,-.3);
+ }
+ // The upper fronts add a counter-line without resetting the playhead.
+ if(a.front>0&&s%4===2){
+  const n=root+[19,24,26,19][s>>2];
+  note(n,2.3,['lead','glass','steel','drive','pluck'][a.mission],.19,.6);
+  if(a.front===2)note(n-12,2.4,'brass',.2,-.6);
+ }
+}
+
 function kick(a,t,g){
  a.tone(158,.075,'sine',.65*g,t,a.musicBus,49);
  a.tone(57,.17,'drum',.94*g,t+.004,a.musicBus);
@@ -58,6 +104,7 @@ function pair(a,t,midi,duration,type,g){
 
 export function missionStep(a,step,t,d){
  const {key,chords,voice}=missions[a.mission],s=step%16,bar=Math.floor(step/16)%32;
+ const arrangement=arrangements[a.mission];
  const part=Math.floor(bar/8),siege=a.siegeMix,breakdown=part===2&&bar%8<4&&siege<.5;
  const chord=chords[bar%8],root=key+chord,bus=a.musicBus;
  const note=(n,len,type,g,pan=0)=>a.tone(hz(n),d*len,type,g,t,bus,null,pan);
@@ -66,9 +113,10 @@ export function missionStep(a,step,t,d){
  if(fill){
   if(s===10||s>=12)drum(a,t,.78,160-(s-10)*16,s<13?-.6:.6);
  }else{
-  const kicks=breakdown?[0,10]:bar%2?[0,6,8,11]:[0,3,8,10];
+  const kicks=breakdown?[0,10]:arrangement.kicks[bar%2];
   if(kicks.includes(s))kick(a,t,1);
-  if(breakdown?s===8:s===4||s===12)snare(a,t,.88);
+  if(breakdown?s===8:arrangement.snare.includes(s))snare(a,t,.88);
+  if(!breakdown)localRhythm(a,bar,s,t,d,root,note);
   if(siege>0&&[2,7,14].includes(s))kick(a,t,.72*siege);
   if(siege>0&&[4,12].includes(s))drum(a,t,.61*siege,98,-.3);
  }
@@ -84,8 +132,8 @@ export function missionStep(a,step,t,d){
   pair(a,t,root+19,d*15,'strings',breakdown?.26:.18);
   note(root+12,15,'strings',.18);
  }
- if([0,3,6,10].includes(s)&&!breakdown){
-  pair(a,t,root+12,d*(s===0?2.7:1.7),'drive',.24+siege*.08);
+ if(arrangement.accents.includes(s)&&!breakdown){
+  pair(a,t,root+12,d*(s===0?2.7:1.7),['drive','reed','steel','drive','pluck'][a.mission],.24+siege*.08);
   note(root+19,1.5,'drive',.21,.3);
  }
  if((part===1||siege>0)&&s%2===0){
@@ -96,9 +144,10 @@ export function missionStep(a,step,t,d){
  // double the returning hook in octaves for the last eight bars.
  const phrase=(part===1||bar%8>=4)?answers:calls;
  if((part===1||breakdown)&&bar%2===0)return;
- for(const [at,pitch,length] of phrase[chord]){
+ const hook=arrangement.hook&&part!==1&&bar%8<6?arrangement.hook[bar%2]:null;
+ for(const [at,pitch,length] of hook??phrase[chord]){
   if(s!==at)continue;
-  const n=key+24+pitch;
+  const n=(hook?root:key)+24+pitch;
   if(breakdown||voice==='glass')note(n,length,'glass',.47,-.3);
   else pair(a,t,n,d*length,voice,.225);
   if(part===3||siege>.5)note(n-12,length,'brass',.22,.3);

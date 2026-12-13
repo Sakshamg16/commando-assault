@@ -63,6 +63,15 @@ export function drawImpact(c,hit){
 
 export function drawProjectile(c,b){
  if(b.doorGrenade){drawDoorGrenade(c,b);return;}
+ if(b.trail?.length>1&&['iceShard','ember','orb','plasma','shell'].includes(b.kind)){
+  c.save();c.lineCap='round';c.strokeStyle=['iceShard','plasma'].includes(b.kind)?'#8edbff':'#ffac43';
+  for(const [i,pos] of b.trail.entries()){
+   const next=b.trail[i+1]||b,t=(i+1)/b.trail.length;
+   c.globalAlpha=.5*t*t;c.lineWidth=1+t*(b.kind==='shell'?19:9);
+   c.beginPath();c.moveTo(pos.x,pos.y);c.lineTo(next.x,next.y);c.stroke();
+  }
+  c.restore();
+ }
  const age=b.age||0,a=Math.atan2(b.vy,b.vx),friendly=b.team>0;c.save();c.translate(b.x,b.y);c.rotate(a);
  if(b.kind==='iceShard'||b.kind==='ember'){
   const ice=b.kind==='iceShard';
@@ -106,6 +115,18 @@ export function drawProjectile(c,b){
 }
 
 export function drawPaintedBlast(c,p){
- const progress=Math.max(0,Math.min(.999,1-p.life/p.max)),frame=8+Math.floor(progress*4),size=p.r*(1.1+progress*.9);
- c.save();c.globalAlpha*=Math.min(1,(1-progress)*2.8);drawSprite(c,'siege-effects',frame,p.x,p.y+size/2,size,size);c.restore();
+ const progress=clamp01(1-p.life/p.max),stage=progress*3;
+ const frame=Math.floor(stage),fraction=stage-frame;
+ const size=p.r*(.86+1.25*(1-(1-progress)**3));
+ c.save();c.translate(p.x,p.y);
+ c.globalAlpha*=Math.min(1,(1-progress)*3);
+ if(progress<.48){
+  const shock=progress/.48;
+  c.save();c.globalAlpha*=.7*(1-shock);c.strokeStyle='#ffe3a2';c.lineWidth=2.5;
+  c.beginPath();c.arc(0,0,p.r*(.41+.97*shock),0,Math.PI*2);c.stroke();c.restore();
+ }
+ drawSprite(c,'siege-effects',8+frame,0,size/2,size,size,false,0,1-fraction);
+ if(frame<3)drawSprite(c,'siege-effects',9+frame,0,size/2,size,size,false,0,fraction);
+ c.restore();
 }
+function clamp01(x){return Math.max(0,Math.min(1,x));}

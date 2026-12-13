@@ -53,12 +53,12 @@ export const UNITS=[
 // Reinforcements can hold a front under sustained turret fire. These values apply to both armies.
 UNITS.forEach(u=>{u.hp=Math.round(u.hp*1.85);u.w=Math.round(u.w*1.18);u.h=Math.round(u.h*(u.sprite<0?1.4:1.18));if(u.sprite>=2)u.damage=Math.round(u.damage*1.4);if(['armored','medium','heavy'].includes(u.id))u.range+=90;});
 export const BOSSES=[
- {id:'helicopter',name:'Armored Helicopter',sprite:8,hp:3600,w:235,h:96,speed:34,range:600,damage:82,rate:2.05,splash:76,air:true},
- {id:'sling',name:'Sling Raider',sprite:9,hp:4800,w:233,h:138,speed:28,range:490,damage:90,rate:.5,splash:60},
- {id:'doom',name:'Doomtraxx',sprite:10,hp:6200,w:258,h:151,speed:21,range:630,damage:160,rate:.85,splash:85},
+ {id:'helicopter',name:'Armored Helicopter',sprite:8,hp:3780,w:235,h:96,speed:34,range:600,damage:82,rate:2.05,splash:76,air:true},
+ {id:'sling',name:'Sling Raider',sprite:9,hp:5100,w:233,h:138,speed:28,range:490,damage:90,rate:.5,splash:60},
+ {id:'doom',name:'Doomtraxx',sprite:10,hp:6300,w:258,h:151,speed:21,range:630,damage:160,rate:.85,splash:85},
  {id:'robot',name:'Machinegun Robot',sprite:11,hp:5300,w:180,h:175,speed:28,range:550,damage:34,rate:.12,air:true},
  {id:'crab',name:'Crabocolypse',sprite:12,hp:7400,w:258,h:152,speed:26,range:560,damage:145,rate:.65,splash:75,air:true},
- {id:'hell',name:'Hell Bearer',sprite:13,hp:8700,w:275,h:162,speed:33,range:540,damage:46,rate:.1,air:true},
+ {id:'hell',name:'Hell Bearer',sprite:13,hp:8750,w:275,h:162,speed:33,range:540,damage:46,rate:.1,air:true},
  {id:'samurai',name:'Warlord Samurai',sprite:14,hp:16000,w:239,h:221,speed:19,range:650,damage:80,rate:.42,air:true},
 ];
 BOSSES.forEach(b=>{b.hp=Math.round(b.hp*1.65);});
@@ -68,7 +68,7 @@ export const ALLIED_ARMOR_DAMAGE={armored:.72,medium:.68,heavy:.65,artillery:.75
 export const CAMPAIGN_THREAT=[
  {hp:1,damage:1,wave:1,bossHP:1.35,bossDamage:1.35},
  {hp:1.06,damage:1.08,wave:.96,bossHP:1.43,bossDamage:1.46},
- {hp:1.13,damage:1.17,wave:.91,bossHP:1.53,bossDamage:1.59},
+ {hp:1.15,damage:1.17,wave:.91,bossHP:1.53,bossDamage:1.59},
  {hp:1.21,damage:1.28,wave:.85,bossHP:1.65,bossDamage:1.74},
  {hp:1.3,damage:1.4,wave:.78,bossHP:1.8,bossDamage:1.92},
 ];
@@ -77,14 +77,14 @@ export function fortificationStats(mission,tier,hq=false){
  const hp=(6200+mission*1650)*[1,1.14,1.32,1.72][tier];
  return {damage:Math.round(hq?damage*1.42:damage),hp:Math.round(hq?(28500+mission*8800):hp)};
 }
-// The first boss is the mission objective. The remaining slots rotate on later arrivals.
+// Each front in a mission is defended by the same signature boss.
 const mission=(id,name,setting,lanes,money,loadout,bosses,color,brief)=>({id,name,setting,lanes,money,loadout,bosses,color,brief});
 export const MISSIONS=[
  mission(0,'Mission 1','Grassland Front',1,20000,['barreti','sg200','poncho','nayberg','alx'],[0],'#b4a163','Break through the forward barbettes. Jump or interrupt an outrider’s charge. Move out of the Armored Helicopter’s grenade marks and bring down its crew.'),
- mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1,0],'#a5c3d0','Two fronts, two headquarters. Shoot the ice off allied treads. Jump Sling Raider’s blue fractures. When its tail flashes and the ice doubles back, stay low and move sideways.'),
- mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2,3,1],'#83a4a6','Intercept repair trucks and shoot shield projectors. Jump Doomtraxx’s ground wave between cannon shots. When its armor lights go dark, your army can hit it at full strength.'),
- mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5,4,3],'#e18f57','Take all three strongholds. Shoot the glowing slag while it is over the enemy. Cross after the first rocket barrage. Hell Bearer ignites its vents from the outside in. Save room for the final eruption.'),
- mission(4,'Final Battle','The Last Stronghold',1,75000,['desert','avenger','double','dominator','dragon'],[6,2,3],'#c3a5c1','Cryo tanks advance under cinder fire. A broadcasting tower directs mortar fire behind your tanks. Break its signal or move at the lock. Dodge the Samurai’s sweep and fire into the open port.'),
+ mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Two fronts, two headquarters. Shoot the ice off allied treads. Jump Sling Raider’s blue fractures. When its tail flashes and the ice doubles back, stay low and move sideways.'),
+ mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Intercept repair trucks and shoot shield projectors. Jump Doomtraxx’s ground wave between cannon shots. When its armor lights go dark, your army can hit it at full strength.'),
+ mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Take all three strongholds. Shoot the glowing slag while it is over the enemy. Cross after the first rocket barrage. Hell Bearer ignites its vents from the outside in. Save room for the final eruption.'),
+ mission(4,'Final Battle','The Last Stronghold',1,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Cryo tanks advance under cinder fire. A broadcasting tower directs mortar fire behind your tanks. Break its signal or move at the lock. Dodge the Samurai’s sweep and fire into the open port.'),
 ];
 export const DIFFICULTY={
  recruit:{name:'Recruit',enemy:.55,income:1.35,damage:.35,hitGrace:.3,wave:1.5},

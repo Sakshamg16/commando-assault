@@ -55,7 +55,7 @@ test('victory requires all enemy HQs and the mission signature boss, even after 
   const g=new Game().start(i);
   for(const base of g.entities.filter(e=>e.type==='base'&&e.team<0))base.hp=0;
   step(g,1);assert.equal(g.phase,'playing');assert.equal(g.missionBoss,null);
-  g.banner=null;step(g,1);assert.ok(g.banner.bossCountdown);assert.match(g.banner.detail,/150s$/);
+  g.banner=null;step(g,1);assert.ok(g.banner.bossCountdown);assert.match(g.banner.detail,/ 6s$/);
   g.bossTimer=0;step(g,1);assert.equal(g.phase,'playing');
   opening.push(g.missionBoss.name);g.missionBoss.hp=0;step(g,1);assert.equal(g.phase,'victory');
  }
@@ -566,7 +566,7 @@ test('enemy tanks carry area weapons that explode on ground impact and damage ne
  }
 });
 
-test('bosses repeat after their roster, are 1.5 times larger and announce their occupied front',()=>{
+test('mission bosses repeat, are 1.5 times larger and announce their occupied front',()=>{
  const g=new Game().start(1);g.entities=g.entities.filter(e=>e.type==='base');g.enemyTimer=9999;g.events=[];
  assert.equal(g.bossTimer,150);
  for(let i=0;i<8;i++){
@@ -587,7 +587,7 @@ test('every mission and difficulty waits 150 seconds for both the first and subs
    g.updateSpawns(149.9);assert.equal(g.bossCount,i,'no early arrival');
    g.updateSpawns(.11);assert.equal(g.bossCount,i+1,'one boss at the scheduled time');
    const boss=g.entities.find(e=>e.type==='boss'&&e.hp>0);assert.ok(boss);
-   if(mission.id===4)assert.equal(boss.bossIndex===6,i===0,'Samurai occupies exactly one scheduled slot');
+   assert.equal(boss.bossIndex,mission.bosses[0],'the same boss defends every occupied front');
    boss.hp=0;
   }
  }
