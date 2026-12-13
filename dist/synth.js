@@ -1,6 +1,14 @@
+import {percussion} from './drumline.js';
 // Harmonic levels, sustain fraction, attack and release times in seconds. PeriodicWave keeps
 // the upper partials band-limited as the melody climbs.
 const voices={
+ // Brightness opens with the attack of the bow or the breath, then recedes.
+ bugle:{partials:[.46,1,.98,.86,.83,.7,.63,.51,.4,.38,.32,.28,.24,.18,.16,.12,.1,.08,.055,.045],attack:.042,hold:.76,release:.125,cut:[2,8,4.8],bend:26},
+ trombone:{partials:[.52,.91,1,.86,.63,.67,.57,.51,.51,.44,.42,.39,.3,.27,.24,.19,.19,.15,.15,.12,.12,.11,.09,.07,.05,.04],attack:.054,hold:.63,release:.21,cut:[2.6,13,6],bend:46},
+ cello:{partials:[1,.72,.51,.61,.44,.52,.31,.41,.2,.32,.24,.17,.24,.12,.19,.13,.09,.16,.09,.2,.14,.12,.12,.16,.09,.08,.09,.11,.06,.1,.05,.07],attack:.018,hold:.44,release:.087,cut:[3,15,5.5],bend:7},
+ violins:{partials:[.96,.88,.64,.41,.47,.36,.34,.32,.15,.23,.3,.24,.22,.09,.17,.17,.14,.06,.18,.1,.07,.12,.12,.06,.04,.06,.03],attack:.17,hold:.9,release:.31,cut:[3,8,6],bend:8},
+ flute:{partials:[1,.26,.14,.09,.033,.015,.01],attack:.084,hold:.66,release:.18,cut:[1.5,5,2.2],bend:86},
+ pick:{partials:[.73,1,.67,.29,.06,.38,.33,.23,.08,.15,.18,.11,.14,.09,.15,.04,.11,.06,.13,.09],attack:.003,hold:.09,release:.14,cut:[8,17,3.7],bend:-21},
  bass:   {partials:[1,.48,.35,.14,.13,.05,.08,.04,.03],attack:.003,hold:.58,release:.042},
  drum:   {partials:[1,.36,.145,.075,.05],attack:.002,hold:.055,release:.16},
  horn:   {partials:[.42,.76,1,.86,.61,.71,.51,.39,.42,.31,.22,.18,.23,.11,.08,.071,.06,.04],attack:.067,hold:.65,release:.42},
@@ -90,7 +98,9 @@ export class Synth {
  }
 
  tone(freq,duration,type='sine',level=.2,time=this.ctx.currentTime,bus=this.fxBus,endFreq=null,pan=0){
-  const ctx=this.ctx,osc=ctx.createOscillator(),env=ctx.createGain(),voice=voices[type];
+  const ctx=this.ctx,out=this.output(bus,pan);
+  if(percussion(ctx,type,freq,level,time,out))return;
+  const osc=ctx.createOscillator(),env=ctx.createGain(),voice=voices[type];
   const attack=voice?Math.min(voice.attack,duration*.35):Math.min(.002,duration*.12);
   const end=time+duration+(voice?.release??0);
   if(voice)osc.setPeriodicWave(this.waves[type]);
@@ -109,7 +119,22 @@ export class Synth {
   env.gain.linearRampToValueAtTime(level,time+attack);
   if(voice)env.gain.exponentialRampToValueAtTime(level*voice.hold,time+duration);
   env.gain.exponentialRampToValueAtTime(.0001,end);
-  if(type==='horn'){
+  if(voice?.cut){
+   const filter=ctx.createBiquadFilter(),[dark,peak,tail]=voice.cut;
+   filter.type='lowpass';filter.Q.value=-1;
+   const brightness=Math.min(1,.73+level);
+   filter.frequency.setValueAtTime(freq*dark,time);
+   filter.frequency.exponentialRampToValueAtTime(Math.min(9900,freq*peak*brightness),time+attack);
+   filter.frequency.exponentialRampToValueAtTime(freq*tail,time+duration);
+   osc.detune.setValueAtTime(-voice.bend,time);
+   osc.detune.linearRampToValueAtTime(0,time+attack*1.25);
+   if(duration>.3){
+    const depth=type==='flute'?20:type==='violins'?11:5;
+    for(let i=0;i<duration*20-4;i++)
+     osc.detune.linearRampToValueAtTime(Math.sin(i*1.64)*depth*Math.min(1,i/6),time+.2+i*.05);
+   }
+   osc.connect(filter).connect(env);
+  }else if(type==='horn'){
    // Open the horn section's upper harmonics as breath pressure builds.
    const filter=ctx.createBiquadFilter();
    filter.type='lowpass';
@@ -118,7 +143,7 @@ export class Synth {
    filter.frequency.exponentialRampToValueAtTime(570,time+duration);
    osc.connect(filter).connect(env);
   }else osc.connect(env);
-  env.connect(this.output(bus,pan));
+  env.connect(out);
   osc.start(time);osc.stop(end);
  }
 

@@ -147,3 +147,66 @@ test('the result fanfare obeys the music slider independently of combat effects'
  audio.musicVolume=0;audio.sfxVolume=1;
  audio.finish(false);assert.equal(notes.length,0);
 });
+
+test('all 64 bars play in time with the local drum line and a different second half',()=>{
+ const signatures=new Set();
+ for(const {id,lanes} of MISSIONS){
+  const {audio,notes}=recorder(),d=stepSeconds(id);
+  audio.mission=id;
+  const kit=new Set(),phrases=[];
+  for(let half=0;half<2;half++){
+   const pattern=[];
+   for(let i=half*512;i<(half+1)*512;i++){
+    notes.length=0;audio.front=Math.min(lanes-1,Math.floor(i/128)%3);
+    const t=i*d;
+    audio.musicStep(i,t,d);
+    for(const [pitch,duration,type,level,start] of notes){
+     assert.ok(pitch>0&&pitch<9000&&duration>0&&level>0&&start>=t&&start<t+d*3.1);
+     if(['concert','tamtam','field','taiko','metal','timpani'].includes(type)){
+      kit.add(type);if(!half&&i<128)pattern.push([i,pitch,type]);
+     }
+    }
+    phrases[half]=(phrases[half]||0)+notes.length;
+   }
+   if(!half)signatures.add(JSON.stringify(pattern));
+  }
+  assert.ok(kit.has('field')&&kit.has('concert'));
+  assert.notEqual(phrases[0],phrases[1]);
+ }
+ assert.equal(signatures.size,5);
+});
+
+test('drum samples are finite, taper to silence and reuse one buffer per voice',async()=>{
+ const {percussion}=await import('../dist/drumline.js');
+ const sources=[];
+ const ctx={
+  sampleRate:44100,
+  createBuffer(_,n){const channel=new Float32Array(n);return {getChannelData:()=>channel};},
+  createBufferSource(){
+   const src={playbackRate:{},connect:node=>node,start:t=>{src.at=t;}};
+   sources.push(src);return src;
+  },
+  createGain(){return {gain:{},connect(){}};}
+ };
+ for(const name of ['field','concert','taiko','timpani','metal','tamtam']){
+  assert.ok(percussion(ctx,name,100,.5,3,null));
+  assert.ok(percussion(ctx,name,104,.7,4,null));
+  const [a,b]=sources.slice(-2);
+  assert.equal(a.buffer,b.buffer);assert.equal(b.at,4);
+  const data=b.buffer.getChannelData(0);
+  assert.ok(data.every(n=>Math.abs(n)<=1));
+  assert.ok(data.some(n=>Math.abs(n)>.2));
+  assert.ok(Math.abs(data.at(-1))<.001);
+ }
+});
+
+test('tail and jaw releases have distinct directional cues before the impact',()=>{
+ const {audio,notes,noise}=recorder();
+ audio.event({type:'bossCast',kind:'sling',offset:-200});
+ audio.event({type:'bossCast',kind:'hell',offset:200});
+ assert.equal(noise.length,2);
+ const ice=notes.filter(n=>n[7]<0),fire=notes.filter(n=>n[7]>0);
+ assert.equal(ice.length,2);assert.equal(fire.length,1);
+ assert.ok(ice.every(n=>n[0]>fire[0][0]));
+ assert.ok(notes.every(n=>n[5]===audio.fxBus));
+});

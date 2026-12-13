@@ -155,7 +155,8 @@ export class AudioEngine extends Synth {
   }else if(e.type==='bossCast'){
    if(e.kind==='sling'){
     this.hiss(.33,.43,5400,t,this.fxBus,'bandpass',pan,1350);
-    this.tone(1420,.21,'glass',.11,t,this.fxBus,630,pan);
+    this.tone(1420,.14,'glass',.076,t,this.fxBus,null,pan);
+    this.tone(2167,.18,'sine',.063,t+.018,this.fxBus,null,pan);
    }else{
     this.hiss(.51,.79,780,t,this.fxBus,'lowpass',pan,2680);
     this.tone(101,.2,'triangle',.24,t,this.fxBus,58,pan);
@@ -164,9 +165,25 @@ export class AudioEngine extends Synth {
    const pitch=e.kind==='frost'||e.kind==='pulse'?740:e.kind==='blades'?440:330;
    for(let i=0;i<3;i++)this.tone(pitch*(1+i*.25),.1,'glass',.18,t+i*e.duration*.32,this.fxBus,null,pan);
   }else if(e.type==='counterStrike'){
-   const high=['frost','pulse','icicles','blades'].includes(e.kind);
-   this.hiss(.42,.36,high?4300:1300,t,this.fxBus,'bandpass',pan,high?1300:220);
-   this.tone(high?850:135,.37,high?'glass':'drum',.34,t,this.fxBus,high?240:38,pan);
+   const bus=this.fxBus;
+   if(e.kind==='pulse'){
+    this.tone(273,.31,'drive',.21,t,bus,47,pan);
+    for(let i=0;i<6;i++)this.hiss(.064,.44,6100,t+i*.032,bus,'bandpass',pan,1300);
+   }else if(e.kind==='frost'||e.kind==='icicles'){
+    this.hiss(.49,.78,5700,t,bus,'highpass',pan,900);
+    this.tone(146,.19,'triangle',.27,t,bus,62,pan);
+    for(const [i,f] of [2052,3180,1343,2907,1855].entries()){
+     this.tone(f,.14,'sine',.106,t+i*i*.009,bus,null,pan);
+     this.hiss(.09,.45,3900,t+i*i*.009,bus,'bandpass',pan);
+    }
+   }else if(e.kind==='blades'){
+    this.hiss(.51,.88,6100,t,bus,'bandpass',pan,730);
+    this.tone(367,.78,'metal',.56,t,bus,null,pan);
+    this.tone(82,.65,'taiko',.45,t,bus,null,pan);
+   }else{
+    this.hiss(.77,.82,e.kind==='gust'?1800:1050,t,bus,'lowpass',pan,300);
+    this.tone(e.kind==='quake'?55:84,.63,'concert',.57,t,bus,null,pan);
+   }
   }else if(e.type==='bossWindup'){
    this.duckMusic(.25);
    windup(this,e.kind,t,e.duration,pan);
