@@ -102,7 +102,8 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
  const meta=frameFor(atlas,row*6+index);if(!meta)return;
  const b=meta.bounds,scale=e.h/art[atlas+'Bounds'].rowReferenceHeight[row],w=(b[2]-b[0])*scale,h=(b[3]-b[1])*scale;
  const shoulder={x:e.x+e.facing*(meta.shoulder.x-(b[0]+b[2])/2)*scale,y:e.y+(meta.shoulder.y-b[3])*scale-bob};
- const pose=index===0&&!e.air&&(e.running>0||e.grounded===false||e.landing>0)?stridePose(e):null;
+ const pose=index===0&&!e.air&&(e.running>0||e.grounded===false||e.landing>0||e.type==='player')?stridePose(e):null;
+ if(pose&&e.type==='player')pose.lean+=Math.min(0,Math.sin(e.aim||0))*.31;
  if(pose){
   const dx=(shoulder.x-e.x)*e.facing,dy=(meta.shoulder.y-b[1])*scale-.605*h;
   shoulder.x=e.x+e.facing*(dx*Math.cos(pose.lean)-dy*Math.sin(pose.lean));
@@ -118,9 +119,13 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
   muzzleFlash(c,jetX+e.facing*9,jetY+1,Math.PI/2,'flame',.04+Math.cos(time*52)*.012,.33*power);
  }
  c.save();c.globalAlpha*=.89;arm(c,row,s2,p.support,e.h,e.facing,atlas);c.restore();
- body();
+ // Heavy weapons rest on the far shoulder, leaving the face visible as
+ // the commando tracks a target overhead. The trigger arm stays in front.
+ const shoulderFire=e.type==='player'&&!['melee','drill','pistol'].includes(weapon.kind);
+ if(!shoulderFire)body();
  if(e.planting)drawSprite(c,'enemy-reinforcements',18,p.grip.x+e.facing*6,p.grip.y+9,29,18);
  else drawHeldWeapon(c,e,weapon,p);
+ if(shoulderFire)body();
  arm(c,row,shoulder,p.grip,e.h,e.facing,atlas);
  if(e.guard)drawSprite(c,'fortifications',7,e.x+e.facing*e.w*.47,e.y-3,e.h*.42,e.h*.75,e.facing<0);
  if(e.hurt>0){c.save();c.globalAlpha=(e.type==='player'?.55:.25)*Math.min(1,e.hurt/(e.type==='player'?.2:.14));c.globalCompositeOperation='screen';body();c.restore();}

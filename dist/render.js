@@ -1,5 +1,6 @@
+import {drawStride,stridePose} from './stride.js';
 import {drawPatrol,drawPatrolShot} from './patrol-art.js';
-import {drawBossPattern} from './boss-art.js';
+import {drawBossPattern,drawBossHinge} from './boss-art.js';
 import {drawHelicopter} from './helicopter-art.js';
 import {drawSpecialist,drawDevice} from './specialist-art.js';
 import {samuraiPort,samuraiPattern} from './samurai.js';
@@ -111,18 +112,19 @@ export class Renderer {
    if(dead){c.globalAlpha=clamp(6-age,0,1);if(age>1)c.filter='saturate(.55) brightness(.72)';drawArticulatedDeath(c,e,3,g.time,true);c.restore();return;}
    const wind=e.attack?clamp(1-e.attack.timer/e.attack.totalWindup,0,1)**2:0;
    const contact=clamp(e.flash/.16,0,1),swing=Math.sin(contact*Math.PI*.72);
-   const bounce=Math.abs(Math.sin((e.stride||0)*2*Math.PI))*(e.running||0);
-   c.translate(e.x+e.facing*(15*swing-7*wind),e.y-4*bounce);
-   c.rotate(e.facing*(.22*swing-.12*wind+.055*bounce));
-   const index=e.enemyRow*4+(e.vx===0?0:1+Math.floor(e.frame)%3),r=rectFor('enemies',index),scale=e.h/(art.enemiesBounds.rowReferenceHeight?.[e.enemyRow]||200);
-   drawSprite(c,'enemies',index,0,0,(r[2]-r[0])*scale,(r[3]-r[1])*scale,e.facing<0);c.restore();c.save();
+   const image=cropSprite('enemies',e.enemyRow*4);
+   const pose=stridePose(e);
+   pose.lunge=.036*swing-.02*wind;
+   pose.lean+=.27*swing-.2*wind;
+   pose.y+=.03*wind;
+   drawStride(c,image,e,pose,e.h*image.width/image.height,e.h);
    if(contact>0){
-    c.translate(e.x+e.facing*20,e.y-e.h*.55);c.scale(e.facing,1);
+    c.translate(e.x+e.facing*e.h*.13,e.y-e.h*.55);c.scale(e.facing,1);
     const tip=1.14-contact*1.35;
     c.lineCap='round';c.strokeStyle='#fff1bd';
     for(let i=0;i<7;i++){
      c.globalAlpha=contact*(1-i/8);c.lineWidth=6-i*.7;
-     c.beginPath();c.arc(0,0,42,tip-.2*i-.21,tip-.2*i);c.stroke();
+     c.beginPath();c.arc(0,0,e.range*.87,tip-.2*i-.21,tip-.2*i);c.stroke();
     }
    }
   }else{
@@ -145,17 +147,27 @@ export class Renderer {
     c.fillStyle='#e1aa4d';c.fillRect(15,-height*.88,7,5);
    }else if(rigged){const {base}=vehiclePieces(e.sprite,cropSprite);c.drawImage(base,-e.w/2,-height,e.w,height);}
    else{
-   const im=cropSprite('vehicles',e.sprite);if(!dead&&e.recoil>0&&e.sprite>=2&&!e.air){const cut=im.height*.52;c.drawImage(im,0,cut,im.width,im.height-cut,-e.w/2,-height*.48,e.w,height*.48);c.drawImage(im,0,0,im.width,cut,-e.w/2-e.recoil*5,-height,e.w,height*.52);}
+   const im=cropSprite('vehicles',e.sprite);
+   if(!dead&&!this.reducedMotion&&['sling','hell'].includes(e.patternFight?.kind))drawBossHinge(c,g,e,im);
+   else if(!dead&&e.recoil>0&&e.sprite>=2&&!e.air){const cut=im.height*.52;c.drawImage(im,0,cut,im.width,im.height-cut,-e.w/2,-height*.48,e.w,height*.48);c.drawImage(im,0,0,im.width,cut,-e.w/2-e.recoil*5,-height,e.w,height*.52);}
    else c.drawImage(im,-e.w/2,-height,e.w,height);}
    c.restore();
    if(rigged){const p=rigged,{gun}=vehiclePieces(e.sprite,cropSprite);c.save();c.translate(p.origin.x,p.origin.y);c.scale(p.face,1);c.rotate(p.rotation);c.drawImage(gun,-p.rig.pivot[0]*p.sx,-p.rig.pivot[1]*p.sy,p.rig.size[0]*p.sx,p.rig.size[1]*p.sy);c.restore();}
-   if(!dead){const m=g.muzzle(e),a=e.aim??(e.facing>0?0:Math.PI);muzzleFlash(c,m.x,m.y,a,e.lastShotKind||e.attackKind||'cannon',e.flash,1.3);if(e.flash>0&&e.splash){c.save();c.translate(m.x,m.y);c.rotate(a);drawSprite(c,'siege-effects',8,12,21,42,42,false,0,Math.min(1,e.flash*10));c.restore();}}
+   if(!dead&&e.flash>0){
+    const m=g.muzzle(e),a=e.aim??(e.facing>0?0:Math.PI);
+    // The rider is seated above the horse's center. Fixed aircraft guns
+    // sit under the nose of the fighter and on top of the bomber.
+    if(e.unitIndex===3)m.y=e.y-e.h*.8;
+    if(e.unitIndex===9){m.x=e.x+e.facing*e.w*.49;m.y=e.y-e.h*.25;}
+    if(e.unitIndex===10){m.x=e.x+e.facing*e.w*.21;m.y=e.y-e.h*.77;}
+    muzzleFlash(c,m.x,m.y,a,e.lastShotKind||e.attackKind||'cannon',e.flash,1.3);
+    if(e.splash){c.save();c.translate(m.x,m.y);c.rotate(a);drawSprite(c,'siege-effects',8,12,21,42,42,false,0,Math.min(1,e.flash*10));c.restore();}}
    if(!dead&&e.air&&(e.sprite===6||e.sprite===7)){c.save();c.globalAlpha=.35;c.fillStyle='#ffa341';c.beginPath();c.ellipse(e.x-e.facing*e.w*.23,e.y+1,6,9+Math.sin(g.time*45)*3,0,0,Math.PI*2);c.fill();c.restore();}
   }
   c.restore();
   if(dead)return;
   if(e.duel)this.samuraiArmor(g,e);
-  if(e.patternFight)drawBossPattern(c,g,e);
+  if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
   if(e.type==='turret' && e.team<0 && e.pattern==='siege'){
    const open=launcherOpen(e),jammed=e.jammedUntil>g.time;
    if(open||jammed||e.guardedVolley){
@@ -194,9 +206,19 @@ export class Renderer {
    if(e.role==='grenadier'){for(let i=0;i<e.burstCount;i++){const x=g.mortarImpactX(e,e.attack.target,i);this.targetRing(g,x,g.ground(x,e.lane),e.splash,e.team);}}
   }
   if(e.planting)this.targetRing(g,e.planting.x,g.ground(e.planting.x,e.lane),24,e.team);
-  const bar=e.type==='boss'&&e.y>g.camera.y?Math.max(g.camera.y+34,e.y-e.h-10):e.y-e.h-10;
-  if(e.type==='boss'||stationary||e.hp<e.maxHp)this.health(e.x,bar,Math.min(110,e.w),e.hp/e.maxHp,e.team>0?'#aac564':'#d7725f');
-  if(e.type==='boss')this.text(e.name.toUpperCase(),e.x,bar-11,15,'#ffd396','center',800);
+  if(e.type==='boss'){
+   const x=clamp(e.x,g.camera.x+108,g.camera.x+916);
+   const y=Math.max(g.camera.y+34,e.y-e.h-14);
+   if(e.y>g.camera.y&&Math.abs(e.x-x)<e.w/2+109){
+    c.save();
+    const name=e.name.toUpperCase();
+    c.font='800 15px "Barlow Condensed",Arial,sans-serif';
+    const width=Math.ceil(Math.max(144,c.measureText(name).width+20));
+    c.fillStyle='#141912cf';c.fillRect(x-width/2,y-22,width,30);
+    this.text(name,x,y-6,15,'#ffe3ac','center',800);
+    this.health(x,y,width-6,e.hp/e.maxHp,'#f47c58');c.restore();
+   }
+  }else if(stationary||e.hp<e.maxHp)this.health(e.x,e.y-e.h-10,Math.min(110,e.w),e.hp/e.maxHp,e.team>0?'#aac564':'#d7725f');
  }
  samuraiArmor(g,e){
   const c=this.ctx, state=e.duel, port=samuraiPort(e), r=port.radius;

@@ -28,16 +28,34 @@ function eruption(c,x,y,ice,glow){
   }
  }else{
   const h=195*size;
-  const flame=c.createLinearGradient(0,-h,0,0);flame.addColorStop(0,'#fb481300');flame.addColorStop(.65,'#ff8134dc');flame.addColorStop(1,'#fff4a8');
-  c.fillStyle=flame;c.beginPath();c.moveTo(-40,0);c.bezierCurveTo(-32,-h*.5,-5,-h*.65,-17,-h);c.bezierCurveTo(33,-h*.69,4,-h*.4,39,0);c.fill();
+  const flare=c.createRadialGradient(0,-h*.36,1,0,-h*.36,h*.65);
+  flare.addColorStop(0,'#ff9d31c7');flare.addColorStop(1,'#ff390000');
+  c.fillStyle=flare;c.fillRect(-h,-h,h*2,h*1.35);
+  for(let i=-2;i<=2;i++){
+   const phase=i*4.1+age*8,dx=i*14;
+   const height=h*(1-Math.abs(i)*.24),curl=15*Math.sin(phase);
+   const flame=c.createLinearGradient(0,-height,0,0);
+   flame.addColorStop(0,'#fe480300');flame.addColorStop(.3,'#fc4917ba');
+   flame.addColorStop(.72,'#ff9c24');flame.addColorStop(1,'#fff9b4');
+   c.fillStyle=flame;c.beginPath();c.moveTo(dx-14,0);
+   c.bezierCurveTo(dx-24,-height*.32,dx+curl,-height*.48,dx-curl,-height);
+   c.bezierCurveTo(dx+18,-height*.57,dx+curl+20,-height*.19,dx+14,0);c.fill();
+  }
   drawSprite(c,'specialist-effects',5,0,0,91,36);
  }
  c.restore();
 }
-export function drawBossPattern(c,g,e){
+export function drawBossPattern(c,g,e,reduced=false){
  const s=e.patternFight,color=colors[s.kind],active=s.stage==='warn'||s.stage==='fire';
  c.save();
- const x=e.x+e.facing*e.w*(s.kind==='sling'?-.29:.32),y=e.y-e.h*(s.kind==='sling'?.76:.46);
+ let x=e.x+e.facing*e.w*.32,y=e.y-e.h*.46;
+ if(s.kind==='hell'){x=e.x+e.facing*e.w*.37;y=e.y-e.h*.54;}
+ if(s.kind==='sling'){
+  const angle=reduced?0:hingeAngle(g,s),[px,py]=hinges.sling.pivot;
+  const dx=179-px,dy=41-py;
+  x=e.x+e.facing*e.w*((px+Math.cos(angle)*dx-Math.sin(angle)*dy)/292-.5);
+  y=e.y+e.h*((py+Math.sin(angle)*dx+Math.cos(angle)*dy)/260-1);
+ }
  if(supportArmor(e)<1){
   c.save();c.translate(e.x,e.y);c.scale(e.facing,1);c.strokeStyle=color;c.lineWidth=2;
   c.globalAlpha=.45+e.hurt*3;
@@ -76,4 +94,46 @@ export function drawBossPattern(c,g,e){
   if(s.glow>0)eruption(c,s.lastX,g.ground(s.lastX,e.lane),s.kind==='sling',s.glow);
  }
  c.restore();
+}
+
+// Hinges and silhouettes in the painted atlas. Both pieces overlap the
+// pivot, keeping the joint covered when the wing or tail changes direction.
+const hinges={
+ hell:{pivot:[169,142],outline:[[0,0],[200,0],[169,92],[178,121],[194,137],[170,154],[133,144],[0,151]]},
+ sling:{pivot:[126,151],outline:[[0,0],[231,0],[231,101],[118,102],[124,123],[137,147],[123,164],[0,140]]},
+};
+const bossPieces=new Map();
+function parts(kind,image){
+ if(bossPieces.has(kind))return bossPieces.get(kind);
+ const {pivot,outline}=hinges[kind];
+ function layer(moving){
+  const canvas=document.createElement('canvas');
+  canvas.width=image.width;canvas.height=image.height;
+  const c=canvas.getContext('2d');
+  c.beginPath();outline.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+  if(moving)c.clip();
+  c.drawImage(image,0,0);
+  if(!moving){
+   c.globalCompositeOperation='destination-out';c.fill();
+   c.globalCompositeOperation='source-over';
+   c.beginPath();c.arc(...pivot,16,0,Math.PI*2);c.clip();c.drawImage(image,0,0);
+  }
+  return canvas;
+ }
+ const result={pivot,body:layer(false),limb:layer(true)};
+ bossPieces.set(kind,result);
+ return result;
+}
+
+function hingeAngle(g,s){
+ if(s.kind==='hell')return .135*Math.sin(g.time*4.2)+.03*Math.sin(g.time*8.4);
+ const lift=s.stage==='warn'?1-s.timer/1.05:s.stage==='fire'?1:s.stage==='recover'?Math.max(0,1.0-(1.75-s.timer)*3):0;
+ return Math.sin(g.time*2.8)*.032-.115*lift+(s.glow||0)*.36;
+}
+
+export function drawBossHinge(c,g,e,image){
+ const s=e.patternFight,{body,limb,pivot:[x,y]}=parts(s.kind,image);
+ c.save();c.translate(-e.w/2,-e.h);c.scale(e.w/image.width,e.h/image.height);
+ c.save();c.translate(x,y);c.rotate(hingeAngle(g,s));c.drawImage(limb,-x,-y);c.restore();
+ c.drawImage(body,0,0);c.restore();
 }

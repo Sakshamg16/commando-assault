@@ -24,14 +24,15 @@ export function stridePose(e){
  const phase=e.stride||0,run=e.running||0,air=e.grounded===false;
  const rise=clamp(.5-(e.vy||0)/950,0,1);
  const load=Math.sin(Math.PI*(e.landing||0)/.16);
- const y=air?-.377:-.397+.035*run*Math.cos((phase-.17)*4*Math.PI)+.047*load;
+ const y=air?-.377:(e.melee?-.446:-.397)+.035*run*Math.cos((phase-.17)*4*Math.PI)+.047*load;
  const lean=(air?.055:run*.105)*Math.sign(e.vx*e.facing||1)-(e.recoil||0)*.049;
  const legs=[1,-1].map(side=>{
   const hip={x:side*.058,y};
   const ankle=foot((phase+(side===1?.5:0))%1,side,run,air,rise);
   const dx=ankle.x-hip.x,dy=ankle.y-hip.y,d=Math.hypot(dx,dy);
   // Two equal bones with a forward-facing knee. Clamp at full extension.
-  const bend=Math.sqrt(Math.max(0,.187**2-d*d/4))/Math.max(.01,d);
+  const length=e.melee?.215:.187;
+  const bend=Math.sqrt(Math.max(0,length**2-d*d/4))/Math.max(.01,d);
   const knee={x:hip.x+dx/2+dy*bend,y:y+dy/2-dx*bend};
   return {hip,knee,ankle,side};
  });
@@ -41,7 +42,7 @@ export function stridePose(e){
 // Round the joints once, in atlas space. Adjacent pieces overlap beneath
 // the knee pad and belt, and each boot rotates independently at the ankle.
 const pieces=new WeakMap();
-function split(image){
+function split(image,center){
  if(pieces.has(image))return pieces.get(image);
  const w=image.width,h=image.height;
  function cut(left,top,width,height,radius){
@@ -52,10 +53,15 @@ function split(image){
   c.drawImage(image,-left*w,-top*h);
   return {canvas,x:left*w,y:top*h};
  }
- const result={torso:cut(0,0,1,.621,.085)};
+ const melee=center!==.5;
+ const result={torso:cut(0,0,1,melee?.572:.621,.085)};
  for(const side of [-1,1]){
-  const x=side===1?.5:0;
-  result[side]={thigh:cut(x,.56,.5,.247,.101),shin:cut(x,.709,.5,.201,.08),boot:cut(x,.84,.5,.16,.038)};
+  const x=side===1?center:0;
+  result[side]=melee?{
+   thigh:cut(x,.505,center,.264,.125),
+   shin:cut(x,.678,center,.234,.109),
+   boot:cut(x,.878,center,.122,.041)
+  }:{thigh:cut(x,.56,center,.247,.101),shin:cut(x,.709,center,.201,.08),boot:cut(x,.84,center,.16,.038)};
  }
  pieces.set(image,result);return result;
 }
@@ -69,20 +75,32 @@ function bone(c,piece,ax,ay,bx,by,a,b,h){
 }
 
 export function drawStride(c,image,e,pose,w,h){
- const parts=split(image),iw=image.width,ih=image.height;
+ // On the swordsman atlas the blade extends well past the lead foot.
+ // The other infantry sheets are centered on the belt buckle.
+ const center=e.melee?[65/215,67/144,64/137][e.enemyRow-2]:.5;
+ const parts=split(image,center),iw=image.width*center*2,ih=image.height;
  c.save();c.translate(e.x,e.y);c.scale(e.facing*h,h);
+ if(e.melee){
+  c.fillStyle=['#211e26','#dbc6ba','#281f20'][e.enemyRow-2];c.beginPath();
+  c.ellipse(0,pose.y,.131,.073,0,0,Math.PI*2);c.fill();
+ }
  for(const {hip,knee,ankle,side} of pose.legs){
+  if(e.melee){
+   c.fillStyle=e.enemyRow===3?'#975435':'#211e26';
+   c.beginPath();c.arc(ankle.x-side*.017,ankle.y-.031,.039,0,Math.PI*2);c.fill();
+  }
   const {thigh,shin,boot}=parts[side];
-  const ax=iw*(.5+side*.282),kx=iw*(.5+side*.214);
+  const ax=iw*(.5+side*(e.melee?.30:.282)),kx=iw*(.5+side*(e.melee?.235:.214));
+  const ky=ih*(e.melee?.724:.758),ay=ih*(e.melee?.94:.924);
   c.save();c.translate(ankle.x,ankle.y);
   const lift=clamp((-ankle.y-.076)/.13,0,1);
   c.rotate(lift*(.39-ankle.x*1.6));
-  c.drawImage(boot.canvas,(boot.x-ax)/ih,-.084,boot.canvas.width/ih,.16);
+  c.drawImage(boot.canvas,(boot.x-ax)/ih,e.melee?-.071:-.084,boot.canvas.width/ih,e.melee?.147:.16);
   c.restore();
-  bone(c,shin,kx,ih*.758,ax,ih*.924,knee,ankle,ih);
-  bone(c,thigh,iw*(.5+side*.119),ih*.605,kx,ih*.758,hip,knee,ih);
+  bone(c,shin,kx,ky,ax,ay,knee,ankle,ih);
+  bone(c,thigh,iw*(.5+side*.119),ih*(e.melee?.552:.605),kx,ky,hip,knee,ih);
  }
- c.translate(0,pose.y);c.rotate(pose.lean);
- c.drawImage(parts.torso.canvas,-w/h/2,-.605,w/h,.621);
+ c.translate(pose.lunge||0,pose.y);c.rotate(pose.lean);
+ c.drawImage(parts.torso.canvas,-w/h*center,e.melee?-.526:-.605,w/h,e.melee?.572:.621);
  c.restore();
 }
