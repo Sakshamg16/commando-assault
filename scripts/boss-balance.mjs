@@ -14,10 +14,11 @@ function trial(mission,seed,react){
  p.maxHp=p.hp=500;p.invulnerable=0;p.x=boss.x-275-g.random()*100;p.y=g.ground(p.x);
  g.loadout[2]='avenger';g.weaponSlot=2;g.ammo.avenger=WEAPON_MAP.avenger.ammo;
  const spacing=255+g.random()*80,wander=g.random()*6.28,reaction=9+Math.floor(g.random()*9);
- let damage=0,shots=0,move=0,jump=false,lastHop=-2;
+ let damage=0,shots=0,move=0,down=false,jump=false,lastHop=-2;
  for(let frame=0;frame<60*150;frame++){
   g.time+=dt;
   if(frame%reaction===0){
+   down=false;
    const ideal=boss.x-spacing+Math.sin(g.time*.9+wander)*44;
    move=Math.abs(ideal-p.x)>14?Math.sign(ideal-p.x):0;
    const imminent=g.bullets.find(b=>b.team<0&&Math.abs(b.x-p.x)<160&&(p.x-b.x)*b.vx>=0);
@@ -31,12 +32,27 @@ function trial(mission,seed,react){
    if(react&&imminent){jump=true;if(imminent.impactX!=null)move=Math.sign(p.x-imminent.impactX)||1;}
    const grenade=g.bullets.find(b=>b.doorGrenade&&Math.abs(b.impactX-p.x)<b.splash+35);
    if(react&&grenade)move=Math.sign(p.x-grenade.impactX)||1;
+   const a=boss.counter;
+   if(react&&a){
+    // Same visible warning and reaction cadence as the primary attack.
+    if(a.kind==='frost'||a.kind==='pulse'){down=true;jump=false;}
+    if(a.kind==='gust'||a.kind==='quake'){
+     const sign=a.kind==='gust'?a.dir:-a.dir;
+     const eta=a.warning-a.age+a.travel*(.5+sign*(p.x-a.x)/a.width);
+     if(eta>0&&eta<.47)jump=true;
+    }
+    if(a.kind==='icicles'){
+     const gap=a.x+Math.sign(p.x-a.x||1)*74;
+     move=Math.abs(gap-p.x)>8?Math.sign(gap-p.x):0;
+    }
+    if(a.kind==='fissure'&&a.warning-a.age<.33)jump=true;
+   }
   }
   const aim=react&&boss.duel?.stage==='recovery'?samuraiPort(boss):{x:boss.x,y:boss.y-boss.h*.52};
   const hop=jump&&p.grounded&&g.time-lastHop>.95;
   if(hop)lastHop=g.time;
   const hp=p.hp,ammo=g.ammo.avenger;
-  g.updatePlayer(dt,{right:move>0,left:move<0,jump:hop,fire:p.alive,aimX:aim.x,aimY:aim.y});
+  g.updatePlayer(dt,{right:move>0,left:move<0,down,jump:hop,fire:p.alive,aimX:aim.x,aimY:aim.y});
   jump=false;
   if(g.ammo.avenger<ammo)shots++;
   if(g.ammo.avenger===0)g.ammo.avenger=WEAPON_MAP.avenger.ammo;
@@ -63,6 +79,7 @@ for(let mission=0;mission<5;mission++){
   if(previous)assert.ok(row.healthLost>previous[i].healthLost,
    `Mission ${mission+1} should cost more health with reactive dodging ${row.react?'on':'off'}`);
  }
+ assert.ok(rows[1].healthLost<rows[0].healthLost,'Responding to warnings should reduce damage in every encounter');
  assert.ok(rows[1].wins===seeds.length,'The pattern-reading commando should be able to clear every fixture');
  if(previous)assert.ok(rows[1].seconds>previous[1].seconds,'Later bosses should take longer for the pattern-reading commando');
  previous=rows;

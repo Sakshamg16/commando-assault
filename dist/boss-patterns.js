@@ -1,9 +1,10 @@
 // World-space marks drive both the warning art and the hit tests.
+import {beginCounter} from './countermoves.js';
 import {WORLD_WIDTH} from './data.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const settings={
- sling:{windup:1.05,rest:1.75},
+ sling:{windup:1.05,rest:1.76},
  doom:{windup:.95,rest:1.55},
  hell:{windup:1.15,rest:1.3},
 };
@@ -136,4 +137,8 @@ export function updateBossPattern(g,e,t,dt){
   if(s.shot<s.marks.length){s.timer=s.kind==='sling'?.38:.32;return;}
  }
  s.stage='recover';s.timer=settings[s.kind].rest;
+ const p=g.player;
+ const follow=s.kind==='sling'?(s.beat%2?'frost':'icicles'):
+  s.kind==='doom'?(s.beat%2?'pulse':'quake'):'fissure';
+ beginCounter(g,e,follow,g.canEngage(e,p)?p:t);
 }

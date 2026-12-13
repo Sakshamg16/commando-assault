@@ -41,6 +41,8 @@ for (const r of results) {
   } else if (r.phase === 'victory') {
     assert.equal(r.enemyHQ, 0);
     assert.ok(r.bossFight?.defeated && r.bossFight.seconds>0, label + " skipped its signature boss");
+    assert.ok(r.hqShares.every(share=>share>=.25-1e-8),label+' left an HQ to the army');
+    assert.ok(r.bossFight.playerShare>=.48-1e-8,label+' left its boss to the army');
     if(r.mission===5){
       assert.ok(r.duel?.secondsToDefeat>0 && r.duel.completedSweeps.every(count=>count>0),
         label + ' must encounter both Samurai patterns before victory');

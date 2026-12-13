@@ -65,3 +65,19 @@ export function drawPatrolShot(c,b){
  }
  c.restore();return true;
 }
+
+// The shell opens as the pod arms. Its light changes when a unit trips it.
+export function drawHornetPod(c,e,reduced){
+ const open=Math.min(1,e.age/e.armTime),tripped=e.fuse!==null;
+ c.save();c.translate(e.x,e.y);
+ c.fillStyle='#292119';c.beginPath();c.ellipse(0,-3,17,4,0,0,angles);c.fill();
+ for(const side of [-1,1]){
+  c.save();c.scale(side,1);c.rotate(open*.49);
+  c.beginPath();c.moveTo(2,-3);c.lineTo(4,-18);c.quadraticCurveTo(15,-13,11,-5);
+  c.closePath();c.fillStyle='#db8822';c.strokeStyle='#452119';c.lineWidth=2;
+  c.fill();c.stroke();c.fillStyle='#462b15';c.fillRect(4,-11,8,3);c.restore();
+ }
+ const size=11+(reduced?0:Math.sin(e.age*(tripped?32:9))*3);
+ halo(c,0,-7-open*3,size,tripped?'#ff4821':colors.pollen);
+ c.restore();
+}

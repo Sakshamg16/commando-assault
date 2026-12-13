@@ -1,3 +1,4 @@
+import {beginCounter} from './countermoves.js';
 // The opening is a single sweep. The second attack sweeps out and back with
 // a short rest at the turn. Both commit their bearing before the first orb.
 const SWEEP = [-.30, -.20, -.10, 0, .10, .20, .30];
@@ -66,6 +67,7 @@ export function updateSamurai(game, boss, target, dt) {
  if(state.shot===offsets.length){
   state.completed[state.phase-1]++;
   state.stage='recovery';
+  if(state.phase===2)beginCounter(game,boss,'blades',game.canEngage(boss,game.player)?game.player:target);
   game.soundAt('portOpen',boss);
   state.timer=state.phase===1?2.3:1.8;
  }else state.timer=state.phase===2&&state.shot===5?.52:.18;

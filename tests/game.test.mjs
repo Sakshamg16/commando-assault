@@ -513,13 +513,18 @@ test('rewards require actual player contribution and arrive only on the kill, re
   const target=type==='unit'?g.spawnUnit(6,-1,0,1800):type==='boss'?g.spawnBoss(0):g.entities.find(e=>e.type===type&&e.team<0);
   const money=g.money,score=g.score;
   g.damage(target,0,1,'player');assert.equal(target.playerContribution,undefined);
-  if(contributed)g.damage(target,1,1,'player');
+  const armored=type==='boss'||type==='base';
+  if(contributed)g.damage(target,armored?target.maxHp*.5:1,1,'player');
   assert.equal(g.money,money,'nonlethal damage cannot create money');assert.equal(g.score,score);
   g.damage(target,target.hp,finisher==='hazard'?0:1,finisher);
   const eligible=contributed||finisher==='player';
   assert.equal(g.stats.kills,eligible?1:0);assert.equal(g.rewardKills,eligible?1:0);
   if(eligible){assert.ok(g.money>money);assert.ok(g.score>score);if(type!=='unit')assert.ok(g.pickups.some(p=>p.type==='weapon'));}
   else{assert.equal(g.money,money);assert.equal(g.stats.earned,0);assert.equal(g.score,score);assert.deepEqual(g.pickups,[]);assert.equal(g.weaponDrops,0);assert.ok(g.texts.every(t=>!t.text.startsWith('+')));}
+  if(armored&&!eligible){
+   assert.ok(target.hp>0,'an unbreached objective is still alive');
+   g.damage(target,target.hp,1,'player');assert.equal(g.stats.kills,1);
+  }
   const paid=g.money;g.damage(target,99999,1,'player');assert.equal(g.money,paid,'one reward per death');
  }
 });

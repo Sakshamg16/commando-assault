@@ -87,7 +87,7 @@ test('destroying the mission boss first still requires all headquarters, even af
  const g=new Game(42).start(1);
  g.bossTimer=0;g.update(dt);
  const boss=g.missionBoss;
- g.damage(boss,boss.maxHp+1,1,'unit');
+ g.damage(boss,boss.maxHp+1,1,'player');
  for(let i=0;i<375;i++)g.update(dt);
  assert.equal(g.phase,'playing');assert.ok(!g.entities.includes(boss));
  g.spawnBoss(0,1);

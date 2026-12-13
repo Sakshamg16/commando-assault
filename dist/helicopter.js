@@ -1,9 +1,11 @@
 // Positions in the open cabin are shared by the two painted launchers and combat.
+import {beginCounter} from './countermoves.js';
 import {WORLD_WIDTH} from './data.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const gravity=390;
-const spread=[-43,37,-14,54];
+const spread=[-43,37,-14,54],bracket=[-125,125,-33,34];
+const offset=(e,shot)=>(e.flight.focus?bracket:spread)[shot%spread.length];
 export function crewFlight(){
  return {speed:-32,bank:0,phase:0,gunners:[0,1].map(()=>({angle:2.65,face:-1,kick:0,flash:0}))};
 }
@@ -41,7 +43,7 @@ function aim(g,e,index,mark,dt){
 }
 export function fireDoorGrenade(g,e,target,shot){
  const index=shot%2,gunner=e.flight.gunners[index];
- const mark=target.x+spread[shot%spread.length];
+ const mark=target.x+offset(e,shot);
  if(Math.abs(mark-gunnerPose(e,index).x)>30)gunner.face=Math.sign(mark-gunnerPose(e,index).x);
  gunner.kick=0;
  const arc=grenadeArc(g,e,index,mark);
@@ -56,8 +58,8 @@ export function updateHelicopter(g,e,targets,dt){
  for(const t of targets){
   if(t.air||t.type==='hazard'||!g.canEngage(e,t))continue;
   const distance=Math.abs(t.x-e.x);
-  // Ground troops take priority over a commando standing alongside their army.
-  const score=distance+(t.type==='unit'?0:t.type==='player'?170:225);
+  // Alternate strafing the formation and singling out its leader.
+  const score=distance+(t.type==='unit'?0:t.type==='player'?(flight.focus?-800:170):225);
   if(score<best){target=t;best=score;}
  }
  flight.phase+=dt;
@@ -89,12 +91,16 @@ export function updateHelicopter(g,e,targets,dt){
  const attack=e.attack;
  for(let i=0;i<2;i++){
   const next=attack.shot+(attack.shot%2===i?0:1);
-  aim(g,e,i,attack.target.x+spread[next%spread.length],dt);
+  aim(g,e,i,attack.target.x+offset(e,next),dt);
  }
  attack.timer-=dt;
  if(attack.timer>0)return;
  fireDoorGrenade(g,e,attack.target,attack.shot);
  attack.shot++;
- if(attack.shot===spread.length){e.attack=null;e.cooldown=e.rate;}
+ if(attack.shot===spread.length){
+  e.attack=null;e.cooldown=e.hp<e.maxHp*.5?1.24:e.rate;
+  flight.focus=!flight.focus;
+  beginCounter(g,e,'gust',g.canEngage(e,g.player)?g.player:target);
+ }
  else attack.timer=.34;
 }
