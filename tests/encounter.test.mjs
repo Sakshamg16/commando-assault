@@ -78,10 +78,15 @@ test('music follows the occupied front, prioritizes the Samurai, and leaves room
  drums.length=0;
  a.setScene('siege');a.musicStep(4,10,.12);assert.ok(drums.length>march,'siege adds the low drum');
  a.setScene('march');assert.equal(a.scene,'siege');
+ a.setVolumes();
+ const full=ramps[0][0];
+ assert.ok(full>0);
+ ramps.length=0;
  a.event({type:'bossArrival'});a.setScene('samurai');
  a.musicStep(0,11.5,.12);assert.equal(a.bossMix,0);
  a.musicStep(0,11.6,.12);assert.ok(a.bossMix>0);
- assert.ok(ramps.some(([v,t])=>v===a.musicVolume*.33 && t===11.55));
+ assert.ok(ramps[0][0]<full);
+ assert.ok(ramps.some(([v,t])=>v===full && t===11.55));
  a.event({type:'missileWarning'});const count=tones.length;
  a.event({type:'missileWarning'});assert.equal(tones.length,count);
 });

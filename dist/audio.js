@@ -37,7 +37,7 @@ export class AudioEngine extends Synth {
  }
  setVolumes(){
   if(!this.musicBus)return;
-  const gain=this.musicBus.gain,now=this.ctx.currentTime,level=this.muted?0:this.musicVolume*.33;
+  const gain=this.musicBus.gain,now=this.ctx.currentTime,level=this.muted?0:this.musicVolume*.47;
   gain.cancelScheduledValues(now);
   gain.setTargetAtTime(now<this.duckUntil?level*.25:level,now,.016);
   if(now<this.duckUntil)gain.setTargetAtTime(level,this.duckUntil,.047);
@@ -54,7 +54,8 @@ export class AudioEngine extends Synth {
   this.openMix();
   this.arrivalUntil=this.duckUntil=this.siegeHoldUntil=0;
   this.cooldowns.clear();
-  this.lastPlayerShot=-1;
+  this.lastPlayerShot=this.lastBlast=-1;
+  this.cueUntil=0;
   this.setVolumes();
   if(!resume){
    this.mission=mission;this.front=0;this.scene='march';this.intense=false;
@@ -125,20 +126,31 @@ export class AudioEngine extends Synth {
  event(e){
   if(!this.ctx||this.muted||!this.sfxVolume)return;
   const t=this.ctx.currentTime,pan=position(e.offset);
-  // Only the background clatter recedes. Incoming attacks and player
-  // feedback keep their own dynamics even when the score is muted.
-  const background=t<this.duckUntil?.4:this.bossMix>0?.72:1;
+  // Leave a pocket for each warning, including the quieter notes at the
+  // end of a charge. Only accompanying fire recedes during that time.
+  if(e.type==='counterCue'||e.type==='bossWindup'){
+   this.cueUntil=Math.max(this.cueUntil||0,t+e.duration);
+  }
+  const warning=t<this.duckUntil||t<this.cueUntil;
+  const background=warning?.29:this.bossMix>0?.48:.68;
   if(e.type==='shot'){
    if(e.player){
     // Keep the first transient, then leave room for the score during sustained fire.
-    const rapid=(e.kind==='rifle'||e.kind==='hybrid')&&t-this.lastPlayerShot<.135;
-    this.burstGain=rapid?Math.max(.54,this.burstGain*.8):1;
+    const rapid=(e.kind==='rifle'||e.kind==='hybrid')&&t-this.lastPlayerShot<.16;
+    this.burstGain=rapid?Math.max(.39,this.burstGain*.75):1;
     this.lastPlayerShot=t;
-    shot(this,e,t,this.burstGain);
+    const gain=e.kind==='electric'?.64:1;
+    shot(this,e,t,gain*this.burstGain*(warning?.62:1));
    }else if(this.ready('backgroundShot',.085))shot(this,e,t,background);
   }else if(e.type==='explosion'||e.type==='vehicleDeath'||e.type==='bossDeath'){
    if(e.type==='bossDeath')blast(this,e,t);
-   else if(this.ready(e.large?'largeBlast':e.type,.105))blast(this,e,t,background);
+   else if(this.ready(e.large?'largeBlast':e.type,.12)){
+    // Multiple impacts can arrive in the same frame. Keep the first
+    // transient and let the low tail clear before another full blast.
+    const space=Math.min(1,(t-(this.lastBlast??-1))/.56);
+    blast(this,e,t,background*(.33+.67*space));
+    this.lastBlast=t;
+   }
   }else if(e.type==='enemyDeath'){
    if(this.ready('grunt',.18))this.grunt(e.variant);
   }else if(e.type==='death'){
@@ -152,6 +164,11 @@ export class AudioEngine extends Synth {
    this.arrivalUntil=t+1.55;
    this.duckMusic(1.55);
    arrival(this,BOSSES[e.boss]?.id,t);
+  }else if(e.type==='breakthrough'){
+   for(const [i,n] of [0,7,12].entries()){
+    this.tone(147*2**(n/12),i===2?.45:.16,'bugle',.23,t+i*.116);
+   }
+   this.tone(94,.66,'concert',.64,t+.232);
   }else if(e.type==='bossCast'){
    if(e.kind==='sling'){
     this.hiss(.33,.43,5400,t,this.fxBus,'bandpass',pan,1350);
@@ -185,7 +202,6 @@ export class AudioEngine extends Synth {
     this.tone(e.kind==='quake'?55:84,.63,'concert',.57,t,bus,null,pan);
    }
   }else if(e.type==='bossWindup'){
-   this.duckMusic(.25);
    windup(this,e.kind,t,e.duration,pan);
   }else if(e.type==='bossStrike'){
    strike(this,e,t);
@@ -202,7 +218,7 @@ export class AudioEngine extends Synth {
   }
   else if(e.type==='heartbeat'){this.tone(57,.13,'sine',.32);this.tone(49,.17,'sine',.24,t+.19);}
   else if(e.type==='fortHit'){
-   if(!this.ready('fort:'+e.feedback,.1))return;
+   if(!this.ready('fort:'+e.feedback,.16))return;
    if(e.feedback==='deflect'){this.tone(1890,.06,'triangle',.22,t,this.fxBus,980);this.tone(2650,.035,'sine',.09,t,this.fxBus,1540);}
    else{this.hiss(.12,.30,1050,t);this.tone(140,.16,'triangle',.32,t,this.fxBus,47);}
   }
@@ -237,7 +253,9 @@ export class AudioEngine extends Synth {
    for(const [i,f] of [330,494,659].entries())this.tone(f,.16,'brass',.19,t+i*.09);
   }
   else if(e.type==='warning'){for(let i=0;i<3;i++)this.tone(420,.19,'sawtooth',.17,t+i*.32,this.fxBus,670);}
-  else if(e.type==='pickup'){[660,880,1320].forEach((f,i)=>this.tone(f,.12,'triangle',.27,t+i*.06));}
+  else if(e.type==='pickup'&&this.ready('pickup',.26)){
+   [660,880,1320].forEach((f,i)=>this.tone(f,.12,'triangle',.17,t+i*.06));
+  }
   else if(e.type==='hurt'){this.hiss(.075,.24,550);this.tone(85,.08,'triangle',.2);}
 
   else if(e.type==='switch'){

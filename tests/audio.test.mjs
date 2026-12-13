@@ -210,3 +210,25 @@ test('tail and jaw releases have distinct directional cues before the impact',()
  assert.ok(ice.every(n=>n[0]>fire[0][0]));
  assert.ok(notes.every(n=>n[5]===audio.fxBus));
 });
+
+test('a cluster of blasts leaves space for warnings and the next isolated impact',()=>{
+ const {audio,notes,noise}=recorder();
+ function blastAt(time){
+  audio.ctx.currentTime=time;
+  noise.length=0;
+  audio.event({type:'explosion',large:true});
+  return noise[0][1];
+ }
+ const first=blastAt(1);
+ assert.ok(blastAt(1.13)<first*.6);
+ assert.equal(blastAt(2),first);
+ audio.event({type:'counterCue',duration:.94,kind:'frost'});
+ assert.ok(blastAt(2.78)<first*.5);
+ assert.equal(blastAt(3.5),first);
+ notes.length=0;
+ for(let i=0;i<9;i++)audio.event({type:'pickup'});
+ assert.equal(notes.length,3);
+ audio.ctx.currentTime+=.3;
+ audio.event({type:'pickup'});
+ assert.equal(notes.length,6);
+});
