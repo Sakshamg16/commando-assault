@@ -3,7 +3,7 @@
 export const PATROLS=[
  {name:'Meadow Hornet',kind:'pollen',hp:255,damage:44,altitude:80,range:320,speed:114,windup:.94,rest:2.35,angles:[0]},
  {name:'Rime Owl',kind:'rime',hp:345,damage:45,altitude:110,range:345,speed:103,windup:1,rest:2.3,angles:[-.12,.12]},
- {name:'Vault Eye',kind:'pulse',hp:395,damage:48,altitude:100,range:365,speed:108,windup:.94,rest:2.25,angles:[0,0,0]},
+ {name:'Vault Eye',kind:'pulse',hp:395,damage:48,altitude:100,range:365,speed:108,windup:.94,rest:2.25,angles:[-.14,0,.14]},
  {name:'Ash Drake',kind:'coal',hp:470,damage:55,altitude:125,range:375,speed:115,windup:1.03,rest:2.2,angles:[-.18,0,.18]},
  {name:'Oni Watcher',kind:'disc',hp:575,damage:65,altitude:138,range:398,speed:119,windup:1.08,rest:2.1,angles:[-.18,0,.18,0,-.18]},
 ];
@@ -33,7 +33,9 @@ export function updatePatrol(g,e,target,dt){
   if(a.timer>0)return;
   const angle=a.angle+e.facing*s.angles[a.shot];
   g.addBullet({...patrolOrigin(e),angle,speed:s.kind==='pulse'?490:335,range:e.range+120,
-   lane:e.lane,team:-1,shooter:'unit',ownerId:e.id,patrol:true,kind:s.kind,damage:e.damage,structure:.48});
+   lane:e.lane,team:-1,shooter:'unit',ownerId:e.id,patrol:true,kind:s.kind,damage:e.damage,
+   // The center pulse reaches one target behind the leading vehicle.
+   pierce:s.kind==='pulse'&&a.shot===1?2:0,structure:.48});
   g.soundAt('shot',e,{kind:'plasma',player:false});
   e.flash=.105;
   a.shot++;

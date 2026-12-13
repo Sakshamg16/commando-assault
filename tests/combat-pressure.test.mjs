@@ -188,3 +188,97 @@ test('mounted shots follow the animated rider in both directions',()=>{
   }
  }
 });
+
+test('a lost life regroups behind a passed, intact tower without skipping a breakthrough',()=>{
+ const g=new Game().start(2),p=g.player;
+ const towers=g.entities.filter(e=>e.type==='turret'&&e.team===1&&e.lane===2).sort((a,b)=>b.x-a.x);
+ g.spawnUnit(1,1,2,2500);
+ p.x=4200;p.lane=2;p.y=g.ground(p.x,p.lane);p.invulnerable=0;
+ g.damage(p,p.hp,-1,'unit');
+ for(let i=0;i<155;i++)g.updatePlayer(dt,{});
+ assert.ok(p.alive);assert.equal(g.lives,2);
+ assert.equal(p.lane,2);assert.equal(p.x,towers[0].x-80);assert.equal(p.y,g.ground(p.x,2));
+ p.x=4200;towers[0].hp=0;g.regroup();
+ assert.equal(p.x,towers[1].x-80);
+ p.x=4200;g.spawnUnit(0,-1,2,towers[2].x+70);g.regroup();
+ assert.ok(p.x<towers[2].x);
+ const base=g.entities.find(e=>e.type==='base'&&e.lane===2&&e.team===1);
+ p.x=base.x+210;g.regroup();assert.equal(p.x,base.x+125);
+ base.hp=0;p.x=4200;g.regroup();
+ assert.ok(p.lane!==2);assert.equal(p.x,base.x+125);
+});
+
+test('beating a boss earns one timed opening for the commando across HQs',()=>{
+ const g=new Game().start(1);
+ const bases=g.entities.filter(e=>e.type==='base'&&e.team<0);
+ const tower=g.entities.find(e=>e.type==='turret'&&e.team<0);
+ const boss=g.spawnBoss(1);
+ const player={team:1,shooter:'player',structure:1,kind:'rifle'};
+ const army={...player,shooter:'unit'};
+ for(const base of bases)g.spawnUnit(1,1,base.lane,base.x-60);
+ const ordinary=g.hit(bases[0],100,player);
+ const contribution=g.hit(bases[0],100,army);
+ g.damage(boss,boss.hp,1);
+ g.time+=20;g.hit(tower,100,player);
+ assert.equal(g.hit(bases[0],100,army),contribution);
+ assert.equal(g.breachReady,true);
+ assert.equal(g.hit(bases[0],100,player),ordinary*2);
+ assert.equal(g.breachReady,false);
+ assert.equal(g.hit(bases[1],100,army),contribution);
+ g.time+=14.99;
+ assert.equal(g.hit(bases[1],100,player),ordinary*2);
+ assert.equal(g.events.filter(e=>e.type==='breakthrough').length,1);
+ g.time+=.02;
+ assert.equal(g.hit(bases[0],100,player),ordinary);
+ g.start(0);assert.equal(g.breachReady,false);assert.equal(g.breachUntil,0);
+});
+
+test('the scorpion opens on the commando and switches the follow-up side without tracking',()=>{
+ const {g,p,b}=encounter(1),s=b.patternFight;
+ const support=g.spawnUnit(5,1,p.lane,b.x+42);
+ const x=p.x;
+ function until(check){
+  for(let i=0;i<420;i++){
+   g.time+=dt;g.updateEntity(b,[support,p],dt);
+   if(check())return;
+  }
+  assert.fail('Missing volley');
+ }
+ until(()=>s.stage==='warn');
+ assert.deepEqual(s.marks,[x,x-95]);
+ p.x-=56;until(()=>s.stage==='fire');
+ assert.equal(s.mark,x);
+ until(()=>s.stage==='recover');
+ g.damage(b,1,1,'player');
+ until(()=>s.stage==='warn');
+ assert.deepEqual(s.marks,[p.x,p.x+95]);
+});
+
+test('a solo commando regroups at HQ and needs troops on the right front to start the bonus',()=>{
+ const g=new Game().start(1),p=g.player;
+ const hq=g.entities.find(e=>e.type==='base'&&e.team<0&&e.lane===1);
+ const home=g.entities.find(e=>e.type==='base'&&e.team>0&&e.lane===1);
+ const shot={team:1,lane:1,shooter:'player',structure:1,kind:'rifle'};
+ g.spawnUnit(0,1,0,2500);
+ p.x=4100;p.lane=1;g.regroup();
+ assert.equal(p.x,home.x+125);
+ const b=g.spawnBoss(1,1);
+ g.damage(b,b.hp,1);
+ const solo=g.hit(hq,100,shot);
+ assert.equal(g.breachReady,true);
+ g.spawnUnit(0,1,1,2500);
+ assert.equal(g.hit(hq,100,shot),solo*2);
+ assert.equal(g.breachReady,false);
+});
+
+test('Vault Eye fans three pulses, with one penetrating shot on the center line',async()=>{
+ const {sendPatrol,updatePatrol}=await import('../dist/patrol.js');
+ const g=new Game().start(2);g.entities=[];
+ const eye=sendPatrol(g,0,2100),p=g.player;
+ p.x=1800;p.y=g.ground(p.x);eye.cooldown=0;
+ for(let t=0;t<105;t++)updatePatrol(g,eye,p,dt);
+ const angles=g.bullets.map(b=>Math.atan2(b.vy,b.vx));
+ assert.deepEqual(g.bullets.map(b=>b.pierce),[0,2,0]);
+ assert.ok(Math.abs(angles[0]-angles[1])>.1);
+ assert.ok(Math.abs(angles[2]-angles[1])>.1);
+});

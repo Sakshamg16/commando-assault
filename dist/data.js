@@ -67,8 +67,8 @@ BOSSES.forEach(b=>{b.hp=Math.round(b.hp*1.65);});
 export const ALLIED_ARMOR_DAMAGE={armored:.72,medium:.68,heavy:.65,artillery:.75};
 export const CAMPAIGN_THREAT=[
  {hp:1,damage:1,wave:1,bossHP:1.35,bossDamage:1.35},
- {hp:1.05,damage:1.08,wave:.98,bossHP:1.43,bossDamage:1.46},
- {hp:1.16,damage:1.17,wave:.91,bossHP:1.53,bossDamage:1.59},
+ {hp:1.05,damage:1.08,wave:.98,bossHP:1.53,bossDamage:1.46},
+ {hp:1.17,damage:1.20,wave:.91,bossHP:1.63,bossDamage:1.59},
  {hp:1.21,damage:1.28,wave:.84,bossHP:1.65,bossDamage:1.74},
  {hp:1.3,damage:1.4,wave:.77,bossHP:1.8,bossDamage:1.92},
 ];
@@ -83,7 +83,7 @@ export const MISSIONS=[
  mission(0,'Mission 1','Grassland Front',1,20000,['barreti','sg200','poncho','nayberg','alx'],[0],'#b4a163','Deploy a wave, then strip the gold armor on the HQ and boss yourself. Dodge the helicopter’s grenade marks and jump over the rotor wash. Shoot the Hornet’s pods before they arm.'),
  mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Break the gold armor on both HQs. Jump the Sling Raider’s ground spikes, duck under its beam and slip between falling icicles. The Rime Owl can freeze your troops.'),
  mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Intercept repair trucks and break shield projectors. The Vault Eye can stall your armor. Jump Doomtraxx’s ground wave, then duck the pulse or jump the returning shock.'),
- mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Cross the three strongholds under cover of your army. Watch for the Ash Drake’s bouncing embers. Hell Bearer ignites its vents from the outside in. Jump the spreading flames.'),
+ mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Dodge the Ash Drake’s bouncing embers and jump the fire waves. Hell Bearer resists blasts while breathing fire. Aim explosives at its glowing jaw or wait for the flames to fade.'),
  mission(4,'Final Battle','The Last Stronghold',1,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Watch for returning discs and mortar marks. Dodge the Samurai’s sweep. When the blades appear, move into a gap or hit the glowing port before they fall.'),
 ];
 export const DIFFICULTY={

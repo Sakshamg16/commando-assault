@@ -29,6 +29,12 @@ export function tailPose(e){
 export function dragonMouth(e){
  return {x:e.x+e.facing*e.w*(294/306-.5),y:e.y-e.h*(1-140/278)};
 }
+// The gap in the flaming armor follows the jaw, including after a turn.
+export function heatShield(e){
+ const stage=e.patternFight?.stage;
+ if(e.patternFight?.kind!=='hell'||(stage!=='warn'&&stage!=='fire'))return null;
+ return {...dragonMouth(e),radius:e.h*.15};
+}
 // The mask's two eyes converge on a point just inside its cheek ring.
 export function maskFocus(e){
  return {x:e.x+e.facing*e.w*.38,y:e.y-e.h*.55};

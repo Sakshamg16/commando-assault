@@ -8,7 +8,7 @@ import {drawSpecialist,drawDevice} from './specialist-art.js';
 import {samuraiPort,samuraiPattern} from './samurai.js';
 import {art,drawSprite,rectFor,drawMenu,cropSprite} from './assets.js';
 import {WEAPON_MAP,UNITS,VIEW,WORLD_WIDTH,formatMoney,healthPercent} from './data.js';
-import {clamp,segmentHit,hitBox,objectiveArmor} from './simulation.js';
+import {BREACH_SECONDS,clamp,segmentHit,hitBox,objectiveArmor} from './simulation.js';
 import {drawInfantry,drawArticulatedDeath,drawHeldWeapon,muzzleFlash} from './actor-renderer.js';
 import {towerPose,fortificationPieces,launcherPort,launcherOpen} from './fortification-rig.js';
 import {vehiclePose,vehiclePieces,drawRunningGear} from './vehicle-rig.js';
@@ -38,7 +38,7 @@ export class Renderer {
     this.targetRing(g,x,g.ground(x,tower.lane)-5,tower.splash,tower.team,tower.attack.mortarLocked?'locked':'tracking');
    }
   }
-  for(const b of g.bullets)if(b.impactX!=null)this.targetRing(g,b.impactX,b.impactY,b.splash,b.team,b.mortarLocked?'locked':null);
+
   // Cull before sorting. A boss can mark the ground well beyond its hull,
   // so its warning must still render when the boss is just off screen.
   const {x:left,y:top}=g.camera,bottom=top+VIEW.bottom-VIEW.top;
@@ -49,16 +49,39 @@ export class Renderer {
    return visible(p.x,p.y-e.h*.5,Math.max(e.w,e.h)*.75+95);
   }).sort((a,b)=>b.lane-a.lane||(a.air?1:0)-(b.air?1:0)||a.y-b.y||Number(a.role==='engineer')-Number(b.role==='engineer'));
   for(const e of entities)this.entity(g,e,spotters.has(e.id));
-  for(const item of g.pickups)this.pickup(g,item);
-  for(const e of entities)if(e.hp>0&&e.counter)drawCounter(c,g,e,this.reducedMotion);
+  for(const item of g.pickups)if(visible(item.x,item.y,70))this.pickup(g,item);
   this.player(g);
   for(const d of g.devices)if(d.kind!=='fire')drawDevice(c,g,d);
-  for(const b of g.bullets)if(visible(b.x,b.y,150))this.bullet(b);
+  for(const b of g.bullets)if(b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
   for(const beam of g.discharges||[])drawDischarge(c,beam);
   for(const impact of g.impacts||[])drawImpact(c,impact);
-  for(const p of g.particles){if(!visible(p.x,p.y,Math.max(32,p.w||0,p.h||0,(p.r||0)*2)))continue;c.save();c.globalAlpha=clamp(p.life/p.max,0,1);if(p.spriteName){c.save();c.translate(p.x,p.y);c.rotate(p.angle);drawSprite(c,p.spriteName,p.spriteIndex,0,0,p.w,p.h);c.restore();}else if(p.casing){c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.fillStyle=p.color;c.fillRect(-p.r,-1.5,p.r*2,3);c.restore();}else if(p.paintedBlast){drawPaintedBlast(c,p);}else if(p.blast){const r=p.r*(1.3-p.life/p.max*.5);const grad=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);grad.addColorStop(0,'#fff9bf');grad.addColorStop(.3,p.color);grad.addColorStop(.65,'#ee5c18bb');grad.addColorStop(1,'#362f2600');c.fillStyle=grad;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);c.fill();}else{c.fillStyle=p.color;if(p.smoke){c.beginPath();c.arc(p.x,p.y,p.r*(2-p.life/p.max),0,Math.PI*2);c.fill();}else{c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(p.vy,p.vx));c.fillRect(-p.r,0,p.r*2,1.5);c.restore();}}c.restore();}
-  for(const t of g.texts){c.save();c.globalAlpha=Math.min(1,t.life);c.strokeStyle='#172319';c.lineWidth=3;c.font='700 18px "Barlow Condensed",sans-serif';c.textAlign='center';c.strokeText(t.text,t.x,t.y);this.text(t.text,t.x,t.y,18,t.color,'center');c.restore();}
-  this.hover(g);c.restore();this.atmosphere(g);this.lowHealth(g);this.hud(g);
+  for(const p of g.particles){
+   if(!visible(p.x,p.y,Math.max(32,p.w||0,p.h||0,(p.r||0)*2)))continue;
+   c.save();c.globalAlpha=clamp(p.life/p.max,0,1);
+   if(p.blast&&g.player.alive){
+    const distance=Math.hypot(p.x-g.player.x,p.y-g.player.y+42);
+    c.globalAlpha*=clamp((distance-24)/Math.max(1,p.r),.24,1);
+   }
+   if(p.spriteName){c.save();c.translate(p.x,p.y);c.rotate(p.angle);drawSprite(c,p.spriteName,p.spriteIndex,0,0,p.w,p.h);c.restore();}else if(p.casing){c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.fillStyle=p.color;c.fillRect(-p.r,-1.5,p.r*2,3);c.restore();}else if(p.paintedBlast){drawPaintedBlast(c,p);}else if(p.blast){const r=p.r*(1.3-p.life/p.max*.5);const grad=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);grad.addColorStop(0,'#fff9bf');grad.addColorStop(.3,p.color);grad.addColorStop(.65,'#ee5c18bb');grad.addColorStop(1,'#362f2600');c.fillStyle=grad;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);c.fill();}else{c.fillStyle=p.color;if(p.smoke){c.beginPath();c.arc(p.x,p.y,p.r*(2-p.life/p.max),0,Math.PI*2);c.fill();}else{c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(p.vy,p.vx));c.fillRect(-p.r,0,p.r*2,1.5);c.restore();}}c.restore();
+  }
+  // Keep the committed strike, its source and the escape route readable
+  // through friendly explosions, aircraft and floating reward text.
+  this.rewards(g,visible);
+  this.hover(g);
+  for(const b of g.bullets){
+   if(b.impactX!=null&&visible(b.impactX,b.impactY,b.splash+12))
+    this.targetRing(g,b.impactX,b.impactY,b.splash,b.team,b.mortarLocked||b.doorGrenade?'locked':null);
+  }
+  for(const e of entities){
+   if(e.type!=='boss'||e.hp<=0||!visible(e.x,e.y-e.h*.5,950))continue;
+   if(e.duel){this.samuraiArmor(g,e);drawMaskCharge(c,e,this.reducedMotion);}
+   if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
+   if(e.counter)drawCounter(c,g,e,this.reducedMotion);
+  }
+  for(const b of g.bullets)if(b.shooter==='boss'&&visible(b.x,b.y,150))this.bullet(b);
+  if(g.player.alive)this.playerMarker(g.player);
+  c.restore();this.atmosphere(g);this.lowHealth(g);this.hud(g);
+  if(g.phase==='playing'&&(g.breachReady||g.breachUntil>g.time))this.breach(g);
   if(g.banner?.bossArrival){
    c.save();c.globalAlpha=clamp(g.banner.t*2,0,1);
    c.fillStyle='#201814ea';c.fillRect(302,VIEW.top+6,420,49);
@@ -186,8 +209,6 @@ export class Renderer {
   }
   c.restore();
   if(dead)return;
-  if(e.duel){this.samuraiArmor(g,e);drawMaskCharge(c,e,this.reducedMotion);}
-  if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
   if(e.type==='turret' && e.team<0 && e.pattern==='siege'){
    const open=launcherOpen(e),jammed=e.jammedUntil>g.time;
    if(open||jammed||e.guardedVolley){
@@ -325,7 +346,46 @@ export class Renderer {
   if(p.alive&&p.hitReaction&&!this.reducedMotion){const kick=Math.sin(Math.PI*Math.min(1,p.hitReaction.age/.24));c.translate(p.x,p.y);c.rotate(p.hitReaction.dir*.045*kick);c.translate(-p.x,-p.y);}
   drawInfantry(c,p,g.weapon,g.character,g.time,p.alive?null:g.time-p.deadAt);c.restore();
   if(p.alive && p.frozenUntil>g.time)drawDevice(c,g,{kind:'ice',owner:p,x:p.x,y:p.y,w:p.w*.77,h:17});
-  if(p.alive){drawImpact(c,p.hitReaction);this.text('▼',p.x,p.y-p.h-9,14,'#f7dd81','center');}
+  if(p.alive)drawImpact(c,p.hitReaction);
+ }
+ playerMarker(p){
+  const c=this.ctx;
+  c.save();c.translate(p.x,p.y-p.h*(p.crouch?.74:1)-12);
+  c.lineJoin='round';c.strokeStyle='#172016';c.lineWidth=3;
+  c.fillStyle='#ffe085';
+  c.beginPath();c.moveTo(-8,-6);c.lineTo(0,-3);c.lineTo(8,-6);c.lineTo(0,4);c.closePath();
+  c.stroke();c.fill();c.restore();
+ }
+ rewards(g,visible){
+  const c=this.ctx,rows=[],p=g.player;
+  c.save();c.strokeStyle='#172319';c.lineWidth=3;
+  c.font='700 16px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';
+  // Show the latest pickup once when several crates overlap. Keep money
+  // amounts separate so the player can still see individual rewards.
+  for(let i=g.texts.length-1;i>=0;i--){
+   const t=g.texts[i];
+   if(!visible(t.x,t.y,65))continue;
+   const w=c.measureText(t.text).width/2+6;
+   const x=clamp(t.x,g.camera.x+w,g.camera.x+1024-w);
+   const nearby=rows.filter(r=>Math.abs(x-r.x)<w+r.w);
+   if(!t.text.startsWith('+')&&nearby.some(r=>r.text===t.text))continue;
+   let y=Math.abs(x-p.x)<w+32?Math.min(t.y,p.y-p.h-32):t.y;
+   while(nearby.some(r=>Math.abs(y-r.y)<20))y-=20;
+   if(y<g.camera.y+21||y<t.y-145)continue;
+   rows.push({x,y,w,text:t.text});
+   c.globalAlpha=Math.min(1,t.life);c.strokeText(t.text,x,y);
+   this.text(t.text,x,y,16,t.color,'center');
+  }
+  c.restore();
+ }
+ breach(g){
+  const c=this.ctx,remaining=g.breachUntil-g.time;
+  const ready=g.holdingFront(g.player.lane)?'2× HQ DAMAGE READY':'DEPLOY FOR 2× HQ DAMAGE';
+  const label=g.breachReady?ready:'HQ DAMAGE  2×   ·   '+Math.ceil(remaining)+'s';
+  c.save();c.fillStyle='#121f19eb';c.fillRect(12,VIEW.top+10,223,31);
+  c.fillStyle='#ffcf64';c.fillRect(12,VIEW.top+38,223*(g.breachReady?1:remaining/BREACH_SECONDS),3);
+  this.text(label,124,VIEW.top+29,14,'#ffe49d','center',800);
+  c.restore();
  }
  health(x,y,w,value,color,armor=0){const c=this.ctx;c.fillStyle='#111910';c.fillRect(x-w/2-1,y-1,w+2,7);c.fillStyle='#3b4334';c.fillRect(x-w/2,y,w,5);c.fillStyle=color;c.fillRect(x-w/2,y,w*clamp(value,0,1),5);
   if(armor>0){
@@ -405,7 +465,23 @@ export class Renderer {
   if(this.weaponMenu)this.weaponRack(g);
  }
  lowHealth(g){const c=this.ctx,p=g.player;if(!p.alive)return;const ratio=p.hp/p.maxHp;if(ratio>=.25&&p.hurt<=0)return;c.save();const pulse=this.reducedMotion?.75:.65+Math.sin(g.time*Math.PI*2)*.12;const alpha=ratio<.25?pulse*.45:Math.min(.25,p.hurt*2);const gradient=c.createRadialGradient(512,390,190,512,390,600);gradient.addColorStop(0,'#a61e1000');gradient.addColorStop(1,`rgba(189,38,25,${alpha})`);c.fillStyle=gradient;c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);if(ratio<.25){c.strokeStyle='#d7523d';c.lineWidth=3;c.globalAlpha=pulse;c.strokeRect(2,VIEW.top+2,1020,VIEW.bottom-VIEW.top-4);}c.restore();}
- hover(g){const x=this.pointer.x+g.camera.x,y=this.pointer.y-VIEW.top+g.camera.y;const e=g.entities.find(e=>e.hp>0&&e.type!=='boss'&&Math.abs(x-e.x)<e.w*.5&&y>e.y-e.h&&y<e.y);if(!e)return;const c=this.ctx;this.panel(e.x-90,e.y-e.h-72,180,45,'#1b2721df');this.text(e.name.toUpperCase(),e.x,e.y-e.h-52,15,e.team>0?'#cde7a7':'#f2b092','center');this.text(`${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)} HP`,e.x,e.y-e.h-36,13,'#dde3ce','center');}
+ hover(g){
+  const x=this.pointer.x+g.camera.x,y=this.pointer.y-VIEW.top+g.camera.y;
+  const e=g.entities.find(e=>e.hp>0&&e.type!=='boss'&&Math.abs(x-e.x)<e.w*.5&&y>e.y-e.h&&y<e.y);
+  if(!e)return;
+  let cx=clamp(e.x,g.camera.x+96,g.camera.x+928),y0=e.y-e.h-72;
+  // A fort or vehicle can stand directly under a flying boss. Keep
+  // inspection details clear of the jaw, core and active warning.
+  const covered=g.entities.some(b=>b.type==='boss'&&b.lane===e.lane&&b.hp>0&&
+   Math.abs(b.x-cx)<b.w*.5+100&&y0<b.y+25&&y0+45>b.y-b.h-52);
+  if(covered){
+   cx=g.camera.x+108;
+   y0=g.camera.y+((g.breachReady||g.breachUntil>g.time)?56:15);
+  }
+  this.panel(cx-90,y0,180,45,'#1b2721df');
+  this.text(e.name.toUpperCase(),cx,y0+20,15,e.team>0?'#cde7a7':'#f2b092','center');
+  this.text(`${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)} HP`,cx,y0+36,13,'#dde3ce','center');
+ }
  crosshair(g){
   const c=this.ctx,{x,y}=this.pointer;
   if(y<VIEW.top||y>VIEW.bottom||weaponPanelHit(x,y,this.weaponMenu))return;

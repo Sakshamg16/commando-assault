@@ -1,4 +1,4 @@
-import {dragonMouth,maskFocus,tailPose} from './boss-motion.js';
+import {dragonMouth,heatShield,maskFocus,tailPose} from './boss-motion.js';
 import {cavalryMuzzle} from './cavalry.js';
 import {updateCounter} from './countermoves.js';
 import {advanceStride} from './stride.js';
@@ -29,6 +29,16 @@ export function objectiveArmor(e){
  const share=e.type==='boss'?.48:e.type==='base'?.25:0;
  return Math.max(0,e.maxHp*share-(e.playerContribution||0));
 }
+// A fallen commander leaves an opening. The countdown starts on contact,
+// so changing fronts or regrouping cannot waste the whole opportunity.
+export const BREACH_SECONDS=15;
+// Preserve insertion order (including ties) inside a front. Unassigned
+// player shots still test the entire battlefield while changing fronts.
+function byFront(targets){
+ const fronts=[];
+ for(const e of targets)(fronts[e.lane]??=[]).push(e);
+ return fronts;
+}
 export const isFort=e=>e.type==='base'||e.type==='turret';
 export function hitBox(e){
  const halfWidth=isFort(e)?fortificationWidth(e)*.46:e.w*.42;
@@ -51,7 +61,7 @@ export class Game {
  cosmeticRandom(){this.effectSeed=(Math.imul(1664525,this.effectSeed)+1013904223)>>>0;return this.effectSeed/4294967296;}
  ground(x,lane=0){const y=800-lane*LANE_HEIGHT;if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
  start(index=0,difficulty='regular',character=0){
-  this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=this.bossInterval();this.bossCursor=0;this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
+  this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=this.bossInterval();this.bossCursor=0;this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.breachReady=false;this.breachUntil=0;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
   this.devices=[];this.nextSpecialSignal=0;this.reserveTimer=0;
   this.rifleBursts={};this.loadout=['knife',...this.mission.loadout.slice(0,2),null,null,null];this.ammo=Object.fromEntries(this.loadout.filter(Boolean).map(id=>[id,WEAPON_MAP[id].ammo]));this.weaponSlot=2;
   this.threat=CAMPAIGN_THREAT[this.mission.id];this.discharges=[];this.impacts=[];this.delayed=[];this.healthBeat=0;this.effectSeed=this.seed^0x51f15e;this.counterTimers=Array(this.mission.lanes).fill(20);this.stats.counterattacks=0;this.repairTimer=25;
@@ -130,11 +140,12 @@ export class Game {
   if(this.banner){this.banner.t-=dt;if(this.banner.t<=0)this.banner=null;}
   this.updatePlayer(dt,input);this.updateSpawns(dt);
   const targets=this.entities.filter(e=>e.hp>0);if(this.player.alive)targets.push(this.player);
+  const fronts=byFront(targets);
   for(const e of this.entities){
    if(e.hp<=0)continue;
    if(e.hp<e.maxHp*.55&&(isFort(e)||e.sprite>=2)&&this.cosmeticRandom()<dt*(2+6*(1-e.hp/e.maxHp))){const life=1+this.cosmeticRandom();this.particles.push({x:e.x-e.w*.15,y:e.y-e.h*.65,vx:(this.cosmeticRandom()-.5)*15,vy:-38,life,max:life,r:7+this.cosmeticRandom()*12,color:e.hp<e.maxHp*.25?'#201f1dbb':'#60635488',smoke:true});}
    const previousX=e.x;
-   this.updateEntity(e,targets,dt);
+   this.updateEntity(e,fronts[e.lane]??[],dt);
    if(e.type==='unit'&&e.sprite<0)advanceStride(e,e.x-previousX,dt);
    if(e.sprite>=0&&!e.air&&(e.type==='unit'||e.type==='boss')){
     const distance=(e.x-previousX)*e.facing;
@@ -202,15 +213,24 @@ export class Game {
   for(const t of candidates){
    const d=Math.hypot(t.x-e.x,(t.y-t.h*.5)-(e.y-e.h*.5));
    // Blast weapons value nearby clusters, but never ignore a close attacker.
-   const cluster=e.splash?candidates.filter(other=>other.type==='unit'&&Math.hypot(other.x-t.x,other.y-other.h*.5-t.y+t.h*.5)<e.splash).length:0;
-   const score=d-Math.min(180,Math.max(0,cluster-1)*45);if(score<best){best=score;target=t;}
+   let cluster=0;
+   // Five bodies reach the maximum targeting bonus. Skip the rest of
+   // the formation once it cannot change the choice.
+   if(e.splash)for(const other of candidates){
+    if(other.type!=='unit'||Math.abs(other.x-t.x)>=e.splash)continue;
+    if(Math.hypot(other.x-t.x,other.y-other.h*.5-t.y+t.h*.5)<e.splash&&++cluster===5)break;
+   }
+   const score=d-Math.max(0,cluster-1)*45;if(score<best){best=score;target=t;}
   }
   if(e.pattern==='mortar'&&e.team<0&&this.mission.id===4&&this.difficulty!==DIFFICULTY.recruit)
    target=rearContact(e,candidates)??target;
   const sighting=!target&&(e.cooldown<=0||e.attack)?spottedContact(this,e,targets):null;
   if(sighting)target=sighting.target;
   if(e.patrol){updatePatrol(this,e,target,dt);return;}
-  if((e.patternFight?.beat%2===1||e.duel)&&candidates.includes(this.player))target=this.player;
+  // Open on the commando and keep pressure on an active attacker.
+  // A boss can still turn on troops when the player breaks contact.
+  const pattern=e.patternFight;
+  if((e.duel||pattern&&(pattern.beat%2===0||e.returnFireUntil>this.time))&&candidates.includes(this.player))target=this.player;
   if(e.patternFight){updateBossPattern(this,e,target,dt);return;}
   if(e.duel){updateSamurai(this,e,target,dt);return;}
   if(e.role==='medic'&&this.updateMedic(e,targets,dt))return;
@@ -367,10 +387,28 @@ export class Game {
   this.explode(e.x,e.y-8,95,e.damage,team,false,{team,lane:e.lane,kind:'mine',structure:.5,shooter});
  }
 
+ holdingFront(lane){
+  return this.entities.some(e=>e.team>0&&e.type==='unit'&&e.hp>0&&e.lane===lane);
+ }
+ regroup(){
+  const p=this.player,live=this.entities.filter(e=>e.hp>0);
+  const bases=live.filter(e=>e.type==='base'&&e.team>0);
+  const base=bases.find(e=>e.lane===p.lane)??bases[0];
+  // Only use a tower the commando already passed on this front. A
+  // breakthrough behind it cuts the forward route back to the fight.
+  let x=base?base.x+125:200;
+  if(base?.lane===p.lane&&this.holdingFront(p.lane)){
+   const contact=Math.min(p.x,...live.filter(e=>e.team<0&&e.lane===p.lane).map(e=>e.x-e.w/2));
+   for(const e of live){
+    if(e.type==='turret'&&e.team>0&&e.lane===p.lane&&e.x+340<contact)x=Math.max(x,e.x-80);
+   }
+  }
+  p.lane=base?.lane??0;p.x=x;p.y=this.ground(x,p.lane);
+ }
  updatePlayer(dt,input){
   const p=this.player;p.cooldown-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.flash=Math.max(0,p.flash-dt);p.drop=Math.max(0,p.drop-dt);p.recoil=Math.max(0,(p.recoil||0)-dt/firingProfile(this.weapon).recovery);p.shotAge=(p.shotAge??10)+dt;p.hurt=Math.max(0,(p.hurt||0)-dt);if(p.hitReaction){p.hitReaction.age+=dt;if(p.hitReaction.age>=.24)p.hitReaction=null;}this.healthBeat-=dt;
   if(p.alive&&p.hp/p.maxHp<.25&&this.healthBeat<=0){this.emit('heartbeat');this.healthBeat=1;}
-  if(!p.alive){this.respawnTimer-=dt;if(this.respawnTimer<=0){if(this.lives<=0){this.phase='defeat';this.reason='Your commando is out of lives.';this.emit('defeat');}else{const base=this.entities.find(e=>e.type==='base'&&e.team>0&&e.hp>0);p.x=base?base.x+125:200;p.lane=base?.lane||0;p.y=this.ground(p.x,p.lane);p.hp=p.maxHp;p.alive=true;p.grounded=true;p.frozenUntil=p.thawUntil=0;p.invulnerable=3;p.push=0;p.vx=p.vy=0;p.death=null;p.deadAt=null;p.crouch=false;p.running=p.stride=p.landing=0;p.jumpTargetLane=p.lane;p.climbing=false;p.drop=0;p.flash=p.recoil=p.hurt=0;p.hitReaction=null;p.shotAge=10;for(const id of this.loadout.filter(Boolean))this.ammo[id]=Number.isFinite(WEAPON_MAP[id].ammo)?Math.max(this.ammo[id]||0,Math.ceil(WEAPON_MAP[id].ammo*.35)):Infinity;this.emit('respawn');}}return;}
+  if(!p.alive){this.respawnTimer-=dt;if(this.respawnTimer<=0){if(this.lives<=0){this.phase='defeat';this.reason='Your commando is out of lives.';this.emit('defeat');}else{this.regroup();p.hp=p.maxHp;p.alive=true;p.grounded=true;p.frozenUntil=p.thawUntil=0;p.invulnerable=3;p.push=0;p.vx=p.vy=0;p.death=null;p.deadAt=null;p.crouch=false;p.running=p.stride=p.landing=0;p.jumpTargetLane=p.lane;p.climbing=false;p.drop=0;p.flash=p.recoil=p.hurt=0;p.hitReaction=null;p.shotAge=10;for(const id of this.loadout.filter(Boolean))this.ammo[id]=Number.isFinite(WEAPON_MAP[id].ammo)?Math.max(this.ammo[id]||0,Math.ceil(WEAPON_MAP[id].ammo*.35)):Infinity;this.emit('respawn');}}return;}
   p.crouch=!!input.down&&p.grounded;const dir=(input.right?1:0)-(input.left?1:0);const speed=(p.crouch?75:230)*(p.frozenUntil>this.time?.48:1);
   p.vx+=(dir*speed-p.vx)*Math.min(1,dt*(dir?13:18));const oldX=p.x;p.x=clamp(p.x+(p.vx+(p.push||0))*dt,145,WORLD_WIDTH-115);
   if(p.push)p.push=Math.abs(p.push)<1?0:p.push*Math.exp(-dt*6);
@@ -675,6 +713,16 @@ export class Game {
    // Keep the opening pattern legible under a full army's first volley.
    if(this.time-e.enteredAt<3.5&&e.patternFight?.stage!=='recover')amount*=.48;
   }
+  if(e.type==='boss'&&shot.shooter==='player'&&shot.splash>0){
+   const jaw=heatShield(e);
+   if(jaw&&Math.hypot(shot.x-jaw.x,shot.y-jaw.y)>jaw.radius){
+    amount*=.22;
+    this.impacts.push({x:shot.x,y:shot.y,age:0,dir:Math.sign(shot.vx)||-e.facing,feedback:'deflect'});
+    if(!(e.shieldSoundUntil>this.time)){
+     this.soundAt('ricochet',e);e.shieldSoundUntil=this.time+.35;
+    }
+   }
+  }
   if(e.role==='shield'&&e.guard&&(shot.vx??0)*e.facing<0&&['pistol','rifle','shotgun','heavy-bullet','hybrid'].includes(shot.kind)){
    e.shieldCharge=(e.shieldCharge??150)-amount;amount*=.18;this.spark(e.x+e.facing*e.w*.42,e.y-e.h*.52,'#caefff',5);this.emit('ricochet');
    if(e.shieldCharge<=0){e.guard=false;e.shieldBroken=3;e.shieldCharge=0;this.toast('GUARD BROKEN',e.x,e.y-e.h-18,'#b9e7ff');}
@@ -705,6 +753,11 @@ export class Game {
      ally.team===1 && ally.type==='unit' && ally.hp>0 &&
      ally.lane===e.lane && Math.abs(ally.x-e.x)<=e.range
     );
+    if(e.type==='base'&&e.hp>0&&this.breachReady&&this.holdingFront(e.lane)){
+     this.breachReady=false;this.breachUntil=this.time+BREACH_SECONDS;
+     this.emit('breakthrough');
+    }
+    if(e.type==='base'&&this.time<this.breachUntil)amount*=2;
     feedback=supported?'breach':'deflect';
     if(!supported)amount*=e.type==='base' ? .45 : .65;
     this.emit('fortHit',{feedback});
@@ -725,6 +778,7 @@ export class Game {
  }
  updateBullets(dt){
   const targets=this.entities.filter(e=>e.hp>0);if(this.player.alive)targets.push(this.player);
+  const fronts=byFront(targets);
   for(const b of this.bullets){
    if(b.life<=0)continue;
    b.life-=dt;b.age=(b.age||0)+dt;b.px=b.x;b.py=b.y;
@@ -734,8 +788,8 @@ export class Game {
    const distance=Math.hypot(b.vx,b.vy)*dt,remaining=(b.range??1000)-(b.travel||0),fraction=distance>0?Math.min(1,Math.max(0,remaining)/distance):0;
    b.x+=b.vx*dt*fraction;b.y+=b.vy*dt*fraction;b.travel=(b.travel||0)+distance*fraction;
    const hits=[],left=Math.min(b.px,b.x),right=Math.max(b.px,b.x);
-   for(const e of targets){
-    if(e.team===b.team||e.hp<=0||b.lane!=null&&e.lane!==b.lane)continue;
+   for(const e of b.lane==null?targets:fronts[b.lane]??[]){
+    if(e.team===b.team||e.hp<=0)continue;
     // Conservative broad phase includes the protruding siege and boss ports.
     if(e.x+e.w<left||e.x-e.w>right||b.hitIds.includes(e.id))continue;
     const t=targetContact(e,b.px,b.py,b.x,b.y,b.shooter==='player');
@@ -802,7 +856,10 @@ export class Game {
    const infantry=e.type==='player'||e.type==='unit'&&e.sprite<0;this.spark(e.x,e.y-e.h*.45,infantry?'#e4b087':'#f8c15a',infantry?12:26);
    if(infantry){if(e.type!=='player')this.soundAt('enemyDeath',e,{variant:e.death.variant});const weapon=e.type==='player'?this.weapon:WEAPON_MAP[e.weapon];if(weapon)this.debris(e.x,e.y-e.h*.5,e.lane,'weapons',weapon.sprite,38,16,e.death.dir*130);}
    else if(e.type!=='player'){
-    if(e.type==='boss')this.emit('bossDeath',{boss:e.bossIndex});
+    if(e.type==='boss'){
+     this.breachReady=this.entities.some(base=>base.type==='base'&&base.team<0&&base.hp>0);
+     this.emit('bossDeath',{boss:e.bossIndex});
+    }
     else if(e.type==='base')this.emit('vehicleDeath',{large:true});
     else this.soundAt('vehicleDeath',e,{large:false});
     for(const delay of [0,.22,.55])this.delayed.push({at:this.time+delay,x:e.x+(this.cosmeticRandom()-.5)*e.w*.8,y:e.y-e.h*(.3+this.cosmeticRandom()*.5),lane:e.lane,r:e.w*.45,damage:0});}

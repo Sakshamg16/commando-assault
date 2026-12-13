@@ -1,6 +1,6 @@
 import {drawSprite} from './assets.js';
 import {supportArmor} from './boss-patterns.js';
-import {dragonMouth,maskFocus,tailJoints,tailPose} from './boss-motion.js';
+import {dragonMouth,heatShield,maskFocus,tailJoints,tailPose} from './boss-motion.js';
 import {light,puff,flight,iceBurst,firePlume,saturate,grain} from './element-art.js';
 
 const colors={sling:'#b7f5ff',doom:'#ffe69b',hell:'#ff974e'};
@@ -43,6 +43,33 @@ function trackStrike(c,g,e,s,reduced){
  }
 }
 
+function drawHeatShield(c,e,port,reduced){
+ const h=e.h,r=port.radius;
+ const time=reduced?0:e.frame*.068;
+ const power=reduced?1:Math.min(1,e.patternFight.elapsed*6);
+ c.save();c.translate(port.x,port.y);c.scale(e.facing,1);
+ c.globalCompositeOperation='lighter';
+ // Heat rolls backward along the scales, leaving the open jaw clear.
+ for(const side of [-1,1]){
+  c.save();c.scale(1,side);
+  // Lay the long axis along the curve. Stagger the tongues of flame
+  // across two streams so that the shield reads as flowing heat.
+  for(let i=0;i<32;i++){
+   const u=(i*.618+time)%1,seed=grain(i+side*3);
+   const x=-u*e.w*.85,y=r+h*.24*Math.sin(u*Math.PI);
+   const angle=-.5*Math.cos(u*Math.PI)+.36*(seed-.5);
+   const opacity=power*(1-u)*(.22+.37*seed);
+   const drift=(seed-.4)*32*Math.sin(u*Math.PI);
+   puff(c,'flame',x,y+drift,70+seed*38,21+grain(i+12)*23,angle,opacity);
+   c.fillStyle='#ffba4a';c.globalAlpha=opacity;
+   c.fillRect(x,y+drift+grain(i)*19,4+seed*6,1.6);c.globalAlpha=1;
+  }
+  c.globalAlpha=power;c.strokeStyle='#ffbd64';c.lineWidth=2;
+  c.beginPath();c.arc(0,0,r,.56,2.55);c.stroke();c.restore();
+ }
+ c.restore();
+}
+
 export function drawBossPattern(c,g,e,reduced=false){
  const s=e.patternFight,color=colors[s.kind],active=s.stage==='warn'||s.stage==='fire';
  c.save();
@@ -67,7 +94,8 @@ export function drawBossPattern(c,g,e,reduced=false){
     if(!reduced)puff(c,'mist',p.x+e.facing*13,p.y-6+4*i,36+f*30,19,i*.18,.6);
    }
   }else{
-   const m=dragonMouth(e);
+   const m=dragonMouth(e),shield=heatShield(e);
+   if(shield)drawHeatShield(c,e,shield,reduced);
    light(c,m.x,m.y,32+power*29,'#ff791c',shine+power);
    puff(c,'flame',m.x,m.y,50+power*47,40,.2,shine);
   }

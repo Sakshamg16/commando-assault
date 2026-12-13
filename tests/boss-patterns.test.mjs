@@ -140,3 +140,30 @@ test('Doomtraxx alternates barrels and returns the wave from the far end',()=>{
  until(()=>boss.counter?.kind==='quake');
  assert.ok(boss.counter.origin.x>p.x&&boss.counter.origin.x<boss.x);
 });
+
+test('Hell Bearer sheds glancing blasts while casting, with an opening at the jaw on either side',async()=>{
+ const {heatShield}=await import('../dist/boss-motion.js');
+ for(const side of [-1,1]){
+  const {g,boss,s,until}=fight(3);
+  boss.facing=side;
+  const jaw=heatShield(boss);
+  const x=boss.x+side*boss.w*.42;
+  const impact={shooter:'player',kind:'hybrid',splash:22,lane:0,team:1};
+  function blast(y){
+   const before=boss.hp;
+   g.explode(x,y,22,100,1,false,impact);
+   return before-boss.hp;
+  }
+  assert.ok(Math.abs(x-jaw.x)<jaw.radius);
+  const protectedY=jaw.y+65;
+  assert.equal(blast(protectedY),22);
+  assert.equal(blast(jaw.y),100);
+  const bullet={...impact,x,y:protectedY,kind:'rifle',splash:0};
+  const ordinary=g.hit(boss,100,bullet);
+  assert.ok(ordinary>0);
+  until(()=>s.stage==='recover');
+  assert.equal(heatShield(boss),null);
+  assert.equal(g.hit(boss,100,bullet),ordinary);
+  assert.equal(blast(protectedY),100);
+ }
+});

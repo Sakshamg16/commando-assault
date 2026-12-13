@@ -5,7 +5,7 @@ import {WORLD_WIDTH} from './data.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const settings={
- sling:{windup:1.05,rest:1.76},
+ sling:{windup:1.05,rest:1.38},
  doom:{windup:.95,rest:1.55},
  hell:{windup:1.15,rest:1.3},
 };
@@ -72,8 +72,11 @@ function arm(g,e,s,t){
  s.stage='warn';s.timer=settings[s.kind].windup;s.beat++;
  const floor=g.ground(s.mark,e.lane);
  if(s.kind==='sling'){
-  s.marks=[s.mark,s.mark+dir*95];
-  if(e.hp<e.maxHp*.5)s.marks.push(s.mark-dir*95);
+  // Alternate the side that closes second. The lit ground markers
+  // announce the whole sequence before a single shard leaves the tail.
+  const step=(s.beat%2?dir:-dir)*95;
+  s.marks=[s.mark,s.mark+step];
+  if(e.hp<e.maxHp*.5)s.marks.push(s.mark-step);
  }else if(s.kind==='doom'){
   s.waveX=e.x+dir*e.w*.38;s.marks=[s.waveX,s.waveX+dir*(e.range+70)];
   // Lock the midpoint of the twin barrels. The upper round skims over
