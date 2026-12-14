@@ -61,7 +61,10 @@ export function bossImpact(g,e,amount,shot){
  // A heated shell glances the next salvo. Long gaps cool it and an exposed
  // core always accepts more damage. Even the strongest shot hurts the hull.
  const core=b.phase===3&&(e.bossIndex===2||samurai);
- const nominal=[80,140,154,0,0,335,375][e.bossIndex];
+ // A stripped cabin sheds heat while the helicopter levels out. This
+ // gives the first boss a generous, visible opening after a clean break.
+ const vented=e.flight&&open&&e.plating?.hp===0;
+ const nominal=[vented?112:80,140,154,0,0,335,375][e.bossIndex];
  const raw=amount*multiplier;
  const flux=b.heat/nominal;
  const hot=Math.max(0,flux-(core?.9:open?.73:.49));
@@ -263,19 +266,35 @@ function tunnel(g,e,a,t,foes){
  }
 }
 function field(g,e,a,t,dt){
- const ice=a.kind==='icefield',gap=ice?.38:.31;
+ const ice=a.kind==='icefield',gap=ice?.38:.31,s=e.patternFight;
+ s.sinceLaunch=(s.sinceLaunch??1)+dt;
  // Project the cast from the animated stinger or jaw. The stored origin
  // feeds both the arc renderer and the terrain impact below it.
  if(a.shot<a.marks.length&&t>=a.shot*gap-.59){
   const point=a.marks[a.shot];
-  const from=ice?tailPose(e).tip(a.shot%3):dragonMouth(e);
+  // Apply recoil before sampling the animated joint, just as the
+  // renderer will see it when it paints the release frame.
+  s.sinceLaunch=0;s.port=a.shot%3;
+  const from=ice?tailPose(e).tip(s.port):dragonMouth(e);
   const kind=ice?'ice':'lava';
   e.encounter.fields.push({kind,index:a.shot,x:point,y:g.ground(point,e.lane),from,age:0,
    life:ice?4.2:2.35,lane:e.lane,damaged:new Set()});
-  e.patternFight.sinceLaunch=0;e.patternFight.port=a.shot%3;
   g.soundAt('bossCast',e,{kind:e.patternFight.kind},from.x);a.shot++;
  }
- e.patternFight.sinceLaunch=(e.patternFight.sinceLaunch??1)+dt;
+ // After the third lob, line up one direct throw across the gaps in the
+ // ice. The player can leave the marked spot at any time during the cue.
+ if(!ice||a.shot<a.marks.length)return;
+ if(!a.pin){
+  const p=g.player,x=p.alive&&p.lane===e.lane?p.x:a.x;
+  a.pin={x,y:g.ground(x,e.lane)-56,start:a.age,warning:.83,fired:false};
+  g.soundAt('counterCue',e,{kind:'frost',duration:a.pin.warning},x);
+ }
+ const pin=a.pin;
+ if(!pin.fired&&a.age-pin.start>=pin.warning){
+  pin.fired=true;s.sinceLaunch=0;s.port=1;
+  const from=tailPose(e).tip();
+  emit(g,e,'iceShard',from,pin,400,1.32,{tailShard:true,range:Math.hypot(pin.x-from.x,pin.y-from.y)+124});
+ }
 }
 function tickFields(g,e,dt,foes){
  const b=e.encounter;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../dist/simulation.js';
-import {PHASES,actionCue,bladeLine,breathLine,droneCover,isRecovering} from '../dist/boss-actions.js';
+import {PHASES,actionCue,bladeLine,bossImpact,breathLine,droneCover,isRecovering} from '../dist/boss-actions.js';
 import {tailPose,dragonMouth} from '../dist/boss-motion.js';
 import {gunnerPose} from '../dist/helicopter.js';
 import {weakPoint} from '../dist/armor.js';
@@ -91,7 +91,7 @@ test('tail ice and jaw eruptions travel to their marks, affect their lane and ex
   const {g,p,e,b,step,until}=fixture(id,3);
   until(()=>b.fields.length>0);
   const f=b.fields[0],origin=id===1?tailPose(e).tip(0):dragonMouth(e);
-  assert.ok(Math.hypot(f.from.x-origin.x,f.from.y-origin.y)<24);
+  assert.deepEqual(f.from,origin);
   const point={...f.from};p.x=f.x;p.y=f.y;
   const hp=p.hp;
   until(()=>f.age>.54);
@@ -149,4 +149,56 @@ test('boss time excludes other fronts, and restoring a checkpoint keeps a single
  e.hp=0;g.phase='defeat';assert.ok(retryCheckpoint(g));
  assert.equal(g.missionBoss,g.entities.find(e=>e.type==='boss'));
  assert.ok(g.missionBoss.hp>0&&g.missionBoss.encounter.fields[0].damaged instanceof Set);
+});
+
+test('a broken cabin plate rewards the commander during helicopter recovery',()=>{
+ const {g,e,b}=fixture(0);
+ b.active=1;
+ const hit=(broken,open,shooter='player')=>{
+  e.plating.hp=broken?0:50;
+  b.heat=125;b.action={age:open?2.1:.8,warn:1,live:1};
+  return bossImpact(g,e,100,{shooter});
+ };
+ assert.ok(hit(true,true)>hit(false,true));
+ assert.equal(hit(true,false),hit(false,false));
+ assert.equal(hit(true,true,'unit'),hit(false,true,'unit'));
+});
+
+test('the last ice cast gives fair warning before one non-tracking stinger shot',()=>{
+ const {g,e,p,b,until}=fixture(1,3);
+ until(()=>b.action?.pin);
+ const {pin}=b.action,locked=p.x;
+ assert.ok(!pin.fired&&pin.warning>.8);
+ assert.equal(pin.x,locked);
+ assert.equal(b.fields.length,3);
+ assert.ok(g.events.some(v=>v.type==='counterCue'&&v.duration===pin.warning));
+ p.x-=270;
+ until(()=>pin.fired);
+ assert.ok(b.action.age-pin.start>=pin.warning);
+ const dart=g.bullets.find(s=>s.tailShard),origin=tailPose(e).tip();
+ assert.ok(dart&&dart.kind==='iceShard'&&!dart.homing);
+ assert.equal(dart.x,origin.x);assert.equal(dart.y,origin.y);
+ assert.equal(pin.x,locked);
+ assert.ok(Math.abs(dart.y+dart.vy*(locked-dart.x)/dart.vx-pin.y)<1e-6);
+ until(()=>!b.action);
+ assert.equal(g.bullets.filter(s=>s.tailShard).length,1);
+});
+
+test('the direct ice shard hits an idle commander but an ordinary jump clears it',()=>{
+ for(const jump of [false,true]){
+  const {g,p,b,until}=fixture(1,3);
+  until(()=>b.action?.pin?.fired);
+  // Isolate the committed throw from the previous ground hazards.
+  g.bullets=g.bullets.filter(s=>s.tailShard);
+  assert.equal(g.bullets.length,1);
+  p.invulnerable=0;
+  const hp=p.hp;
+  for(let frame=0;frame<120&&g.bullets.length;frame++){
+   g.time+=dt;
+   g.updatePlayer(dt,{jump:jump&&frame===30});
+   g.updateBullets(dt);
+  }
+  assert.equal(g.bullets.length,0);
+  assert.equal(p.hp<hp,!jump);
+ }
 });

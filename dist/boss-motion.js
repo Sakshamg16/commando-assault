@@ -3,9 +3,10 @@
 export const tailJoints=[[102,149],[61,93],[96,24]];
 export const stingers=[[208,32],[208,52],[197,69]];
 export function tailPose(e){
- const s=e.patternFight,age=s.elapsed||0;
- const draw=s.stage==='warn'?Math.sin(Math.min(1,age/.56)*Math.PI):0;
- const ready=s.stage==='warn'||s.stage==='fire'||e.encounter?.action?.kind==='icefield';
+ const s=e.patternFight,field=e.encounter?.action?.kind==='icefield'?e.encounter.action:null;
+ const age=field?.age??s.elapsed??0;
+ const draw=s.stage==='warn'||field?Math.sin(Math.min(1,age/.56)*Math.PI):0;
+ const ready=s.stage==='warn'||s.stage==='fire'||field;
  const spring=Math.max(0,1-(s.sinceLaunch??1)/.28);
  const counter=e.counter;
  const over=counter?.kind==='icicles'?Math.sin(Math.PI*Math.min(1,counter.age/.72)):0;

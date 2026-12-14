@@ -83,7 +83,7 @@ export function drawBossPattern(c,g,e,reduced=false){
   c.restore();
  }
  if(s.kind==='doom'){trackStrike(c,g,e,s,reduced);c.restore();return;}
- const ice=s.kind==='sling',charging=active||e.counter;
+ const ice=s.kind==='sling',charging=active||e.counter||e.encounter?.action?.kind==='icefield';
  if(charging){
   const power=saturate(1-(s.sinceLaunch??1)/.23),shine=.45+.38*Math.sin(g.time*9)**2;
   if(ice){

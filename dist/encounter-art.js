@@ -3,7 +3,7 @@ import {drawBlades} from './warlord-art.js';
 import {PHASES,actionCue,breathLine,unit,isRecovering} from './boss-actions.js';
 import {light,puff,flight,iceBurst,shard,firePlume,grain} from './element-art.js';
 import {drawHeatShield,rubble} from './boss-art.js';
-import {heatShield} from './boss-motion.js';
+import {heatShield,tailPose} from './boss-motion.js';
 import {counterPrompt} from './counter-art.js';
 
 const colors=['#ffcd71','#78e8ff','#a1ffff','','','#ff915d','#eda6ff'];
@@ -40,6 +40,25 @@ function breath(c,e,a,reduced){
  c.restore();
 }
 
+function lineUpShard(c,e,a,reduced){
+ const pin=a.pin,from=tailPose(e).tip();
+ const charge=unit((a.age-pin.start)/pin.warning);
+ const dx=pin.x-from.x,dy=pin.y-from.y;
+ const angle=Math.atan2(dy,dx);
+ c.save();c.strokeStyle='#245277';c.lineWidth=3.5;
+ c.setLineDash([11,6]);line(c,from.x,from.y,pin.x,pin.y);
+ c.strokeStyle='#e1ffff';c.lineWidth=1.7;line(c,from.x,from.y,pin.x,pin.y);
+ c.setLineDash([]);
+ c.beginPath();c.arc(pin.x,pin.y,10+9*(1-charge),-Math.PI*.5,Math.PI*(charge*2-.5));c.stroke();
+ for(let i=0;i<8;i++){
+  const u=(grain(7+i)+(reduced?0:charge*1.6))%1;
+  const r=(1-u)*32;
+  puff(c,'mist',from.x+Math.cos(i*2.4)*r,from.y+Math.sin(i*2.4)*r,32,18,angle,u*.74);
+ }
+ light(c,from.x,from.y,19+26*charge,'#5bdcff',.83);
+ shard(c,from.x,from.y,angle+Math.PI/2,6+charge*7,9+charge*23,2);
+ c.restore();
+}
 function field(c,f,reduced){
  const ice=f.kind==='ice',t=f.age-.59;
  if(t<0){
@@ -106,6 +125,7 @@ export function drawEncounter(r,g,e){
  if(a){
   const t=a.age-a.warn;
   if(a.kind==='breath')breath(c,e,a,reduced);
+  if(a.pin&&!a.pin.fired)lineUpShard(c,e,a,reduced);
   if(a.kind==='tunnel'&&t<.65){
    const y=g.ground(e.x,e.lane);
    rubble(c,e.x,y,a.dir,g.time,reduced);
@@ -147,6 +167,12 @@ export function encounterPrompt(g,e){
  const b=e.encounter,a=b.action,color=colors[e.bossIndex];
  const counter=counterPrompt(g,e);
  if(counter)return counter;
+ if(a?.pin&&!a.pin.fired){
+  return {color,label:'DODGE  ·  TAIL SHARD',charge:unit((a.age-a.pin.start)/a.pin.warning)};
+ }
+ if(e.bossIndex===1&&g.bullets.some(s=>s.tailShard&&s.lane===e.lane)){
+  return {color,label:'DODGE  ·  TAIL SHARD',charge:1};
+ }
  if(a&&a.age<a.warn+a.live){
   return {color,label:actionCue[a.kind],charge:unit(a.age/a.warn)};
  }
