@@ -3,6 +3,7 @@ import {PHASES,actionCue,bladeLine,breathLine,unit,isRecovering} from './boss-ac
 import {light,puff,flight,iceBurst,shard,firePlume,grain} from './element-art.js';
 import {drawHeatShield,rubble} from './boss-art.js';
 import {heatShield} from './boss-motion.js';
+import {counterPrompt} from './counter-art.js';
 
 const colors=['#ffcd71','#78e8ff','#a1ffff','','','#ff915d','#eda6ff'];
 const roman=['I','II','III'];
@@ -186,23 +187,38 @@ export function drawEncounter(r,g,e){
 export function showEncounter(g,e){
  return e.encounter&&e===g.missionBoss&&g.stage!=='entrance'&&e.lane===g.player.lane&&Math.abs(e.x-g.player.x)<=900;
 }
-export function encounterLabel(r,g,e){
- if(!showEncounter(g,e)||g.banner?.bossArrival)return;
- const b=e.encounter,a=b.action,c=r.ctx;
- const warning=a&&a.age<a.warn,cue=warning?actionCue[a.kind]:null;
- const color=colors[e.bossIndex],name=PHASES[e.bossIndex][b.phase-1].toUpperCase();
- const opening=!e.submerged&&isRecovering(e);
- const label=cue??(opening?e.plating?.hp?'OPENING  ·  BREAK THE BOLT':'OPENING  ·  HIT THE CORE':name);
+// One cue occupies the boss bar. A follow-up can overlap the recovery
+// window of the main attack. Give the immediate escape route priority.
+export function encounterPrompt(g,e){
+ const b=e.encounter,a=b.action,color=colors[e.bossIndex];
+ const counter=counterPrompt(g,e);
+ if(counter)return counter;
+ if(a&&a.age<a.warn+a.live){
+  return {color,label:actionCue[a.kind],charge:unit(a.age/a.warn)};
+ }
+ const volley=e.formationStrike,inFlight=g.bullets.some(s=>s.formationStrike&&s.lane===e.lane);
+ if(volley||inFlight)return {color,label:'SCATTER  ·  SQUAD VOLLEY',charge:volley?unit(volley.age/.95):1};
+ if(g.banner?.bossArrival&&!a&&!b.actions.length)return null;
+ if(!e.counter&&!e.submerged&&isRecovering(e)){
+  return {color:'#9af5cf',label:e.plating?.hp?'OPENING  ·  BREAK THE BOLT':'OPENING  ·  HIT THE CORE'};
+ }
+ return {color,label:PHASES[e.bossIndex][b.phase-1].toUpperCase()};
+}
+export function encounterLabel(r,e,prompt){
+ const b=e.encounter,c=r.ctx,{label,color,charge}=prompt;
  const y=120,x=279,w=466;
  c.save();
  c.fillStyle='#101619ec';c.fillRect(x,y,w,46);
  c.fillStyle=color;c.fillRect(x,y,3,46);
- r.text(e.name.toUpperCase(),x+13,y+21,16,'#f2ead8','left',800);
- r.text(roman[b.phase-1]+'   /   '+label,x+w-12,y+21,14,opening?'#9af5cf':color,'right',800);
+ const name=e.name.toUpperCase(),cue=roman[b.phase-1]+'   /   '+label;
+ r.text(name,x+13,y+21,16,'#f2ead8','left',800);
+ const space=w-39-c.measureText(name).width;
+ c.font='800 14px "Barlow Condensed",Arial,sans-serif';
+ c.textAlign='right';c.fillStyle=color;c.fillText(cue,x+w-12,y+21,space);
  c.fillStyle='#4c3834';c.fillRect(x+13,y+29,w-25,7);
  c.fillStyle='#ee7856';c.fillRect(x+13,y+29,(w-25)*unit(e.hp/e.maxHp),7);
  c.fillStyle='#101619';
  for(const threshold of [.34,.68])c.fillRect(x+12+(w-25)*threshold,y+28,3,9);
- if(warning){c.fillStyle=color;c.fillRect(x,y+44,w*unit(a.age/a.warn),2);}
+ if(charge!=null){c.fillStyle=color;c.fillRect(x,y+43,w*charge,3);}
  c.restore();
 }

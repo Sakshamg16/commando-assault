@@ -6,7 +6,7 @@ import {supportArt,streakHud,ammoDisplay} from './streak-art.js';
 import {clipPlatforms,frontTerrain,frontCue,linksOnMap} from './front-art.js';
 import {drawRuins,fallingRock,crashTrail} from './ruins.js';
 import {reaction} from './battlefield.js';
-import {drawEncounter,encounterLabel,showEncounter} from './encounter-art.js';
+import {drawEncounter,encounterLabel,encounterPrompt,showEncounter} from './encounter-art.js';
 import {counterHint} from './counters.js';
 import {vulnerability,counterEffects,counterNotice} from './counter-feedback.js';
 import {drawRoll,motionHud} from './movement.js';
@@ -100,6 +100,8 @@ export class Renderer {
   // through friendly explosions, aircraft and floating reward text.
   this.rewards(g,visible);counterEffects(this,g);
   if(g.stage!=='entrance')this.hover(g);
+  const boss=g.missionBoss;
+  const bar=boss?.hp>0&&showEncounter(g,boss)?encounterPrompt(g,boss):null;
   for(const b of g.bullets){
    if(b.impactX!=null&&visible(b.impactX,b.impactY,b.splash+12))
     this.targetRing(g,b.impactX,b.impactY,b.splash,b.team,b.mortarLocked||b.doorGrenade?'locked':null);
@@ -118,7 +120,7 @@ export class Renderer {
      this.targetRing(g,mark.x,mark.y,65,-1,'locked');
     }
    }
-   if(e.counter)drawCounter(c,g,e,this.reducedMotion);
+   if(e.counter)drawCounter(c,g,e,this.reducedMotion,e===boss&&!!bar);
    if(e.encounter)drawEncounter(this,g,e);
   }
   this.player(g);
@@ -135,7 +137,7 @@ export class Renderer {
    this.text('✓  CHECKPOINT',27,VIEW.top+25,13,'#a1e699');
    this.text(g.checkpointNotice.label.toUpperCase(),27,VIEW.top+41,12,'#eeead2');c.restore();
   }
-  if(g.banner?.bossArrival){
+  if(g.banner?.bossArrival&&!bar){
    c.save();c.globalAlpha=clamp(g.banner.t*2,0,1);
    c.fillStyle='#201814ea';c.fillRect(302,VIEW.top+6,420,49);
    c.fillStyle='#ee9458';c.fillRect(302,VIEW.top+6,420,2);
@@ -145,8 +147,7 @@ export class Renderer {
    c.fillStyle='#152017dc';c.fillRect(306,VIEW.top+8,412,29);
    this.text(g.banner.detail,512,VIEW.top+28,15,'#f4d579','center');
   }else if(g.banner&&g.time>3){
-   const blocked=g.missionBoss?.hp>0&&showEncounter(g,g.missionBoss);
-   if(!blocked){
+   if(!bar){
     c.save();c.globalAlpha=clamp(g.banner.t*2,0,1);
     c.fillStyle='#152017e8';c.fillRect(292,VIEW.top+7,440,33);
     this.text(g.banner.text+'   ·   '+g.banner.detail,512,VIEW.top+29,14,'#e9e5cb','center');c.restore();
@@ -154,7 +155,7 @@ export class Renderer {
   }else if(g.banner){const a=clamp(g.banner.t,0,1);c.save();c.globalAlpha=a;c.fillStyle='#152017bb';c.fillRect(182,175,660,92);c.fillStyle='#e1c268';c.fillRect(182,175,660,2);this.text(g.banner.text,512,216,31,'#f4d579','center',800);this.text(g.banner.detail,512,243,15,'#e5e5d1','center');c.restore();}
   if(!g.player.alive&&g.phase==='playing'&&g.time-g.player.deadAt>1.25){c.save();c.globalAlpha=clamp((g.time-g.player.deadAt-1.25)*2,0,1);c.fillStyle='#101a1544';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);this.text(g.lives>0?'REGROUPING…':'COMMANDO DOWN',512,330,32,'#ffe8b4','center',800);this.text(`${g.lives} ${g.lives===1?'LIFE':'LIVES'} REMAINING`,512,358,18,'#dddfc6','center');c.restore();}
   if(g.stage)finaleOverlay(this,g);
-  if(g.missionBoss?.hp>0)encounterLabel(this,g,g.missionBoss);
+  if(bar)encounterLabel(this,boss,bar);
   if(g.phase==='playing'&&g.player.alive&&g.stage!=='entrance')this.crosshair(g);
  }
  background(g){const c=this.ctx,im=art['mission'+(g.mission.id+1)];if(!im){c.fillStyle='#222c23';c.fillRect(0,0,1024,768);return;}const sh=im.height,sw=Math.min(im.width,sh*1024/610),sx=clamp(g.camera.x/(WORLD_WIDTH-1024),0,1)*(im.width-sw);c.drawImage(im,sx,0,sw,sh,0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.fillStyle=g.mission.id===2?'#15282944':'#18211a12';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);}
@@ -555,17 +556,21 @@ export class Renderer {
   const x=this.pointer.x+g.camera.x,y=this.pointer.y-VIEW.top+g.camera.y;
   const e=g.entities.find(e=>e.hp>0&&e.type!=='boss'&&Math.abs(x-e.x)<e.w*.5&&y>e.y-e.h&&y<e.y);
   if(!e||counterHint(e)||e.exposedUntil>g.time)return;
-  let cx=clamp(e.x,g.camera.x+96,g.camera.x+928),y0=e.y-e.h-72;
+  const c=this.ctx,name=e.name.toUpperCase();
+  c.font='700 15px "Barlow Condensed",Arial,sans-serif';
+  const half=Math.max(90,Math.ceil(c.measureText(name).width/2)+14);
+  let cx=clamp(e.x,g.camera.x+half+10,g.camera.x+VIEW.w-half-10),y0=e.y-e.h-72;
   // A fort or vehicle can stand directly under a flying boss. Keep
   // inspection details clear of the jaw, core and active warning.
   const covered=g.entities.some(b=>b.type==='boss'&&b.lane===e.lane&&b.hp>0&&
-   Math.abs(b.x-cx)<b.w*.5+100&&y0<b.y+25&&y0+45>b.y-b.h-52);
-  if(covered){
-   cx=g.camera.x+108;
-   y0=g.camera.y+((g.stage||g.checkpointNotice?.until>g.time||g.breachReady||g.breachUntil>g.time)?58:15);
+   Math.abs(b.x-cx)<b.w*.5+half+10&&y0<b.y+25&&y0+45>b.y-b.h-52);
+  if(covered||y0<g.camera.y+58||y0+52>g.camera.y+VIEW.bottom-VIEW.top){
+   cx=g.camera.x+half+16;
+   const occupied=g.stage||g.checkpointNotice?.until>g.time||g.breachReady||g.breachUntil>g.time;
+   y0=g.camera.y+(occupied||half>126?62:10);
   }
-  this.panel(cx-90,y0,180,45,'#1b2721df');
-  this.text(e.name.toUpperCase(),cx,y0+20,15,e.team>0?'#cde7a7':'#f2b092','center');
+  this.panel(cx-half,y0,half*2,45,'#1b2721df');
+  this.text(name,cx,y0+20,15,e.team>0?'#cde7a7':'#f2b092','center');
   this.text(`${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)} HP`,cx,y0+36,13,'#dde3ce','center');
  }
  crosshair(g){

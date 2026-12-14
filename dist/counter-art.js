@@ -165,8 +165,16 @@ function wave(c,g,boss,a,t,active,bands,reduced){
   }
  }
 }
-export function drawCounter(c,g,boss,reduced){
- const a=boss.counter,{kind,x,width,age,warning}=a;
+// Keep the cue through contact. A knee-high wave is still dangerous after
+// its warning ends, even when the boss can already take bonus damage.
+export function counterPrompt(g,boss){
+ const a=boss.counter,p=g.player;
+ if(!a||boss.lane!==p.lane||Math.abs(p.x-a.x)>=a.width+230)return null;
+ const [color,label]=cues[a.kind];
+ return {color,label,charge:Math.min(1,a.age/a.warning)};
+}
+export function drawCounter(c,g,boss,reduced,onBar=false){
+ const a=boss.counter,{kind,x,age,warning}=a;
  const [color,label]=cues[kind],charge=Math.min(age/warning,1);
  const active=age>=warning,progress=active?(age-warning)/a.travel:0;
  const bands=counterBands(a,progress);
@@ -174,9 +182,12 @@ export function drawCounter(c,g,boss,reduced){
  if(kind==='pulse'||kind==='frost')beam(c,g,boss,a,charge,active,reduced);
  else if(kind==='icicles'||kind==='blades')falling(c,g,boss,a,charge,active,progress,bands,reduced);
  else wave(c,g,boss,a,charge,active,bands,reduced);
- if(!active&&g.player.lane===boss.lane&&Math.abs(g.player.x-x)<width+230){
+ // Far-off attackers may lack a boss bar. Keep that warning above a
+ // jumping commander and within the visible portion of this lane.
+ if(!onBar&&counterPrompt(g,boss)){
   const cx=Math.max(g.camera.x+117,Math.min(g.camera.x+907,x));
-  const y=g.ground(x,boss.lane)-(a.marks.length>1?a.height+113:143);
+  const base=g.ground(x,boss.lane)-(a.marks.length>1?a.height+113:143);
+  const y=Math.max(g.camera.y+87,Math.min(base,g.player.y-g.player.h-44));
   c.fillStyle='#14201eef';c.fillRect(cx-107,y-17,214,26);
   c.fillStyle=color;c.font='800 14px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';
   c.fillText(label,cx,y);c.fillRect(cx-107,y+6,214*charge,3);
