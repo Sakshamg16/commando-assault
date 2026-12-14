@@ -25,7 +25,7 @@ import {crewFlight,updateHelicopter,fireDoorGrenade} from './helicopter.js';
 import {updateReserves,rocketBrackets,bracketX,rearContact,spottedContact} from './front-defense.js';
 import {specialistFormation,updateSpecialist,updateDevices,shootableDevice,activeDevice,deviceImpact,interruptRider} from './specialists.js';
 import {samuraiPort,portContact,updateSamurai} from './samurai.js';
-import {WEAPON_MAP, UNITS, BOSSES, MISSIONS, DIFFICULTY, WORLD_WIDTH, FORT_LAYOUT, ENEMIES, LANE_HEIGHT, DOUBLE_TAP_WINDOW, GRAVITY, INVENTORY_SIZE, TOWER_ATTACKS, ALLIED_ARMOR_DAMAGE, CAMPAIGN_THREAT, fortificationStats, healthPercent} from './data.js';
+import {WEAPON_MAP, UNITS, BOSSES, MISSIONS, DIFFICULTY, WORLD_WIDTH, FORT_LAYOUT, ENEMIES, LANE_HEIGHT, DOUBLE_TAP_WINDOW, GRAVITY, INVENTORY_SIZE, TOWER_ATTACKS, ALLIED_ARMOR_DAMAGE, CAMPAIGN_THREAT, fortificationStats, healthPercent, formatMoney} from './data.js';
 import {weaponPose} from './combat-geometry.js';
 import {towerPose,fortificationWidth,launcherOpen,launcherPort} from './fortification-rig.js';
 import {vehiclePose} from './vehicle-rig.js';
@@ -138,9 +138,10 @@ export class Game {
  toast(text,x=this.player?.x||0,y=this.player?.y-75||0,color='#f5d475'){
   const amount=/^\+\d+$/.test(text)?Number(text.slice(1)):0;
   if(amount){
+   text='+'+formatMoney(amount);
    const group=this.texts.find(t=>t.amount&&t.life>.52&&Math.abs(t.x-x)<360&&Math.abs(t.y-y)<260);
    if(group){
-    group.amount+=amount;group.text='+'+group.amount.toLocaleString('en-US');
+    group.amount+=amount;group.text='+'+formatMoney(group.amount);
     group.x=x;group.y=y;group.life=1.05;
     return;
    }
@@ -162,7 +163,7 @@ export class Game {
    wave.roster.forEach((type,i)=>this.spawnUnit(type,1,lane,Math.max(this.arenaLeft+45,x-i*SQUAD_SPACING)));
   }
   this.stats.unitsDeployed+=wave.units;
-  this.toast(`${wave.units} UNITS DEPLOYED`);this.emit('deploy');return true;
+  this.toast(`${wave.units} ${wave.units===1?'UNIT':'UNITS'} DEPLOYED`);this.emit('deploy');return true;
  }
  spawnUnit(index,team,lane=0,x=team>0?190:WORLD_WIDTH-180,overrides={}){
   if(team<0&&!troopAllowed(this,index))return null;
@@ -450,7 +451,7 @@ export class Game {
  updateMedic(e,targets,dt){
   if(e.healing){const ally=targets.find(t=>t.id===e.healing.targetId);if(e.interrupted>0||!ally||ally.hp<=0||ally.lane!==e.lane||Math.abs(ally.x-e.x)>190){e.healing=null;e.healCooldown=2;return false;}
    e.healing.timer-=dt;e.facing=ally.x>=e.x?1:-1;
-   if(e.healing.timer<=0){const amount=Math.min(200,ally.maxHp*.24,ally.maxHp-ally.hp);ally.hp+=amount;this.toast('+'+Math.round(amount),ally.x,ally.y-ally.h,'#aae9ac');this.spark(ally.x,ally.y-ally.h*.5,'#a4f1ac',8);e.healing=null;e.healCooldown=6;}
+   if(e.healing.timer<=0){const amount=Math.min(200,ally.maxHp*.24,ally.maxHp-ally.hp);ally.hp+=amount;this.toast('+'+Math.round(amount)+' HP',ally.x,ally.y-ally.h,'#aae9ac');this.spark(ally.x,ally.y-ally.h*.5,'#a4f1ac',8);e.healing=null;e.healCooldown=6;}
    return true;
   }
   if((e.healCooldown||0)<=0&&(e.interrupted||0)<=0&&!e.attack){const ally=targets.filter(t=>t.id!==e.id&&t.type==='unit'&&t.team===e.team&&t.lane===e.lane&&t.hp<t.maxHp*.78&&Math.abs(t.x-e.x)<175).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(ally){e.healing={targetId:ally.id,timer:.85};return true;}}
@@ -1070,16 +1071,39 @@ export class Game {
   this.particles.push({x,y,vx:0,vy:0,life:small?.15:.62,max:small?.15:.62,r:r*.68,color:small?'#ff9f32':'#ffd57e',blast:true,paintedBlast:!small});if(!small){this.spark(x,y,'#f29b3e',10);if(Math.abs(x-this.player.x)<750){this.screenShake=Math.max(this.screenShake,2.5);this.soundAt('explosion',shot,{large:r>=100},x);}}
  }
  spark(x,y,color,count){for(let i=0;i<count;i++){const life=.2+this.cosmeticRandom()*.5;this.particles.push({x,y,vx:(this.cosmeticRandom()-.5)*180,vy:-this.cosmeticRandom()*140,life,max:life,r:2+this.cosmeticRandom()*4,color});}}
- updatePickups(dt){for(const item of this.pickups){item.life-=dt;item.delay=Math.max(0,(item.delay||0)-dt);if(!this.player.alive||item.life<=0||item.delay>0||item.discarded)continue;const p=this.player;if(item.lane!=null&&item.lane!==p.lane||Math.hypot(p.x-item.x,p.y-24-item.y)>57)continue;
-   if(item.type==='health'){if(p.hp>=p.maxHp)continue;const percent=healthPercent(this,item);p.hp=Math.min(p.maxHp,p.hp+p.maxHp*percent/100);this.toast('HEALTH +'+percent+'%',p.x,p.y-75,'#afea9b');}
-   else if(item.type==='ammo'){let id=this.weapon.id;if(!Number.isFinite(WEAPON_MAP[id].ammo)||this.ammo[id]>=WEAPON_MAP[id].ammo)id=this.loadout.filter(Boolean).find(w=>Number.isFinite(WEAPON_MAP[w].ammo)&&this.ammo[w]<WEAPON_MAP[w].ammo)||this.weapon.id;if(this.ammo[id]>=WEAPON_MAP[id].ammo)continue;this.ammo[id]=WEAPON_MAP[id].ammo;this.toast('AMMO REPLENISHED');}
-   else if(this.loadout.includes(item.weapon)){
-    this.ammo[item.weapon]=WEAPON_MAP[item.weapon].ammo;
-    this.toast(WEAPON_MAP[item.weapon].name.toUpperCase()+' AMMO');
+ refill(id){
+  if(this.ammo[id]>=WEAPON_MAP[id].ammo)return false;
+  this.ammo[id]=WEAPON_MAP[id].ammo;
+  this.toast(WEAPON_MAP[id].name.toUpperCase()+' AMMO');
+  return true;
+ }
+ updatePickups(dt){
+  const p=this.player;
+  for(const item of this.pickups){
+   item.life-=dt;item.delay=Math.max(0,(item.delay||0)-dt);
+   if(!p.alive||item.life<=0||item.delay>0||item.discarded)continue;
+   if(item.lane!=null&&item.lane!==p.lane||Math.hypot(p.x-item.x,p.y-24-item.y)>57)continue;
+   if(item.type==='health'){
+    if(p.hp>=p.maxHp)continue;
+    const percent=healthPercent(this,item);
+    p.hp=Math.min(p.maxHp,p.hp+p.maxHp*percent/100);
+    this.toast('HEALTH +'+percent+'%',p.x,p.y-75,'#afea9b');
+   }else if(item.type==='ammo'){
+    const needsAmmo=id=>id&&Number.isFinite(WEAPON_MAP[id].ammo)&&this.ammo[id]<WEAPON_MAP[id].ammo;
+    const id=needsAmmo(this.weapon.id)?this.weapon.id:this.loadout.find(needsAmmo);
+    if(!id)continue;
+    this.refill(id);
+   }else if(this.loadout.includes(item.weapon)){
+    // A spare copy already topped off by an adjacent pouch gives no
+    // additional rounds. Avoid a second chime and overlapping label.
+    if(!this.refill(item.weapon)){item.life=0;continue;}
    }else if(this.loadout.includes(null))this.collectWeapon(item.weapon,item);
    else continue;
-   item.life=0;if(!isRare(item.weapon))this.emit('pickup');
-  }this.pickups=this.pickups.filter(i=>i.life>0);}
+   item.life=0;
+   if(!isRare(item.weapon))this.emit('pickup');
+  }
+  this.pickups=this.pickups.filter(i=>i.life>0);
+ }
  casing(e,shotgun=false){const life=.75;this.particles.push({x:e.x,y:e.y-e.h*.6,vx:-e.facing*(45+this.cosmeticRandom()*50),vy:-90-this.cosmeticRandom()*70,life,max:life,r:shotgun?4:2.4,color:shotgun?'#dc744b':'#e9c674',casing:true,angle:0,spin:12,lane:e.lane});}
  debris(x,y,lane,name,index,w,h,vx){this.particles.push({x,y,lane,vx,vy:-170,life:2.2,max:2.2,spriteName:name,spriteIndex:index,w,h,angle:0,spin:vx*.07});}
  updateDeaths(dt){

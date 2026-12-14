@@ -84,3 +84,29 @@ test('rapid cash awards merge while item information stays visible',()=>{
  for(let i=0;i<50;i++)g.toast('x');
  assert.ok(g.texts.length<=18);
 });
+
+test('a nearby medic cannot increase or recolor a cash reward',()=>{
+ const g=new Game().start(2);
+ const patient=g.spawnUnit(0,-1,0,764);
+ patient.hp=patient.maxHp*.35;
+ const healer={lane:0,x:775,healing:{targetId:patient.id,timer:.01}};
+ g.toast('+3000',750,785);
+ g.updateMedic(healer,[patient],.05);
+ g.toast('+45',724,784);
+ assert.equal(g.texts.length,2);
+ assert.equal(g.texts[0].text,'+$3,045');
+ assert.equal(g.texts[0].amount,3045);
+ assert.match(g.texts[1].text,/^\+\d+ HP$/);
+ assert.equal(g.texts[1].amount,0);
+});
+
+test('touching a pouch and a spare copy at once announces a single refill',()=>{
+ const g=new Game().start(0),p=g.player,id=g.weapon.id,total=g.ammo[id];
+ const item={lane:p.lane,x:p.x,y:p.y-22,life:10};
+ g.ammo[id]-=2;
+ g.pickups=[{...item,type:'ammo'},{...item,type:'weapon',weapon:id}];
+ g.updatePickups(1/60);
+ assert.equal(g.ammo[id],total);
+ assert.equal(g.texts.length,1);assert.ok(g.texts[0].text.endsWith(' AMMO'));
+ assert.equal(g.events.filter(e=>e.type==='pickup').length,1);
+});
