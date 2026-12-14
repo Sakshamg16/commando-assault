@@ -37,6 +37,12 @@ function unlockAudio(){
  const first=!audio.ctx;
  audio.unlock();
  if(first&&audio.ctx)audio.ctx.addEventListener('statechange',syncTitle);
+ // The browser can decline the initial AudioContext and grant it on
+ // a later click. Join the current fight before dispatching that shot.
+ if(audio.ctx&&!audio.fxBus&&screen==='game'&&game.phase==='playing'){
+  audio.start(game.mission.id);
+  audio.follow(game);
+ }
 }
 function syncTitle(){
  if(!ready||!onTitle())return;
@@ -233,7 +239,7 @@ canvas.addEventListener('pointerdown',e=>{
  movePointer(e);
  if(renderer.weaponClick(pointer,game)||pointer.y<VIEW.top||pointer.y>VIEW.bottom){fire=false;tap=null;return;}
  // Preserve a short press and its aim even if released between two updates.
- fire=true;tap=pointer;canvas.focus();canvas.setPointerCapture(e.pointerId);audio.unlock();
+ fire=true;tap=pointer;canvas.focus();canvas.setPointerCapture(e.pointerId);unlockAudio();
 });
 canvas.addEventListener('pointercancel',()=>{fire=false;tap=null;});
 window.addEventListener('pointerup',e=>{if(e.button===0)fire=false;});

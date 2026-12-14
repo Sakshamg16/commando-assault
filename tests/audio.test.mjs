@@ -349,3 +349,21 @@ test('each milestone changes the score on every front and boss, independently of
   assert.deepEqual(phrase(30,true),[]);
  }
 });
+
+test('combat and timer events stay silent while an audio context has no open mix',()=>{
+ const {audio,notes,noise}=recorder();
+ const {fxBus,musicBus}=audio;
+ audio.musicBus=audio.fxBus=null;
+ audio.nextNote=audio.ctx.currentTime;
+ audio.schedule();
+ audio.event({type:'shot',kind:'rifle',player:true});
+ audio.event({type:'signature',kind:'swords',duration:1.12});
+ audio.event({type:'radio',level:20});
+ assert.equal(audio.step,0);assert.equal(notes.length,0);assert.equal(noise.length,0);
+ assert.ok(!audio.accent);
+ audio.musicBus=musicBus;audio.fxBus=fxBus;
+ audio.schedule();
+ assert.ok(audio.step>0&&notes.length>0);
+ audio.event({type:'shot',kind:'rifle',player:true});
+ assert.ok(notes.some(note=>note[5]===fxBus));
+});

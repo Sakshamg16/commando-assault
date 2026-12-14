@@ -628,7 +628,7 @@ test('counterattacks wait for an advancing advantage and stop when a front is lo
 
 test('the boss arrival alarm is distinct from ordinary warnings and respects mute',async()=>{
  const {AudioEngine}=await import('../dist/audio.js');const audio=new AudioEngine(),tones=[];
- audio.ctx={currentTime:10};audio.tone=(...args)=>tones.push(args);audio.hiss=()=>{};
+ audio.ctx={currentTime:10};audio.fxBus={};audio.tone=(...args)=>tones.push(args);audio.hiss=()=>{};
  audio.event({type:'bossArrival',lane:2});assert.equal(tones.length,7);assert.ok(tones.some(t=>t[1]===1.5));assert.ok(tones.some(t=>t[4]>11));
  tones.length=0;audio.event({type:'warning'});assert.equal(tones.length,3);
  tones.length=0;audio.muted=true;audio.event({type:'bossArrival'});assert.equal(tones.length,0);

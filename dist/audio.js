@@ -100,6 +100,7 @@ export class AudioEngine extends Synth {
   this.closeMix();
  }
  schedule(){
+  if(!this.musicBus)return;
   const d=stepSeconds(this.mission),now=this.ctx.currentTime;
   // A stalled tab must never replay a backlog of notes all at once.
   if(this.nextNote<now)this.nextNote=now+.01;
@@ -146,6 +147,9 @@ export class AudioEngine extends Synth {
  }
 
  event(e){
+  // A context alone cannot play sounds. Events may arrive just after
+  // pause or before the first mix opens on a user gesture.
+  if(!this.fxBus)return;
   if(e.type==='strongholdFall'&&this.ctx){
    this.setScene('entrance');
    this.arrivalUntil=this.duckUntil=0;
