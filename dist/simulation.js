@@ -25,7 +25,7 @@ import {crewFlight,updateHelicopter,fireDoorGrenade} from './helicopter.js';
 import {updateReserves,rocketBrackets,bracketX,rearContact,spottedContact} from './front-defense.js';
 import {specialistFormation,updateSpecialist,updateDevices,shootableDevice,activeDevice,deviceImpact,interruptRider} from './specialists.js';
 import {samuraiPort,portContact,updateSamurai} from './samurai.js';
-import {WEAPON_MAP, UNITS, BOSSES, MISSIONS, DIFFICULTY, WORLD_WIDTH, FORT_LAYOUT, ENEMIES, LANE_HEIGHT, DOUBLE_TAP_WINDOW, GRAVITY, INVENTORY_SIZE, TOWER_ATTACKS, ALLIED_ARMOR_DAMAGE, CAMPAIGN_THREAT, fortificationStats, healthPercent, formatMoney} from './data.js';
+import {WEAPON_MAP, UNITS, BOSSES, MISSIONS, DIFFICULTY, WORLD_WIDTH, VIEW, FORT_LAYOUT, ENEMIES, LANE_HEIGHT, DOUBLE_TAP_WINDOW, GRAVITY, INVENTORY_SIZE, TOWER_ATTACKS, ALLIED_ARMOR_DAMAGE, CAMPAIGN_THREAT, fortificationStats, healthPercent, formatMoney} from './data.js';
 import {weaponPose} from './combat-geometry.js';
 import {towerPose,fortificationWidth,launcherOpen,launcherPort} from './fortification-rig.js';
 import {vehiclePose} from './vehicle-rig.js';
@@ -250,8 +250,21 @@ export class Game {
   return true;
  }
  updateCamera(dt){
-  const p=this.player;
-  const camX=clamp(p.x-(this.arenaLeft?205:400),this.arenaLeft,WORLD_WIDTH-1024);
+  const p=this.player,b=this.missionBoss,lead=this.arenaLeft?205:400;
+  // Keep the normal look ahead until the edge would cut off the attacker.
+  // Slide far enough to show a rear stinger, a wing or a charging blade,
+  // leaving space for the commander to escape in either direction.
+  let shift=0;
+  if(p.alive&&b?.hp>0&&b.lane===p.lane){
+   const dx=b.x-p.x,pad=b.w*.5+36;
+   const framed=clamp(lead,pad-dx,VIEW.w-pad-dx);
+   const influence=clamp((1130-Math.abs(dx))/310,0,1);
+   shift=(clamp(framed,174,VIEW.w-174)-lead)*influence;
+  }
+  // A burrow or a lane change must not jerk the sights across the screen.
+  const last=this.camera.bossShift??0;
+  this.camera.bossShift=last+clamp(shift-last,-560*dt,560*dt);
+  const camX=clamp(p.x-lead-this.camera.bossShift,this.arenaLeft,WORLD_WIDTH-VIEW.w);
   // Ordinary jumps keep the ground in view. Only an intentional front change
   // moves the vertical camera, continuously between the two floor anchors.
   let floor=this.ground(p.x,p.lane);

@@ -202,3 +202,33 @@ test('the direct ice shard hits an idle commander but an ordinary jump clears it
   assert.equal(p.hp<hp,!jump);
  }
 });
+
+test('camera keeps each boss in view on both sides without snapping when it changes sides',()=>{
+ for(let id=0;id<5;id++){
+  const {g,p,e}=fixture(id);
+  g.camera.x=p.x-400;
+  for(const side of [1,-1,1]){
+   e.x=p.x+600*side;
+   for(let tick=0;tick<110;tick++){
+    const x=g.camera.x;
+    g.updateCamera(dt);
+    assert.ok(Math.abs(g.camera.x-x)<10);
+    assert.ok(p.x-g.camera.x>=170&&p.x-g.camera.x<=854);
+   }
+   const center=e.x-g.camera.x;
+   assert.ok(center>=e.w/2&&center<=1024-e.w/2);
+  }
+ }
+});
+
+test('a remote, defeated or off-lane boss releases the ordinary camera',()=>{
+ for(const end of [e=>e.lane++,e=>e.hp=0,e=>e.x-=900]){
+  const {g,p,e}=fixture(1);
+  e.x=p.x-530;
+  for(let i=0;i<120;i++)g.updateCamera(dt);
+  assert.ok(e.x-g.camera.x>e.w/2);
+  end(e);
+  for(let i=0;i<120;i++)g.updateCamera(dt);
+  assert.ok(Math.abs(p.x-g.camera.x-400)<1);
+ }
+});
