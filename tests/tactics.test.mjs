@@ -135,7 +135,7 @@ test('enemy HQ armor rewards nearby same-front support at every difficulty',()=>
  for(const difficulty of ['recruit','regular','veteran']){
   const g=new Game().start(2,difficulty),hq=g.entities.find(e=>e.team<0&&e.type==='base');
   const ally=g.spawnUnit(0,1,1,hq.x-300);
-  assert.equal(g.hit(hq,100,shot),45);
-  ally.lane=hq.lane;assert.equal(g.hit(hq,100,shot),100);
+  assert.equal(g.hit(hq,100,shot),45*.41);
+  ally.lane=hq.lane;assert.equal(g.hit(hq,100,shot),100*.41);
  }
 });

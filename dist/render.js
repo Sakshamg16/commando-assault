@@ -1,3 +1,4 @@
+import {drawPlate} from './armor.js';
 import {inCommand} from './squads.js';
 import {courtyardArt,guardCrest,finaleOverlay} from './last-stand-art.js';
 import {drawCavalry} from './cavalry.js';
@@ -11,7 +12,7 @@ import {drawSpecialist,drawDevice} from './specialist-art.js';
 import {samuraiPort,samuraiPattern} from './samurai.js';
 import {art,drawSprite,rectFor,drawMenu,cropSprite} from './assets.js';
 import {WEAPON_MAP,UNITS,VIEW,WORLD_WIDTH,formatMoney,healthPercent} from './data.js';
-import {BREACH_SECONDS,clamp,segmentHit,hitBox,objectiveArmor} from './simulation.js';
+import {BREACH_SECONDS,clamp,segmentHit,hitBox} from './simulation.js';
 import {drawInfantry,drawArticulatedDeath,drawHeldWeapon,muzzleFlash} from './actor-renderer.js';
 import {towerPose,fortificationPieces,launcherPort,launcherOpen} from './fortification-rig.js';
 import {vehiclePose,vehiclePieces,drawRunningGear} from './vehicle-rig.js';
@@ -94,6 +95,12 @@ export class Renderer {
   if(g.player.alive)this.playerMarker(g.player);
   c.restore();this.atmosphere(g);this.lowHealth(g);this.hud(g);
   if(g.phase==='playing'&&(g.breachReady||g.breachUntil>g.time))this.breach(g);
+  if(g.checkpointNotice?.until>g.time){
+   c.save();c.globalAlpha=clamp((g.checkpointNotice.until-g.time)*2,0,1);
+   c.fillStyle='#162a23ee';c.fillRect(16,VIEW.top+9,250,38);
+   this.text('✓  CHECKPOINT',27,VIEW.top+25,13,'#a1e699');
+   this.text(g.checkpointNotice.label.toUpperCase(),27,VIEW.top+41,12,'#eeead2');c.restore();
+  }
   if(g.banner?.bossArrival){
    c.save();c.globalAlpha=clamp(g.banner.t*2,0,1);
    c.fillStyle='#201814ea';c.fillRect(302,VIEW.top+6,420,49);
@@ -245,6 +252,7 @@ export class Renderer {
   }
   if(e.planting)this.targetRing(g,e.planting.x,g.ground(e.planting.x,e.lane),24,e.team);
   if(g.stage==='entrance')return;
+  if(e.plating)drawPlate(c,g,e,this.reducedMotion);
   if(inCommand(g,e)){
    c.save();c.translate(e.x,e.y-e.h-16);c.strokeStyle='#173629';c.lineWidth=4;
    c.beginPath();c.moveTo(-5,0);c.lineTo(0,-3);c.lineTo(5,0);c.stroke();
@@ -261,15 +269,10 @@ export class Renderer {
     const width=Math.ceil(Math.max(144,c.measureText(name).width+20));
     c.fillStyle='#141912cf';c.fillRect(x-width/2,y-22,width,30);
     this.text(name,x,y-6,15,'#ffe3ac','center',800);
-    this.health(x,y,width-6,e.hp/e.maxHp,'#f47c58',objectiveArmor(e)/e.maxHp);c.restore();
+    this.health(x,y,width-6,e.hp/e.maxHp,'#f47c58');c.restore();
    }
   }else if(stationary||e.hp<e.maxHp){
-   const armor=objectiveArmor(e),y=e.y-e.h-10;
-   if(armor>0&&e.hp<=armor+1){
-    c.save();c.fillStyle='#141912e6';c.fillRect(e.x-59,y-21,118,28);
-    this.text('BREAK ARMOR',e.x,y-5,13,'#ffdf81','center',800);c.restore();
-   }
-   this.health(e.x,y,Math.min(110,e.w),e.hp/e.maxHp,e.team>0?'#aac564':'#d7725f',armor/e.maxHp);
+   this.health(e.x,e.y-e.h-10,Math.min(110,e.w),e.hp/e.maxHp,e.team>0?'#aac564':'#d7725f');
   }
   if(e.stalledUntil>g.time){
    c.save();c.strokeStyle='#96f6ff';c.lineWidth=2.4;
@@ -395,12 +398,8 @@ export class Renderer {
   this.text(label,124,VIEW.top+29,14,'#ffe49d','center',800);
   c.restore();
  }
- health(x,y,w,value,color,armor=0){const c=this.ctx;c.fillStyle='#111910';c.fillRect(x-w/2-1,y-1,w+2,7);c.fillStyle='#3b4334';c.fillRect(x-w/2,y,w,5);c.fillStyle=color;c.fillRect(x-w/2,y,w*clamp(value,0,1),5);
-  if(armor>0){
-   const length=w*Math.min(value,armor);
-   c.fillStyle='#f8cd64';c.fillRect(x-w/2,y,length,5);
-   c.fillStyle='#825735';for(let i=3;i<length;i+=6)c.fillRect(x-w/2+i,y,1,5);
-  }
+ health(x,y,w,value,color){const c=this.ctx;c.fillStyle='#111910';c.fillRect(x-w/2-1,y-1,w+2,7);c.fillStyle='#3b4334';c.fillRect(x-w/2,y,w,5);c.fillStyle=color;c.fillRect(x-w/2,y,w*clamp(value,0,1),5);
+
  }
  bullet(b){if(!drawPatrolShot(this.ctx,b))drawProjectile(this.ctx,b);}
  pickup(g,item){
@@ -440,7 +439,7 @@ export class Renderer {
    const x=mx(truck.x),y=groundY(truck.x,truck.lane)-12;
    c.fillStyle='#3a3021';c.fillRect(x-8,y-8,16,16);this.wrench(x,y,7,'#ffdd85');
   }
-  for(const e of g.entities)if(e.hp>0&&e.type==='base'&&e.team<0&&objectiveArmor(e)>0&&e.hp<=objectiveArmor(e)+1){
+  for(const e of g.entities)if(e.hp>0&&e.type==='base'&&e.team<0&&e.plating?.hp>0){
    const x=mx(e.x),y=groundY(e.x,e.lane);
    c.fillStyle='#ffe080';c.fillRect(x-6,y-16,12,16);
    this.text('!',x,y-3,14,'#312712','center',800);

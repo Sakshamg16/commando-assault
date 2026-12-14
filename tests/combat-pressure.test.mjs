@@ -1,28 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,objectiveArmor} from '../dist/simulation.js';
+import {weakPoint} from '../dist/armor.js';
+import {Game} from '../dist/simulation.js';
 import {MISSIONS} from '../dist/data.js';
 import {beginCounter,updateCounter} from '../dist/countermoves.js';
 import {horsePose,cavalryMuzzle} from '../dist/cavalry.js';
 import {samuraiPort} from '../dist/samurai.js';
 
 const dt=1/60;
-test('even repeated allied waves cannot take an untouched HQ or boss on any front',()=>{
+test('all objectives have breakable plates, with faster breaches at the visible bolt',()=>{
  for(const {id,bosses,lanes} of MISSIONS){
   const g=new Game().start(id);
   for(let lane=0;lane<lanes;lane++){
    const hq=g.entities.find(e=>e.type==='base'&&e.team<0&&e.lane===lane);
    for(const e of [hq,g.spawnBoss(bosses[0],lane)]){
-    const armor=e.maxHp*(e.type==='base'?.25:.48);
-    const support={team:1,lane,shooter:'unit',kind:'cannon',structure:1};
-    for(let i=0;i<50;i++){g.time+=1;g.hit(e,e.maxHp*10,support);}
-    assert.ok(Math.abs(e.hp-armor)<1e-6);
-    assert.equal(g.damage(e,e.maxHp,0,'hazard'),0);
-    assert.equal(g.damage(e,e.maxHp,1,'turret'),0);
-    assert.equal(g.damage(e,1,1,'player'),1);
-    assert.equal(g.damage(e,e.maxHp,1,'unit'),0);
-    assert.equal(objectiveArmor(e),armor-1);
-    assert.ok(e.hp>0);
+    const armor=e.plating,port=weakPoint(e);
+    const hit={team:1,lane,shooter:'player',kind:'rifle',structure:1};
+    const body=g.hit(e,100,{...hit,x:e.x,y:e.y-20});
+    const wear=armor.max-armor.hp;
+    const bolt=g.hit(e,100,{...hit,...port});
+    assert.ok(bolt>body&&armor.max-armor.hp>wear*4);
+    for(let i=0;i<80&&armor.hp>0;i++)g.hit(e,100,{...hit,...port});
+    assert.equal(armor.hp,0);
+    assert.ok(g.hit(e,100,{...hit,...port})>bolt);
+    assert.equal(g.damage(e,e.hp,1,'unit')>0,true);
    }
   }
  }
@@ -31,7 +32,7 @@ test('even repeated allied waves cannot take an untouched HQ or boss on any fron
 test('early player hits count toward the breach even when allies land the last hit',()=>{
  const g=new Game().start(0),boss=g.spawnBoss(0),cash=g.money;
  g.damage(boss,boss.maxHp*.5,1,'player');
- assert.equal(objectiveArmor(boss),0);
+ boss.plating=null;
  const shot={team:1,lane:0,shooter:'unit',kind:'rocket'};
  for(let i=0;i<50;i++)g.hit(boss,10000,shot);
  assert.ok(boss.hp>boss.maxHp*.44,'stacked volleys must not bypass the opening attack');
@@ -200,8 +201,8 @@ test('a lost life regroups behind a passed, intact tower without skipping a brea
  assert.equal(p.lane,2);assert.equal(p.x,towers[0].x-80);assert.equal(p.y,g.ground(p.x,2));
  p.x=4200;towers[0].hp=0;g.regroup();
  assert.equal(p.x,towers[1].x-80);
- p.x=4200;g.spawnUnit(0,-1,2,towers[2].x+70);g.regroup();
- assert.ok(p.x<towers[2].x);
+ p.x=4200;g.spawnUnit(0,-1,2,towers.at(-1).x+70);g.regroup();
+ assert.ok(p.x<towers.at(-1).x);
  const base=g.entities.find(e=>e.type==='base'&&e.lane===2&&e.team===1);
  p.x=base.x+210;g.regroup();assert.equal(p.x,base.x+125);
  base.hp=0;p.x=4200;g.regroup();

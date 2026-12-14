@@ -79,7 +79,7 @@ test('Hell Bearer leaves the center gap open until its second phase and fires a 
 
 test('the siege bosses expose their armor to the army during recovery and can always be hit by the commando',()=>{
  for(const mission of [2,3]){
-  const {g,boss,s,until}=fight(mission);
+  const {g,boss,s,until}=fight(mission);boss.plating=null;
   const impact={kind:'cannon',team:1,lane:boss.lane,shooter:'unit'};
   assert.ok(g.hit(boss,100,impact)<100);assert.equal(g.hit(boss,100,{...impact,shooter:'player'}),100);
   until(()=>s.stage==='recover');assert.equal(g.hit(boss,100,impact),100);
@@ -145,7 +145,7 @@ test('Hell Bearer sheds glancing blasts while casting, with an opening at the ja
  const {heatShield}=await import('../dist/boss-motion.js');
  for(const side of [-1,1]){
   const {g,boss,s,until}=fight(3);
-  boss.facing=side;
+  boss.facing=side;boss.plating=null;
   const jaw=heatShield(boss);
   const x=boss.x+side*boss.w*.42;
   const impact={shooter:'player',kind:'hybrid',splash:22,lane:0,team:1};

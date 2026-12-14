@@ -41,8 +41,8 @@ for (const r of results) {
   } else if (r.phase === 'victory') {
     assert.equal(r.enemyHQ, 0);
     assert.ok(r.bossFight?.defeated && r.bossFight.seconds>0, label + " skipped its signature boss");
-    assert.ok(r.hqShares.every(share=>share>=.25-1e-8),label+' left an HQ to the army');
-    assert.ok(r.bossFight.playerShare>=.48-1e-8,label+' left its boss to the army');
+    assert.ok(r.platesBroken>0&&r.hqShares.some(share=>share>0),label+' never breached an objective');
+    assert.ok(r.bossFight.playerShare>.4,label+' left its boss to the army');
     if(r.mission===5){
       assert.equal(r.hqShares.length,3,label+' skipped a stronghold HQ');
       assert.equal(r.stage,'lastStand',label+' skipped the Last Stand');
@@ -51,10 +51,9 @@ for (const r of results) {
         label + ' must encounter both Samurai patterns before victory');
     }
     assert.ok(r.alliedHQ > 0);
-    // A full allied wave fights simultaneously on every front. Compare the
-    // commando's output to the damage they and their local support deal.
+    // A smaller escort must help without doing most of the fighting.
     const damageWithCommando = r.damage - r.offFrontAlliedDamage;
-    assert.ok(r.playerDamage > damageWithCommando * .2 && r.armyDamage > r.damage * .3,
+    assert.ok(r.playerDamage > damageWithCommando * .45 && r.armyDamage > 0,
       label + ' cleared without participation from both commando and army');
     assert.ok(r.deployments > 1 && r.earned > r.money,
       label + ' cleared without spending combat rewards on reinforcements');

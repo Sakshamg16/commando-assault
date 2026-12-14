@@ -68,16 +68,12 @@ test('finishing the last HQ early shortens the countdown without delaying a near
  }
 });
 
-test('repeated bosses get tougher with a cap and simultaneous HQ losses give one result',()=>{
+test('a defeated boss stays down and simultaneous HQ losses give one result',()=>{
  const g=new Game().start(2);
- const hp=[];
+ g.bossTimer=0;g.updateSpawns(dt);g.missionBoss.hp=0;
  for(let i=0;i<4;i++){
-  g.bossTimer=0;g.updateSpawns(dt);
-  const e=g.entities.find(e=>e.type==='boss'&&e.hp>0);
-  assert.equal(e.bossIndex,g.mission.bosses[0]);
-  hp.push(e.maxHp);e.hp=0;
+  g.bossTimer=0;g.updateSpawns(dt);assert.equal(g.bossCount,1);
  }
- assert.ok(hp[0]<hp[1]&&hp[1]<hp[2]&&hp[2]===hp[3]);
  for(const e of g.entities)if(e.type==='base')e.hp=0;
  g.update(dt,{});
  assert.equal(g.phase,'defeat');

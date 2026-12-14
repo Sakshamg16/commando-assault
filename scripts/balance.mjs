@@ -1,4 +1,5 @@
 import {pathToFileURL} from 'node:url';
+import {weakPoint} from '../dist/armor.js';
 import {launcherOpen,launcherPort} from '../dist/fortification-rig.js';
 import {Game} from '../dist/simulation.js';
 import {WEAPON_MAP,UNITS,WORLD_WIDTH,FORT_LAYOUT} from '../dist/data.js';
@@ -22,7 +23,7 @@ export function playMission(mission,{difficulty='regular',army=true,seed=91,maxT
    fronts.sort((a,b)=>b.advance-a.advance);focusLane=fronts[0]?.lane||0;lastFront=g.time;
   }
   const bossOnly=g.missionBoss?.hp>0&&!living.some(e=>e.type==='base'&&e.team<0);
-  const desiredLane=bossOnly?g.missionBoss.lane:!currentBase?(living.find(e=>e.type==='base'&&e.team<0)?.lane||0):army?focusLane:p.lane;
+  const desiredLane=bossOnly||g.missionBoss?.hp>0?g.missionBoss.lane:!currentBase?(living.find(e=>e.type==='base'&&e.team<0)?.lane||0):army?focusLane:p.lane;
   let enemy=living.filter(e=>e.team<0&&e.lane===p.lane&&Math.abs((e.y-e.h*.5)-(p.y-35))<260).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
   if(army&&g.time-lastDeploy>3){
    let chosen=-1;
@@ -57,6 +58,11 @@ export function playMission(mission,{difficulty='regular',army=true,seed=91,maxT
   if(danger&&p.grounded&&g.time-lastJump>1){jump=true;lastJump=g.time;}
   // Lead ordinary shots toward the visible cap after a human-scale reaction time.
   let aimX=target.x,aimHeight=target.y-target.h*.55;
+  const plate=weakPoint(target);
+  if(plate){
+   aimX=plate.x;
+   aimHeight=plate.y+10*Math.sin(frame*.018+seed);
+  }
   if(interruptAim!=='body'){
    const siege=living.find(e=>e.lane===p.lane&&launcherOpen(e)&&
     e.attack.timer<=(interruptAim==='precise'?.68:.48)&&

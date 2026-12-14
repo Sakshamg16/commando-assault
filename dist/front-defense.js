@@ -1,3 +1,4 @@
+import {frontLimit} from './campaign.js';
 import {DIFFICULTY,WORLD_WIDTH} from './data.js';
 import {spawnSpecialist} from './specialists.js';
 
@@ -33,7 +34,7 @@ export function updateReserves(g,dt,bases){
   // Bring replacements up behind the line of contact, even if the commando
   // has slipped past the fort. A cut-off HQ cannot deploy on top of a player.
   if(attackers.some(e=>e.x>start-130))continue;
-  const cap=36-defenders.length;
+  const cap=Math.min(4,frontLimit(g)-defenders.length);
   if(cap<2)continue;
   fort.reserveSpent=true;g.stats.reserveSections++;
   const roles=sections[mission].slice(0,cap);

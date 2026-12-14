@@ -80,7 +80,7 @@ export function fortificationStats(mission,tier,hq=false){
 // Each front in a mission is defended by the same signature boss.
 const mission=(id,name,setting,lanes,money,loadout,bosses,color,brief)=>({id,name,setting,lanes,money,loadout,bosses,color,brief});
 export const MISSIONS=[
- mission(0,'Mission 1','Grassland Front',1,20000,['barreti','sg200','poncho','nayberg','alx'],[0],'#b4a163','Deploy a wave, then strip the gold armor on the HQ and boss yourself. Dodge the helicopter’s grenade marks and jump over the rotor wash. Shoot the Hornet’s pods before they arm.'),
+ mission(0,'Mission 1','Grassland Front',1,20000,['barreti','sg200','poncho','nayberg','alx'],[0],'#b4a163','Lead a squad and break the amber plates on HQs and bosses. Hit the exposed cores. Dodge the helicopter’s grenade marks and jump over the rotor wash. Shoot the Hornet’s pods before they arm.'),
  mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Jump the Karato Master’s blue energy ball. It passes through troops. Watch for the Rime Owl’s freeze. Jump the Sling Raider’s spikes and duck under its beam.'),
  mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Intercept repair trucks and break shield projectors. The Vault Eye can stall your armor. Jump Doomtraxx’s ground wave, then duck the pulse or jump the returning shock.'),
  mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Dodge the Ash Drake’s bouncing embers and jump the fire waves. Hell Bearer resists blasts while breathing fire. Aim explosives at its glowing jaw or wait for the flames to fade.'),
@@ -101,7 +101,7 @@ export const LANE_HEIGHT=440;
 export const DOUBLE_TAP_WINDOW=.28;
 export const GRAVITY=1650;
 export const INVENTORY_SIZE=6; // Five firearms, plus the retained knife utility slot.
-// Each formation's highest tier launches a complete mixed wave through that tier.
+// Ordered roles for each column. Other active fronts receive a smaller detachment.
 export const ENEMY_FORMATIONS=[
  [[0,0],[4,0],[5,1],[2,0,0],[6,1],[3,3,0],[5,4],[6,2]],
  [[1,0],[4,4],[6,2],[3,1,0],[5,4],[7,2],[6,1],[7,4]],
@@ -111,7 +111,7 @@ export const ENEMY_FORMATIONS=[
 ];
 export const VIEW={w:1024,h:768,top:112,bottom:648};
 export const WORLD_WIDTH=5200;
-export const FORT_LAYOUT={hqInset:96,towerInset:500,towerSpacing:420,towerCount:4};
+export const FORT_LAYOUT={hqInset:96};
 export const formatMoney=n=>'$'+Math.floor(n).toLocaleString('en-US');
 export const ENEMIES=[
  {name:'Traitor',enemyRow:0,hp:310,speed:88,range:345,damage:30,rate:.3,weapon:'cult',w:35,h:62},

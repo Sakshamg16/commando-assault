@@ -35,7 +35,7 @@ test('Samurai braces before a committed sweep, then reverses its sweep after hal
 
 test('a real bullet can hit the exposed port from either side, and a body hit does less damage',()=>{
  for(const face of [1,-1]){
-  const g=new Game().start(4),b=g.spawnBoss(6);g.entities=[b];b.x=2000;b.y=600;b.facing=face;
+  const g=new Game().start(4),b=g.spawnBoss(6);g.entities=[b];b.x=2000;b.y=600;b.facing=face;b.plating=null;
   const port=samuraiPort(b);
   function fire(stage,y){
    b.duel.stage=stage;g.bullets=[];const before=b.hp;

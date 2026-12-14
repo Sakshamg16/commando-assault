@@ -24,7 +24,7 @@ test('the first Frozen Front approach teaches the energy attack with the startin
  const g=new Game().start(1);
  const master=g.entities.find(e=>e.name==='Karato Master');
  assert.equal(master.lane,0);g.dispatch();
- tick(g,410,{right:true});
+ tick(g,430,{right:true});
  assert.deepEqual(g.events.filter(e=>e.type.startsWith('energy')).map(e=>e.type),
   ['energyGather','energyLaunch','energyBreak']);
  assert.ok(g.player.hp<g.player.maxHp);

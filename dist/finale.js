@@ -1,3 +1,4 @@
+import {markCheckpoint,saveCheckpoint} from './checkpoints.js';
 import {WORLD_WIDTH,WEAPON_MAP} from './data.js';
 import {sendPatrol} from './patrol.js';
 import {advanceStride} from './stride.js';
@@ -87,6 +88,7 @@ export function updateEntrance(g,dt){
  if(g.stageTime>=ENTRANCE){
   g.stage='lastStand';
   boss.enteredAt=boss.arrivedAt=boss.duel.arrival=g.time;
+  markCheckpoint(g,'The Last Stand');saveCheckpoint(g);
   g.emit('lastStand');
  }
 }
