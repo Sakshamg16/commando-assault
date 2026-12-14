@@ -1,6 +1,6 @@
 import {BOSSES} from './data.js';
 import {Synth} from './synth.js';
-import {stepSeconds,titleStep,missionStep,bossStep} from './score.js';
+import {stepSeconds,titleStep,missionStep,entranceStep,bossStep} from './score.js';
 import {arrival,blast,phaseChange,position,shot,strike,windup} from './effects.js';
 
 function featuredBoss(game){
@@ -12,6 +12,7 @@ function featuredBoss(game){
 }
 
 export function battleMusic(game,boss=featuredBoss(game)){
+ if(game.stage==='entrance')return 'entrance';
  if(boss)return BOSSES[boss.bossIndex].id;
  const player=game.player;
  const underFire=game.entities.some(e=>e.hp>0&&e.team<0&&e.lane===player.lane&&
@@ -99,6 +100,11 @@ export class AudioEngine extends Synth {
   }
  }
  musicStep(step,t,d){
+  if(this.scene==='entrance'){
+   if(!this.muted&&this.musicVolume)entranceStep(this,this.bossStep,t,d);
+   this.bossStep++;
+   return;
+  }
   if(this.scene==='title'){
    if(!this.muted&&this.musicVolume)titleStep(this,step,t,d);
    return;
@@ -131,6 +137,13 @@ export class AudioEngine extends Synth {
  }
 
  event(e){
+  if(e.type==='strongholdFall'&&this.ctx){
+   this.setScene('entrance');
+   this.arrivalUntil=this.duckUntil=0;
+   this.setVolumes();
+   return;
+  }
+  if(e.type==='lastStand'&&this.ctx){this.setScene('samurai');return;}
   if(!this.ctx||this.muted||!this.sfxVolume)return;
   const t=this.ctx.currentTime,pan=position(e.offset);
   // Leave a pocket for each warning, including the quieter notes at the
@@ -168,6 +181,11 @@ export class AudioEngine extends Synth {
    this.hiss(e.heavy?.26:.13,(e.heavy?.41:.23)*g,e.heavy?1100:680,t,this.fxBus,'lowpass',pan);
    this.tone(e.heavy?85:110,e.heavy?.32:.19,'sine',(e.heavy?.4:.24)*g,t,this.fxBus,35,pan);
   }else if(e.type==='bossArrival'){
+   if(e.entrance){
+    this.hiss(1.8,.52,480,t,this.fxBus,'lowpass',.3,2800);
+    this.tone(142,1.25,'horn',.32,t,this.fxBus,59,.3);
+    return;
+   }
    this.arrivalUntil=t+1.55;
    this.duckMusic(1.55);
    arrival(this,BOSSES[e.boss]?.id,t);

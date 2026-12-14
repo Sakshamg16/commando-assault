@@ -7,7 +7,8 @@ export const SPECIALISTS={
  engineer:{name:'Barrier engineer',row:2,w:60,h:85,hp:510,speed:76,range:375,damage:0,sprite:-2},
  cinder:{name:'Cinder launcher',row:3,w:169,h:109,hp:1380,speed:54,range:425,damage:105,sprite:4}
 };
-const campaign=[['outrider'],['cryo'],['engineer'],['cinder'],['cryo','cinder']];
+const campaign=[['outrider'],['cryo'],['engineer'],['cinder']];
+const stronghold=[['cryo','cinder'],['engineer','outrider'],['outrider','cinder']];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
 export function spawnSpecialist(g,role,lane,x){
@@ -20,7 +21,8 @@ export function spawnSpecialist(g,role,lane,x){
 }
 
 export function specialistFormation(g,lane,x){
- for(const [i,role] of campaign[g.mission.id].entries()){
+ const roles=g.mission.id===4?stronghold[lane]:campaign[g.mission.id];
+ for(const [i,role] of roles.entries()){
   if(g.entities.some(e=>e.role===role && e.lane===lane && e.hp>0))continue;
   spawnSpecialist(g,role,lane,x+i*170);
  }
@@ -162,13 +164,13 @@ export function updateSpecialist(g,e,targets,dt){
  if(!target){move(g,e,-e.speed,dt);e.facing=-1;return;}
  e.facing=target.x>=e.x?1:-1;
  if(e.cooldown>0)return;
- // On the last front, give each of the two warnings a distinct beat.
- if(g.mission.id===4 && g.nextSpecialSignal>g.time)return;
+ // Stagger warnings on one level without silencing another level's patrol.
+ if(g.mission.id===4 && g.nextSpecialSignal[e.lane]>g.time)return;
  if(e.role==='outrider'){stage(e,'rev',.85);e.revDamage=0;sound(g,e,'outriderRev');}
  if(e.role==='cryo'){e.mark=target.x;stage(e,'prime',.97);sound(g,e,'frostPrime');}
  if(e.role==='engineer')stage(e,'plant',.65);
  if(e.role==='cinder'){e.mark=target.x;stage(e,'load',1.05);sound(g,e,'slagLoad');}
- if(g.mission.id===4)g.nextSpecialSignal=g.time+1.3;
+ if(g.mission.id===4)g.nextSpecialSignal[e.lane]=g.time+1.3;
 }
 
 export function interruptRider(g,e,amount,shot){

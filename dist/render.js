@@ -1,3 +1,4 @@
+import {courtyardArt,guardCrest,finaleOverlay} from './last-stand-art.js';
 import {drawCavalry} from './cavalry.js';
 import {drawCounter} from './counter-art.js';
 import {drawStride,stridePose} from './stride.js';
@@ -18,7 +19,7 @@ export class Renderer {
  constructor(ctx){this.ctx=ctx;this.shake=true;this.pointer={x:0,y:0};this.elapsed=0;this.mapIcons=new Map();this.weaponMenu=false;this.reducedMotion=false;}
  text(s,x,y,size=16,color='#e9e4c9',align='left',weight=700){const c=this.ctx;c.font=`${weight} ${size}px "Barlow Condensed",Arial,sans-serif`;c.textAlign=align;c.fillStyle=color;c.fillText(s,x,y);}
  panel(x,y,w,h,fill='#263124'){const c=this.ctx;c.fillStyle='#111b15';c.fillRect(x-3,y-3,w+6,h+6);c.fillStyle=fill;c.fillRect(x,y,w,h);c.strokeStyle='#9ba38c';c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1);c.strokeStyle='#485940';c.strokeRect(x+3.5,y+3.5,w-7,h-7);for(const dx of [6,w-6])for(const dy of [6,h-6]){c.fillStyle='#a7ad91';c.fillRect(x+dx,y+dy,2,2);}}
- render(g,dt=1/60){const c=this.ctx;this.elapsed+=dt;if(!g.player){drawMenu(c,this.elapsed);return;}c.clearRect(0,0,1024,768);this.background(g);c.save();c.beginPath();c.rect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.clip();
+ render(g,dt=1/60){const c=this.ctx;this.elapsed+=dt;if(!g.player){drawMenu(c,this.elapsed);return;}c.clearRect(0,0,1024,768);this.background(g);if(g.arenaLeft)courtyardArt(c,g,this.reducedMotion);c.save();c.beginPath();c.rect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.clip();
   const shake=this.shake?g.screenShake:0;c.translate(-g.camera.x+(Math.random()-.5)*shake,VIEW.top-g.camera.y+(Math.random()-.5)*shake);
   this.terrain(g);
   for(const d of g.devices)if(d.kind==='fire')drawDevice(c,g,d);
@@ -67,7 +68,7 @@ export class Renderer {
   // Keep the committed strike, its source and the escape route readable
   // through friendly explosions, aircraft and floating reward text.
   this.rewards(g,visible);
-  this.hover(g);
+  if(g.stage!=='entrance')this.hover(g);
   for(const b of g.bullets){
    if(b.impactX!=null&&visible(b.impactX,b.impactY,b.splash+12))
     this.targetRing(g,b.impactX,b.impactY,b.splash,b.team,b.mortarLocked||b.doorGrenade?'locked':null);
@@ -93,7 +94,8 @@ export class Renderer {
    this.text(g.banner.detail,512,VIEW.top+28,15,'#f4d579','center');
   }else if(g.banner){const a=clamp(g.banner.t,0,1);c.save();c.globalAlpha=a;c.fillStyle='#152017bb';c.fillRect(182,175,660,92);c.fillStyle='#e1c268';c.fillRect(182,175,660,2);this.text(g.banner.text,512,216,31,'#f4d579','center',800);this.text(g.banner.detail,512,243,15,'#e5e5d1','center');c.restore();}
   if(!g.player.alive&&g.phase==='playing'&&g.time-g.player.deadAt>1.25){c.save();c.globalAlpha=clamp((g.time-g.player.deadAt-1.25)*2,0,1);c.fillStyle='#101a1544';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);this.text(g.lives>0?'REGROUPING…':'COMMANDO DOWN',512,330,32,'#ffe8b4','center',800);this.text(`${g.lives} ${g.lives===1?'LIFE':'LIVES'} REMAINING`,512,358,18,'#dddfc6','center');c.restore();}
-  if(g.phase==='playing'&&g.player.alive)this.crosshair(g);
+  if(g.stage)finaleOverlay(this,g);
+  if(g.phase==='playing'&&g.player.alive&&g.stage!=='entrance')this.crosshair(g);
  }
  background(g){const c=this.ctx,im=art['mission'+(g.mission.id+1)];if(!im){c.fillStyle='#222c23';c.fillRect(0,0,1024,768);return;}const sh=im.height,sw=Math.min(im.width,sh*1024/610),sx=clamp(g.camera.x/(WORLD_WIDTH-1024),0,1)*(im.width-sw);c.drawImage(im,sx,0,sw,sh,0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.fillStyle=g.mission.id===2?'#15282944':'#18211a12';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);}
  terrain(g){
@@ -247,6 +249,8 @@ export class Renderer {
    if(e.role==='grenadier'){for(let i=0;i<e.burstCount;i++){const x=g.mortarImpactX(e,e.attack.target,i);this.targetRing(g,x,g.ground(x,e.lane),e.splash,e.team);}}
   }
   if(e.planting)this.targetRing(g,e.planting.x,g.ground(e.planting.x,e.lane),24,e.team);
+  if(g.stage==='entrance')return;
+  if(e.elite)guardCrest(c,e);
   if(e.type==='boss'){
    const x=clamp(e.x,g.camera.x+108,g.camera.x+916);
    const y=Math.max(g.camera.y+34,e.y-e.h-14);
@@ -318,6 +322,10 @@ export class Renderer {
   for(const offset of [pattern[0],Math.max(...pattern)]){
    const a=state.bearing+e.facing*offset;
    c.setLineDash([8,8]);c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*205,Math.sin(a)*205);c.stroke();
+  }
+  if(g.stage==='lastStand'){
+   c.strokeStyle='#85e9ff';c.setLineDash([13,6]);c.lineWidth=3;
+   c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(state.bearing)*310,Math.sin(state.bearing)*310);c.stroke();
   }
   c.setLineDash([]);c.beginPath();c.arc(0,0,6+elapsed*9,0,Math.PI*2);c.fill();c.restore();
  }
@@ -415,10 +423,11 @@ export class Renderer {
  }
  minimap(g){
   const c=this.ctx,x=685,y=12,w=326,h=86;this.panel(x,y,w,h,'#1b2927');c.save();c.beginPath();c.rect(x+3,y+3,w-6,h-6);c.clip();
-  const mx=wx=>x+9+wx/WORLD_WIDTH*(w-18),groundY=(wx,lane)=>y+h-9-lane*24+(g.ground(wx,lane)-g.ground(0,lane))*.045;
-  c.fillStyle='#e8ddb510';c.fillRect(mx(g.camera.x),y+3,1024/WORLD_WIDTH*(w-18),h-6);
+  const width=WORLD_WIDTH-g.arenaLeft;
+  const mx=wx=>x+9+(wx-g.arenaLeft)/width*(w-18),groundY=(wx,lane)=>y+h-9-lane*24+(g.ground(wx,lane)-g.ground(0,lane))*.045;
+  c.fillStyle='#e8ddb510';c.fillRect(mx(g.camera.x),y+3,1024/width*(w-18),h-6);
   for(let lane=0;lane<g.mission.lanes;lane++){
-   c.beginPath();for(let wx=0;wx<=WORLD_WIDTH;wx+=40){const px=mx(wx),py=groundY(wx,lane);wx?c.lineTo(px,py):c.moveTo(px,py);}c.strokeStyle='#718f60';c.lineWidth=1.5;c.stroke();
+   c.beginPath();for(let wx=g.arenaLeft;wx<=WORLD_WIDTH;wx+=40){const px=mx(wx),py=groundY(wx,lane);wx>g.arenaLeft?c.lineTo(px,py):c.moveTo(px,py);}c.strokeStyle='#718f60';c.lineWidth=1.5;c.stroke();
    for(const e of g.entities){if(e.lane!==lane)continue;const px=mx(e.x),py=groundY(e.x,lane),alive=e.hp>0,col=alive?e.team>0?'#93d66f':'#f07e69':'#52625a';
     if(e.type==='base'||e.type==='turret'){
      const base=e.type==='base',ih=g.mission.lanes>1?(base?20:16):(base?40:30),iw=base?ih*.78:ih*.68;
@@ -476,7 +485,7 @@ export class Renderer {
    Math.abs(b.x-cx)<b.w*.5+100&&y0<b.y+25&&y0+45>b.y-b.h-52);
   if(covered){
    cx=g.camera.x+108;
-   y0=g.camera.y+((g.breachReady||g.breachUntil>g.time)?56:15);
+   y0=g.camera.y+((g.stage||g.breachReady||g.breachUntil>g.time)?56:15);
   }
   this.panel(cx-90,y0,180,45,'#1b2721df');
   this.text(e.name.toUpperCase(),cx,y0+20,15,e.team>0?'#cde7a7':'#f2b092','center');

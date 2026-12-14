@@ -55,8 +55,13 @@ test('victory requires all enemy HQs and the mission signature boss, even after 
   const g=new Game().start(i);
   for(const base of g.entities.filter(e=>e.type==='base'&&e.team<0))base.hp=0;
   step(g,1);assert.equal(g.phase,'playing');assert.equal(g.missionBoss,null);
-  g.banner=null;step(g,1);assert.ok(g.banner.bossCountdown);assert.match(g.banner.detail,/ 6s$/);
-  g.bossTimer=0;step(g,1);assert.equal(g.phase,'playing');
+  if(i===4){
+   assert.equal(g.stage,'entrance');step(g,260);assert.equal(g.stage,'lastStand');
+  }else{
+   g.banner=null;step(g,1);assert.ok(g.banner.bossCountdown);assert.match(g.banner.detail,/ 6s$/);
+   g.bossTimer=0;step(g,1);
+  }
+  assert.equal(g.phase,'playing');
   opening.push(g.missionBoss.name);g.missionBoss.hp=0;step(g,1);assert.equal(g.phase,'victory');
  }
  assert.equal(new Set(opening).size,5);
@@ -585,9 +590,13 @@ test('mission bosses repeat, are 1.5 times larger and announce their occupied fr
  const solo=new Game().start();solo.enemyTimer=9999;solo.bossTimer=0;solo.updateSpawns(.01);solo.bossTimer=0;solo.updateSpawns(.01);assert.equal(solo.entities.filter(e=>e.type==='boss'&&e.hp>0).length,1);
 });
 
-test('every mission and difficulty waits 150 seconds for both the first and subsequent bosses',()=>{
+test('missions 1–4 wait 150 seconds between bosses on every difficulty and the final siege has no timer',()=>{
  for(const mission of MISSIONS)for(const difficulty of Object.keys(DIFFICULTY)){
   const g=new Game().start(mission.id,difficulty);g.entities=g.entities.filter(e=>e.type==='base');g.enemyTimer=9999;
+  if(mission.id===4){
+   g.updateSpawns(500);assert.equal(g.bossCount,0);assert.equal(g.bossTimer,null);
+   continue;
+  }
   for(let i=0;i<3;i++){
    g.updateSpawns(149.9);assert.equal(g.bossCount,i,'no early arrival');
    g.updateSpawns(.11);assert.equal(g.bossCount,i+1,'one boss at the scheduled time');

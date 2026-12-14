@@ -1,3 +1,4 @@
+import {strongholdFalls,updateEntrance} from './finale.js';
 import {dragonMouth,heatShield,maskFocus,tailPose} from './boss-motion.js';
 import {cavalryMuzzle} from './cavalry.js';
 import {updateCounter} from './countermoves.js';
@@ -62,7 +63,13 @@ export class Game {
  ground(x,lane=0){const y=800-lane*LANE_HEIGHT;if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
  start(index=0,difficulty='regular',character=0){
   this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=this.bossInterval();this.bossCursor=0;this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.breachReady=false;this.breachUntil=0;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
-  this.devices=[];this.nextSpecialSignal=0;this.reserveTimer=0;
+  this.stage=this.mission.id===4?'stronghold':null;
+  this.stageTime=0;this.arenaLeft=0;
+  if(this.stage){
+   this.bossTimer=null;
+   this.banner={text:'I   /   THE STRONGHOLD',detail:'DESTROY THREE HEADQUARTERS TO REACH THE SAMURAI',t:3};
+  }
+  this.devices=[];this.nextSpecialSignal=Array(this.mission.lanes).fill(0);this.reserveTimer=0;
   this.rifleBursts={};this.loadout=['knife',...this.mission.loadout.slice(0,2),null,null,null];this.ammo=Object.fromEntries(this.loadout.filter(Boolean).map(id=>[id,WEAPON_MAP[id].ammo]));this.weaponSlot=2;
   this.threat=CAMPAIGN_THREAT[this.mission.id];this.discharges=[];this.impacts=[];this.delayed=[];this.healthBeat=0;this.effectSeed=this.seed^0x51f15e;this.counterTimers=Array(this.mission.lanes).fill(20);this.stats.counterattacks=0;this.repairTimer=25;
   Object.assign(this.stats,{launcherJams:0,siegeVolleys:0,repairSorties:0,repairsCompleted:0,reserveSections:0,bracketSalvos:0,spottedSalvos:0});
@@ -79,7 +86,7 @@ export class Game {
   const enemyFront=WORLD_WIDTH-FORT_LAYOUT.towerInset-(FORT_LAYOUT.towerCount-1)*FORT_LAYOUT.towerSpacing;
   for(let i=0;i<this.mission.lanes;i++){this.spawnUnit(0,-1,i,enemyFront-140-i*35);this.spawnUnit(this.mission.id>1?6:4,-1,i,enemyFront+230);}
   this.spawnEnemyVariant([12,14,13,14,13][this.mission.id],0,enemyFront+95);
-  specialistFormation(this,0,enemyFront-490);
+  for(let lane=0;lane<(this.stage==='stronghold'?this.mission.lanes:1);lane++)specialistFormation(this,lane,enemyFront-490);
   for(let lane=0;lane<this.mission.lanes;lane++)sendPatrol(this,lane,enemyFront-330+lane*90);
   this.emit('mission');return this;
  }
@@ -99,13 +106,13 @@ export class Game {
   return {tier:index,cost:u.cost,types:index+1,fronts,unitsPerFront,units:unitsPerFront*fronts,affordable:this.money>=u.cost};
  }
  dispatch(index=this.selectedUnit>=0?this.selectedUnit:this.bestUnit()){
-  if(this.phase!=='playing'||this.deployCooldown>0)return false;
+  if(this.phase!=='playing'||this.stage==='entrance'||this.deployCooldown>0)return false;
   const wave=this.deploymentPreview(index);
   if(!wave.affordable){this.toast('INSUFFICIENT FUNDS');this.emit('deny');return false;}
-  this.money-=wave.cost;this.deployCooldown=1.5;this.stats.deployments++;
+  this.money-=wave.cost;this.deployCooldown=this.stage==='lastStand'?10:1.5;this.stats.deployments++;
   for(let lane=0;lane<wave.fronts;lane++){
    for(let type=0;type<wave.types;type++){
-    for(let i=0;i<UNITS[type].count;i++)this.spawnUnit(type,1,lane,210-i*40-(type%3)*18);
+    for(let i=0;i<UNITS[type].count;i++)this.spawnUnit(type,1,lane,this.arenaLeft+210-i*40-(type%3)*18);
    }
   }
   this.stats.unitsDeployed+=wave.units;
@@ -129,7 +136,7 @@ export class Game {
   if(index===6){
    this.samuraiSpawned=true;
    e.duel={stage:'advance',phase:1,timer:.35,bearing:Math.PI,shot:0,completed:[0,0],arrival:this.time};
-  }this.banner={bossArrival:true,text:b.name.toUpperCase(),detail:`ENEMY BOSS INBOUND · FRONT ${lane+1}`,t:3};this.emit('bossArrival',{lane,boss:index});return e;}
+  }this.banner={bossArrival:true,text:b.name.toUpperCase(),detail:`ENEMY BOSS INBOUND · FRONT ${lane+1}`,t:3};this.emit('bossArrival',{lane,boss:index,entrance:this.stage==='entrance'});return e;}
  switchWeapon(delta){for(let n=0;n<INVENTORY_SIZE;n++){this.weaponSlot=(this.weaponSlot+delta+INVENTORY_SIZE)%INVENTORY_SIZE;if(this.loadout[this.weaponSlot])break;}this.emit('switch');}
  selectWeapon(slot){if(slot>=0&&slot<this.loadout.length&&this.loadout[slot]){this.weaponSlot=slot;this.emit('switch');}}
  get weapon(){return WEAPON_MAP[this.loadout?.[this.weaponSlot]||'barreti'];}
@@ -137,6 +144,7 @@ export class Game {
  setPause(paused=true){if(this.phase==='playing'&&paused){this.phase='paused';this.player.airTime=Infinity;this.emit('pause');}else if(this.phase==='paused'&&!paused)this.phase='playing';}
  update(dt,input={}){
   if(this.phase!=='playing')return;dt=Math.min(dt,1/30);this.time+=dt;this.deployCooldown=Math.max(0,this.deployCooldown-dt);this.screenShake=Math.max(0,this.screenShake-dt*18);this.events=this.events.slice(-100);
+  if(this.stage==='entrance'){updateEntrance(this,dt);return;}
   if(this.banner){this.banner.t-=dt;if(this.banner.t<=0)this.banner=null;}
   this.updatePlayer(dt,input);this.updateSpawns(dt);
   const targets=this.entities.filter(e=>e.hp>0);if(this.player.alive)targets.push(this.player);
@@ -156,10 +164,11 @@ export class Game {
   this.updateBullets(dt);updateDevices(this,dt);this.updatePickups(dt);this.updateDeaths(dt);this.updateEffects(dt);
   if(this.phase!=='playing')return;
   const enemyBases=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
-  if(!enemyBases.length&&!this.missionBoss&&(!this.banner||this.banner.bossCountdown)){
+  if(!this.stage&&!enemyBases.length&&!this.missionBoss&&(!this.banner||this.banner.bossCountdown)){
    this.banner={bossCountdown:true,detail:`${BOSSES[this.mission.bosses[0]].name.toUpperCase()} INBOUND · ${Math.ceil(this.bossTimer)}s`,t:1};
   }
   if(!this.entities.some(e=>e.type==='base'&&e.team>0&&e.hp>0)){this.phase='defeat';this.reason='Your headquarters have fallen.';this.emit('defeat');}
+  else if(this.stage==='stronghold'&&!enemyBases.length&&this.player.alive)strongholdFalls(this);
   else if(!enemyBases.length&&this.missionBoss?.hp<=0&&this.lives>0){this.phase='victory';this.emit('victory');}
   // Bound debris only. A large army must never evict a live headquarters.
   const wrecks=this.entities.filter(e=>e.hp<=0&&!e.departed&&this.time-(e.deadAt??0)<6).slice(-60);
@@ -168,7 +177,7 @@ export class Game {
  }
  updateCamera(dt){
   const p=this.player;
-  const camX=clamp(p.x-400,0,WORLD_WIDTH-1024);
+  const camX=clamp(p.x-(this.arenaLeft?205:400),this.arenaLeft,WORLD_WIDTH-1024);
   // Ordinary jumps keep the ground in view. Only an intentional front change
   // moves the vertical camera, continuously between the two floor anchors.
   let floor=this.ground(p.x,p.lane);
@@ -410,7 +419,7 @@ export class Game {
   if(p.alive&&p.hp/p.maxHp<.25&&this.healthBeat<=0){this.emit('heartbeat');this.healthBeat=1;}
   if(!p.alive){this.respawnTimer-=dt;if(this.respawnTimer<=0){if(this.lives<=0){this.phase='defeat';this.reason='Your commando is out of lives.';this.emit('defeat');}else{this.regroup();p.hp=p.maxHp;p.alive=true;p.grounded=true;p.frozenUntil=p.thawUntil=0;p.invulnerable=3;p.push=0;p.vx=p.vy=0;p.death=null;p.deadAt=null;p.crouch=false;p.running=p.stride=p.landing=0;p.jumpTargetLane=p.lane;p.climbing=false;p.drop=0;p.flash=p.recoil=p.hurt=0;p.hitReaction=null;p.shotAge=10;for(const id of this.loadout.filter(Boolean))this.ammo[id]=Number.isFinite(WEAPON_MAP[id].ammo)?Math.max(this.ammo[id]||0,Math.ceil(WEAPON_MAP[id].ammo*.35)):Infinity;this.emit('respawn');}}return;}
   p.crouch=!!input.down&&p.grounded;const dir=(input.right?1:0)-(input.left?1:0);const speed=(p.crouch?75:230)*(p.frozenUntil>this.time?.48:1);
-  p.vx+=(dir*speed-p.vx)*Math.min(1,dt*(dir?13:18));const oldX=p.x;p.x=clamp(p.x+(p.vx+(p.push||0))*dt,145,WORLD_WIDTH-115);
+  p.vx+=(dir*speed-p.vx)*Math.min(1,dt*(dir?13:18));const oldX=p.x;p.x=clamp(p.x+(p.vx+(p.push||0))*dt,this.arenaLeft+145,WORLD_WIDTH-115);
   if(p.push)p.push=Math.abs(p.push)<1?0:p.push*Math.exp(-dt*6);
   if(input.jump){
    if(p.grounded){p.vy=-670;p.jumpStartY=p.y;p.jumpOriginLane=p.lane;p.jumpTargetLane=p.lane;p.airTime=0;p.drillBoosts=0;p.climbing=false;p.grounded=false;this.emit('jump');}
@@ -446,7 +455,9 @@ export class Game {
   if(input.fire&&p.cooldown<=0)this.firePlayer();
  }
  updateSpawns(dt){
-  this.enemyTimer-=dt;this.bossTimer-=dt;
+  if(this.arenaLeft||this.stage==='entrance')return;
+  this.enemyTimer-=dt;
+  if(!this.stage)this.bossTimer-=dt;
   const bases=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
   if(this.enemyTimer<=0&&bases.length){
    const formations=ENEMY_FORMATIONS[this.mission.id],formation=formations[this.wave%formations.length];
@@ -459,11 +470,15 @@ export class Game {
     this.entities.filter(e=>e.hp>0&&e.team>0&&e.type==='unit'&&e.air).length>=2;
    // Scramble fighters from behind the outermost surviving fort. Bombers and
    // ground troops still have to travel from the HQ to join their screen.
-   let runway=WORLD_WIDTH-225;
+   const runways=[];
    if(fighterScreen){
-    const forwardFort=Math.min(...this.entities.filter(e=>e.hp>0&&e.team<0&&isFort(e)).map(e=>e.x));
-    const vanguard=Math.max(this.player.alive?this.player.x:0,...this.entities.filter(e=>e.hp>0&&e.team>0&&e.type==='unit').map(e=>e.x));
-    runway=Math.min(WORLD_WIDTH-230,Math.max(forwardFort+180,vanguard+240));
+    for(const {lane} of bases){
+     const local=this.entities.filter(e=>e.hp>0&&e.lane===lane);
+     const forwardFort=Math.min(...local.filter(e=>e.team<0&&isFort(e)).map(e=>e.x));
+     const vanguard=Math.max(this.player.alive&&this.player.lane===lane?this.player.x:0,
+      ...local.filter(e=>e.team>0&&e.type==='unit').map(e=>e.x));
+     runways[lane]=Math.min(WORLD_WIDTH-230,Math.max(forwardFort+180,vanguard+240));
+    }
    }
    const tier=Math.max(minimumTier,fighterScreen?(this.wave%2===0?9:10):0,...formation);let ordinal=0;
    for(let index=tier;index>=0;index--)for(let i=0;i<UNITS[index].count;i++){
@@ -472,7 +487,7 @@ export class Game {
     const lane=(this.wave+ordinal++)%this.mission.lanes,base=bases.find(b=>b.lane===lane);
     if(!base)continue;
     if(this.entities.filter(e=>e.type==='unit'&&e.team<0&&e.lane===base.lane&&e.hp>0).length>=36)continue;
-    const origin=index===9?runway:WORLD_WIDTH-225;
+    const origin=index===9&&fighterScreen?runways[lane]:WORLD_WIDTH-225;
     const e=this.spawnUnit(index,-1,base.lane,origin+i*36+(index%3)*18);e.hp*=escalation;e.maxHp=e.hp;
    }
    if(this.wave%2===1){const base=bases[this.wave%bases.length],roster=this.mission.id===0?[12,8,14,9,10,11]:[12,14,13,8,9,10,11];this.spawnEnemyVariant(roster[(Math.floor(this.wave/2)+this.mission.id)%roster.length],base.lane,WORLD_WIDTH-360);if(this.mission.id>0)this.spawnEnemyVariant((this.wave+base.lane)%8,base.lane,WORLD_WIDTH-330);}
@@ -500,6 +515,8 @@ export class Game {
   if(this.mission.id===2)dispatchRepairTruck(this,dt,bases);
   updateReserves(this,dt,bases);
   this.updateCounterattacks(dt,bases);
+  // The final encounter belongs to the fall of the third HQ, never a timer.
+  if(this.stage==='stronghold')return;
   // Keep enough time to collect supplies when the last HQ falls early.
   if(!bases.length&&!this.missionBoss)this.bossTimer=Math.min(this.bossTimer,6);
   if(this.bossTimer<=0&&(bases.length||!this.missionBoss)){
@@ -790,6 +807,7 @@ export class Game {
    const hits=[],left=Math.min(b.px,b.x),right=Math.max(b.px,b.x);
    for(const e of b.lane==null?targets:fronts[b.lane]??[]){
     if(e.team===b.team||e.hp<=0)continue;
+    if(b.spirit&&e.type==='unit')continue;
     // Conservative broad phase includes the protruding siege and boss ports.
     if(e.x+e.w<left||e.x-e.w>right||b.hitIds.includes(e.id))continue;
     const t=targetContact(e,b.px,b.py,b.x,b.y,b.shooter==='player');
@@ -917,5 +935,5 @@ export class Game {
    if((p.casing||p.spriteName)&&p.y>=this.ground(p.x,p.lane)){p.y=this.ground(p.x,p.lane);p.vy=-Math.abs(p.vy)*.28;p.vx*=.7;p.spin*=.6;}}
   this.particles=this.particles.filter(p=>p.life>0).slice(-650);for(const t of this.texts){t.life-=dt;t.y-=22*dt;}this.texts=this.texts.filter(t=>t.life>0);
  }
- snapshot(){return {phase:this.phase,mission:this.mission.id,time:Math.round(this.time*10)/10,money:Math.floor(this.money||0),player:{x:Math.round(this.player?.x||0),y:Math.round(this.player?.y||0),hp:Math.round(this.player?.hp||0),lane:this.player?.lane,weapon:this.weapon?.name},alliedHQ:this.entities.filter(e=>e.type==='base'&&e.team>0&&e.hp>0).length,enemyHQ:this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0).length,allies:this.entities.filter(e=>e.type==='unit'&&e.team>0&&e.hp>0).length,enemies:this.entities.filter(e=>e.team<0&&e.hp>0).length,loadout:(this.loadout||[]).map(id=>id?WEAPON_MAP[id].name:null),wave:this.wave,reinforcements:this.deploymentPreview(),...this.stats};}
+ snapshot(){return {phase:this.phase,mission:this.mission.id,stage:this.stage,fronts:this.mission.lanes,time:Math.round(this.time*10)/10,money:Math.floor(this.money||0),player:{x:Math.round(this.player?.x||0),y:Math.round(this.player?.y||0),hp:Math.round(this.player?.hp||0),lane:this.player?.lane,weapon:this.weapon?.name},alliedHQ:this.entities.filter(e=>e.type==='base'&&e.team>0&&e.hp>0).length,enemyHQ:this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0).length,allies:this.entities.filter(e=>e.type==='unit'&&e.team>0&&e.hp>0).length,enemies:this.entities.filter(e=>e.team<0&&e.hp>0).length,loadout:(this.loadout||[]).map(id=>id?WEAPON_MAP[id].name:null),wave:this.wave,reinforcements:this.deploymentPreview(),...this.stats};}
 }

@@ -57,10 +57,11 @@ export function updateSamurai(game, boss, target, dt) {
  }
  const offsets=samuraiPattern(state.phase);
  const angle=state.bearing+boss.facing*offsets[state.shot];
+ const spirit=game.stage==='lastStand'&&offsets[state.shot]===0;
  boss.aim=angle;boss.flash=.1;boss.recoil=1;boss.lastShotKind='orb';
  const muzzle=game.muzzle(boss);
  game.addBullet({...muzzle,angle,speed:state.phase===1?290:335,range:boss.range+boss.w*.25,
-  lane:boss.lane,team:boss.team,damage:boss.damage*game.difficulty.damage,kind:'orb',structure:.75,shooter:'boss'});
+  lane:boss.lane,team:boss.team,damage:boss.damage*game.difficulty.damage,kind:'orb',spirit,structure:.75,shooter:'boss'});
  game.soundAt('bossStrike',boss,{kind:'samurai',shot:state.shot,phase:state.phase});
  state.stage='sweep';
  state.shot++;

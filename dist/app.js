@@ -53,10 +53,10 @@ window.addEventListener('keydown',wakeTitle);
 function show(id){screen=id;syncTitle();$('#swap-prompt').classList.add('hidden');for(const e of document.querySelectorAll('.screen'))e.classList.toggle('hidden',e.id!==id);const playing=id==='game';$('#deployment').classList.toggle('hidden',!playing);$('#hud-controls').classList.toggle('hidden',!playing);$('#unit-tooltip').classList.add('hidden');held={left:false,right:false,down:false};fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;if(playing){canvas.focus({preventScroll:true});}else{const focus=id==='main-menu'?$('#continue-button'):$('#'+id)?.querySelector('button');focus?.focus({preventScroll:true});}}
 function menu(){game.phase='menu';show('main-menu');$('#continue-button').innerHTML=(progress.unlocked>0?'CONTINUE CAMPAIGN':'DEPLOY TO THE FRONT')+' <span>▶</span>';}
 function missions(){if(game.phase==='playing')game.setPause();$('#mission-list').replaceChildren();practice=$('#practice').checked;
- for(const m of MISSIONS){const b=document.createElement('button');b.className='mission-card';b.disabled=!practice&&m.id>progress.unlocked;b.innerHTML=`<div class="mission-image" style="background-image:url('assets/mission${m.id+1}.png')"></div><span class="number">0${m.id+1}</span><div><strong>${m.setting}</strong><small>${m.name.toUpperCase()} · ${m.lanes} ${m.lanes===1?'FRONT':'FRONTS'}</small></div><span class="status">${progress.completed[m.id]?'COMPLETE ★':b.disabled?'LOCKED':'DEPLOY →'}</span>`;b.addEventListener('click',()=>briefing(m.id));$('#mission-list').append(b);}
+ for(const m of MISSIONS){const b=document.createElement('button');b.className='mission-card';b.disabled=!practice&&m.id>progress.unlocked;b.innerHTML=`<div class="mission-image" style="background-image:url('assets/mission${m.id+1}.png')"></div><span class="number">0${m.id+1}</span><div><strong>${m.setting}</strong><small>${m.name.toUpperCase()} · ${m.id===4?'3 FRONTS → LAST STAND':m.lanes+(m.lanes===1?' FRONT':' FRONTS')}</small></div><span class="status">${progress.completed[m.id]?'COMPLETE ★':b.disabled?'LOCKED':'DEPLOY →'}</span>`;b.addEventListener('click',()=>briefing(m.id));$('#mission-list').append(b);}
  $('#campaign-status').textContent=`${progress.completed.filter(Boolean).length} / 5 missions completed`;show('mission-screen');}
 function weaponCard(w,stats=false,tag=null){const el=document.createElement('div');el.className='weapon-card';const img=document.createElement('img');img.src=spriteURL('weapons',w.sprite);img.alt='';img.className='weapon-image';const strong=document.createElement('strong');strong.textContent=w.name;const sub=document.createElement('small');sub.textContent=tag|| (stats?`${w.kind.toUpperCase()} · ${Number.isFinite(w.ammo)?w.ammo+' ROUNDS':'UNLIMITED'}`:Number.isFinite(w.ammo)?w.ammo+' rounds':'Unlimited');el.append(img,strong,sub);return el;}
-function briefing(id){selectedMission=id;const m=MISSIONS[id];$('#briefing-number').textContent=m.name.toUpperCase();$('#briefing-name').textContent=m.setting;$('#briefing-text').textContent=m.brief;$('#briefing-art').style.backgroundImage=`url('assets/mission${id+1}.png')`;$('#briefing-stats').innerHTML=`<span>${m.lanes} ${m.lanes===1?'FRONT':'FRONTS'}</span><span>${formatMoney(m.money)} FUNDS</span>`;$('#briefing-loadout').replaceChildren(...m.loadout.map((id,i)=>weaponCard(WEAPON_MAP[id],false,i<2?'STARTING WEAPON':'EARN FROM KILLS')));updateCharacter();show('briefing-screen');}
+function briefing(id){selectedMission=id;const m=MISSIONS[id];$('#briefing-number').textContent=m.name.toUpperCase();$('#briefing-name').textContent=m.setting;$('#briefing-text').textContent=m.brief;$('#briefing-art').style.backgroundImage=`url('assets/mission${id+1}.png')`;$('#briefing-stats').innerHTML=`<span>${m.id===4?'3 FRONTS → LAST STAND':m.lanes+(m.lanes===1?' FRONT':' FRONTS')}</span><span>${formatMoney(m.money)} FUNDS</span>`;$('#briefing-loadout').replaceChildren(...m.loadout.map((id,i)=>weaponCard(WEAPON_MAP[id],false,i<2?'STARTING WEAPON':'EARN FROM KILLS')));updateCharacter();show('briefing-screen');}
 function updateCharacter(){for(const e of document.querySelectorAll('[data-character]'))e.classList.toggle('selected',Number(e.dataset.character)===character);}
 function start(id=selectedMission){if(!ready)return;unlockAudio();game.start(id,$('#difficulty').value,character);selectedMission=id;finished=false;accumulator=0;renderer.weaponMenu=false;audio.start(id);renderer.pointer=pointer;show('game');updateHud();announce(`${MISSIONS[id].name}. ${MISSIONS[id].brief}`);}
 function pause(){if(game.phase==='playing'){game.setPause();audio.stop();show('pause-screen');}}
@@ -73,7 +73,7 @@ function initArmy(){const bar=$('#unit-bar');for(let i=0;i<UNITS.length;i++){con
 }
 let displayedSwap=null,displayedSlot=-1;
 function updateSwap(){
- const item=game.weaponSwapOffer(),button=$('#swap-prompt');
+ const item=game.stage==='entrance'?null:game.weaponSwapOffer(),button=$('#swap-prompt');
  const slot=game.replacementSlot();
  button.classList.toggle('hidden',!item);
  if(item){
@@ -87,7 +87,7 @@ function acceptSwap(){
  updateSwap();
 }
 $('#swap-prompt').addEventListener('click',acceptSwap);
-function updateHud(){if(!game.player)return;updateSwap();const wave=game.deploymentPreview();for(const [i,b]of [...$('#unit-bar').children].entries()){const highlighted=wave.affordable&&i<=wave.tier;b.classList.toggle('unaffordable',game.money<UNITS[i].cost);b.classList.toggle('selected',highlighted);b.setAttribute('aria-pressed',String(highlighted));}$('#auto-deploy').classList.toggle('active',game.selectedUnit<0);$('#deployment-label').textContent=wave.tier>=0?`${wave.unitsPerFront} PER FRONT · ${wave.units} TOTAL · ${formatMoney(wave.cost)}`:'REINFORCEMENTS';$('#deployment-hint').textContent=game.deployCooldown>0?'REGROUPING…':wave.affordable?'SPACE — SEND HIGHLIGHTED WAVE':'INSUFFICIENT FUNDS';$('#mute').textContent=audio.muted?'×♪':'♪';}
+function updateHud(){if(!game.player)return;updateSwap();const wave=game.deploymentPreview();for(const [i,b]of [...$('#unit-bar').children].entries()){const highlighted=wave.affordable&&i<=wave.tier;b.classList.toggle('unaffordable',game.money<UNITS[i].cost);b.classList.toggle('selected',highlighted);b.setAttribute('aria-pressed',String(highlighted));}$('#auto-deploy').classList.toggle('active',game.selectedUnit<0);$('#deployment-label').textContent=wave.tier>=0?`${wave.unitsPerFront} PER FRONT · ${wave.units} TOTAL · ${formatMoney(wave.cost)}`:'REINFORCEMENTS';$('#deployment-hint').textContent=game.stage==='entrance'?'REGROUPING AT THE GATE':game.deployCooldown>0?'REGROUPING… '+Math.ceil(game.deployCooldown)+'s':wave.affordable?'SPACE — SEND HIGHLIGHTED WAVE':'INSUFFICIENT FUNDS';$('#mute').textContent=audio.muted?'×♪':'♪';}
 for(const e of document.querySelectorAll('[data-action]'))e.addEventListener('click',()=>{unlockAudio();const a=e.dataset.action;
  if(a==='continue'){practice=false;$('#practice').checked=false;briefing(progress.unlocked);}else if(a==='menu')menu();else if(a==='missions')missions();else if(a==='start')start();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='retry')start();else if(a==='next'){if(game.phase==='defeat')start();else if(selectedMission===4)missions();else briefing(selectedMission+1);}else if(a==='armory'){$('#armory-grid').replaceChildren(...WEAPONS.map(w=>weaponCard(w,true)));show('armory-screen');}else if(a==='help')modal('help-screen');else if(a==='settings')modal('settings-screen');else if(a==='back')show(returnScreen);else if(a==='mute')mute();else if(a==='fullscreen')fullscreen();});
 for(const e of document.querySelectorAll('[data-character]'))e.addEventListener('click',()=>{character=Number(e.dataset.character);updateCharacter();save();});
@@ -95,7 +95,7 @@ $('#practice').addEventListener('change',missions);
 for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';audio.setVolumes();syncTitle();save();});}
 $('#shake').checked=renderer.shake;$('#shake').addEventListener('change',()=>{renderer.shake=$('#shake').checked;save();});
 const controlCodes=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
-window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.code==='KeyM'&&!e.repeat){mute();return;}if(e.code==='KeyF'&&!e.repeat){fullscreen();return;}if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(e.repeat)return;if(game.phase==='playing')pause();else if(screen==='pause-screen')resume();else if(screen==='help-screen'||screen==='settings-screen')show(returnScreen);return;}if(game.phase!=='playing'||screen!=='game')return;if(controlCodes.includes(e.code))e.preventDefault();if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=true;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat)jumpQueued=Math.min(2,jumpQueued+1);
+window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.code==='KeyM'&&!e.repeat){mute();return;}if(e.code==='KeyF'&&!e.repeat){fullscreen();return;}if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(e.repeat)return;if(game.phase==='playing')pause();else if(screen==='pause-screen')resume();else if(screen==='help-screen'||screen==='settings-screen')show(returnScreen);return;}if(game.phase!=='playing'||screen!=='game'||game.stage==='entrance')return;if(controlCodes.includes(e.code))e.preventDefault();if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=true;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat)jumpQueued=Math.min(2,jumpQueued+1);
  if(e.code==='KeyS'||e.code==='ArrowDown'){held.down=true;if(!e.repeat){const now=performance.now();if(lastDown>=0&&now-lastDown<280){game.dropDown();lastDown=-1;}else lastDown=now;}}
  if(e.repeat)return;if(e.code==='KeyR')acceptSwap();if(e.code==='Space'){game.dispatch();updateHud();}if(e.code==='ControlLeft'||e.code==='ControlRight')game.switchWeapon(1);if(e.code==='KeyQ')game.switchWeapon(-1);if(e.code==='KeyE')game.switchWeapon(1);if(/^Digit[1-6]$/.test(e.code))game.selectWeapon(Number(e.code.slice(-1))-1);
 });
@@ -103,7 +103,7 @@ window.addEventListener('keyup',e=>{if(e.code==='KeyA'||e.code==='ArrowLeft')hel
 function movePointer(e){const r=canvas.getBoundingClientRect();pointer={x:(e.clientX-r.left)/r.width*1024,y:(e.clientY-r.top)/r.height*768};renderer.pointerMoved(pointer);}
 canvas.addEventListener('pointermove',movePointer);
 canvas.addEventListener('pointerdown',e=>{
- if(game.phase!=='playing'||screen!=='game'||e.button!==0)return;
+ if(game.phase!=='playing'||screen!=='game'||game.stage==='entrance'||e.button!==0)return;
  movePointer(e);
  if(renderer.weaponClick(pointer,game)||pointer.y<VIEW.top||pointer.y>VIEW.bottom){fire=false;tap=null;return;}
  // Preserve a short press and its aim even if released between two updates.
@@ -111,7 +111,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointercancel',()=>{fire=false;tap=null;});
 window.addEventListener('pointerup',e=>{if(e.button===0)fire=false;});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{if(game.phase!=='playing')return;e.preventDefault();game.switchWeapon(e.deltaY>0?1:-1);},{passive:false});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{if(game.phase!=='playing'||game.stage==='entrance')return;e.preventDefault();game.switchWeapon(e.deltaY>0?1:-1);},{passive:false});
 window.addEventListener('blur',()=>{held={left:false,right:false,down:false};fire=false;if(game.phase==='playing')pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.phase==='playing')pause();syncTitle();});
 function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTime=time;if(game.phase==='playing'&&screen==='game'){accumulator+=elapsed;let steps=0;while(accumulator>=1/60&&steps++<6){
  const aim=tap||pointer;
@@ -120,7 +120,15 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
  tap=null;if(jumpQueued>0)jumpQueued--;
  accumulator-=1/60;
 }hudClock+=elapsed;if(hudClock>.12){hudClock=0;updateHud();audio.follow(game);}}
- if(screen==='game')for(const event of game.events)audio.event(event);
+ if(screen==='game')for(const event of game.events){
+  audio.event(event);
+  if(event.type==='strongholdFall'){
+   announce('All three headquarters destroyed. Regroup at the gate.');
+   fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;
+   $('#unit-tooltip').classList.add('hidden');
+  }
+  if(event.type==='lastStand')announce('The Last Stand. Dodge the Warlord Samurai’s blue crescents. They pass through troops. Hit its glowing core to interrupt the blades.');
+ }
  game.events.length=0;if((game.phase==='victory'||game.phase==='defeat')&&!finished)result();if(screen==='main-menu'||screen==='mission-screen'||screen==='briefing-screen'||screen==='armory-screen'||(!game.player&&screen!=='game'))drawMenu(ctx,time/1000);else renderer.render(game,elapsed);requestAnimationFrame(loop);
 }
 async function init(){try{await loadArt(['infantry','vehicles','structures','weapons','mission1','mission2','mission3','mission4','mission5','terrain','enemies','infantry-rig','fortifications','loot','infantry-deaths','enemy-reinforcements','siege-effects','front-specialists','specialist-effects','patrol','helicopter-crew'],(n,max)=>{$('#loading-progress').max=max;$('#loading-progress').value=n;$('#loading-status').textContent=`Preparing the front… ${Math.round(n/max*100)}%`;});ready=true;initArmy();$('.character-preview.jack').style.backgroundImage=`url('${spriteURL('infantry',0,0)}')`;$('.character-preview.mary').style.backgroundImage=`url('${spriteURL('infantry',0,1)}')`;for(const e of document.querySelectorAll('.character-preview')){e.style.backgroundSize='contain';e.style.backgroundRepeat='no-repeat';e.style.backgroundPosition='center';}menu();requestAnimationFrame(loop);registerTools();}catch(error){$('#loading-status').textContent='The game assets could not load. Reload to try again.';console.error(error);}}

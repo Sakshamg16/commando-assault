@@ -27,7 +27,7 @@ Reinforcement tier thresholds retain the documented 1,000 / 5,000 / 7,500 / 10,0
 
 ## Original implementation choices
 
-The world's exact geometry and combat numbers are authored for this engine. Defeat occurs when all allied HQs fall or the commando loses all lives. Destroy every enemy HQ to advance; the final mission additionally requires defeating the Samurai. Bosses arrive as the battle continues, so a fast early victory can avoid later reinforcements, as in a siege game.
+The world's exact geometry and combat numbers are authored for this engine. Defeat occurs when all allied HQs fall or the commando loses all lives. Each mission requires destroying every enemy HQ and defeating its signature boss. In Missions 1–4 a quick victory can avoid later reinforcements. In Mission 5 the third HQ’s fall brings the commando and surviving escorts to a single courtyard for the Warlord Samurai’s Last Stand.
 
 The engine uses fixed 60 Hz updates, swept projectile collision, independent projectile travel, per-front ground AI, aircraft targeting, optional camera shake, authored procedural audio, and device-local save data. Practice mode is an added way to inspect all five missions immediately.
 

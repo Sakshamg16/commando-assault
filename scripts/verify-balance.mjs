@@ -44,6 +44,9 @@ for (const r of results) {
     assert.ok(r.hqShares.every(share=>share>=.25-1e-8),label+' left an HQ to the army');
     assert.ok(r.bossFight.playerShare>=.48-1e-8,label+' left its boss to the army');
     if(r.mission===5){
+      assert.equal(r.hqShares.length,3,label+' skipped a stronghold HQ');
+      assert.equal(r.stage,'lastStand',label+' skipped the Last Stand');
+      assert.equal(r.fronts,1,label+' did not regroup in the courtyard');
       assert.ok(r.duel?.secondsToDefeat>0 && r.duel.completedSweeps.every(count=>count>0),
         label + ' must encounter both Samurai patterns before victory');
     }

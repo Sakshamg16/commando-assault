@@ -65,7 +65,7 @@ export function drawImpact(c,hit){
 export function drawProjectile(c,b){
  if(b.doorGrenade){drawDoorGrenade(c,b);return;}
  if(b.trail?.length>1&&['iceShard','ember','orb','plasma','shell'].includes(b.kind)){
-  c.save();c.lineCap='round';c.strokeStyle=['iceShard','plasma'].includes(b.kind)?'#8edbff':'#ffac43';
+  c.save();c.lineCap='round';c.strokeStyle=b.spirit||['iceShard','plasma'].includes(b.kind)?'#8edbff':'#ffac43';
   for(const [i,pos] of b.trail.entries()){
    const next=b.trail[i+1]||b,t=(i+1)/b.trail.length;
    c.globalAlpha=.5*t*t;c.lineWidth=1+t*(b.kind==='shell'?19:9);
@@ -106,6 +106,15 @@ export function drawProjectile(c,b){
   // Dragon Destructor: a large round orange fireball with a rolling, ragged edge.
   const r=17+Math.sin(age*44)*1.5;c.shadowColor='#e76016';c.shadowBlur=9;
   for(let layer=0;layer<3;layer++){c.fillStyle=['#ec611a','#ffa934','#fff0a7'][layer];c.beginPath();for(let i=0;i<25;i++){const t=i/24*Math.PI*2,rr=r*(1-layer*.25)*(1+Math.sin(i*4.2+age*36)*.08);i?c.lineTo(Math.cos(t)*rr,Math.sin(t)*rr):c.moveTo(Math.cos(t)*rr,Math.sin(t)*rr);}c.fill();}
+ }else if(b.spirit){
+  light(c,0,0,30,'#4caeff',.92);
+  c.fillStyle='#d5faff';c.shadowColor='#60eaff';c.shadowBlur=7;
+  c.beginPath();c.arc(0,0,6,0,2*Math.PI);c.fill();
+  for(let i=0;i<3;i++){
+   const x=12-i*15,r=19-i*3+Math.sin(age*18+i)*1.4;
+   c.globalAlpha=1-i*.32;c.beginPath();c.moveTo(x-13,-r);
+   c.bezierCurveTo(x+9,-6,x+9,6,x-13,r);c.quadraticCurveTo(x+6,0,x-13,-r);c.fill();
+  }
  }else if(['plasma','orb','flame','cannon'].includes(b.kind)){
   const blue=b.kind==='plasma',flame=b.kind==='flame',r=flame?12+Math.min(10,age*22):b.kind==='cannon'?6:8;
   c.shadowColor=blue?'#508dff':'#ff9133';c.shadowBlur=7;c.fillStyle=blue?'#5676ea':'#f39732';c.beginPath();c.ellipse(0,0,r*(flame?1.6:1),r,0,0,Math.PI*2);c.fill();

@@ -1,5 +1,19 @@
 # Standalone game verification
 
+## The Stronghold and the Last Stand · 14 December 2026
+
+Mission 5 now starts with three fronts. Each has four towers, a headquarters and a different pair of returning specialists. Destroying the third HQ triggers a 4.3-second entrance at the eclipse gate. A gong, brass and a drum roll lead into the Samurai theme. The Samurai and three elite guards fight on a single front with no further enemy waves.
+
+The healthiest surviving allied HQ becomes the camp. The foremost surviving ground unit on each front can follow the commando. The transition preserves lives, funds, score and equipment, restores up to 40% of maximum health and brings ammunition up to at least half capacity. Waves take 10 seconds to regroup in the courtyard. The blue center of each Samurai sweep follows a fixed path through troops. Ordinary shots still hit the escort.
+
+All 151 tests and the static checks passed. The [finale tests](../tests/finale.test.mjs) cover each possible last HQ, pausing, defeat and respawn at the breach, the courtyard handoff, the music and dodging behind armor. The [campaign check](../scripts/verify-balance.mjs) now requires Mission 5 victories to include contributions at all three HQs, both Samurai patterns and a one-front finish.
+
+Across 40 campaign simulations, supported runs won 10 of 10 on Recruit, 10 of 10 on Regular and 2 of 10 on Veteran. The two Veteran runs in Mission 5 both ended during the siege. The five solo and five unattended Regular runs all lost.
+
+In the [paired Regular runs](../scripts/regular-balance.mjs) for Mission 5, the driver won with evasive movement in 330.7, 341.8, 380.4 and 413.7 seconds. It lost all four with evasion disabled. In a separate Veteran comparison on seed 2026, aiming at the body ended in defeat after 315.9 seconds. With `interruptAim` set to `precise`, the [same driver](../scripts/balance.mjs) interrupted seven tower volleys and won in 452.1 seconds with one life left. Precise aim still lost on seeds 42, 91 and 19. These scripted runs compare strategies on the same seeds. They do not estimate human win rates.
+
+Chromium completed Mission 5 in Regular Practice in 346.7 seconds of game time with one life left. The run used scripted keyboard and pointer input, up to 3× speed for the siege and normal speed for the entrance and duel. The commando lost two lives during the siege. The final fight took about 19 seconds and the commando stayed at full health in all 40 samples. Two waves joined the escort in the courtyard. A separate UI check paused and resumed the entrance, restarted the mission with three HQs and verified that a Practice victory returned to Mission Select without changing campaign progress.
+
 ## Title music · 14 December 2026
 
 The opening theme [Colours at Dawn](../dist/score.js) runs for 48 bars in 6/8 at 96 dotted quarters per minute. It loops once a minute. The horn call returns with full brass after a quieter flute passage. The five mission themes and their volume settings are unchanged.

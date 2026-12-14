@@ -84,7 +84,7 @@ export const MISSIONS=[
  mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Break the gold armor on both HQs. Jump the Sling Raider’s ground spikes, duck under its beam and slip between falling icicles. The Rime Owl can freeze your troops.'),
  mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Intercept repair trucks and break shield projectors. The Vault Eye can stall your armor. Jump Doomtraxx’s ground wave, then duck the pulse or jump the returning shock.'),
  mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Dodge the Ash Drake’s bouncing embers and jump the fire waves. Hell Bearer resists blasts while breathing fire. Aim explosives at its glowing jaw or wait for the flames to fade.'),
- mission(4,'Final Battle','The Last Stronghold',1,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Watch for returning discs and mortar marks. Dodge the Samurai’s sweep. When the blades appear, move into a gap or hit the glowing port before they fall.'),
+ mission(4,'Final Battle','The Last Stronghold',3,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Destroy three HQs to face the Warlord Samurai and its elite guard. Blue crescents pass through troops. Dodge, then hit the glowing core to stop the falling blades.'),
 ];
 export const DIFFICULTY={
  recruit:{name:'Recruit',enemy:.55,income:1.35,damage:.35,hitGrace:.3,wave:1.5},

@@ -186,6 +186,30 @@ function frontParts(a,s,bar,t,d,root){
  }else if(a.mission===3){
   if(s%2===0)section(a,t,root+[24,19,24,26,31,26,24,19][s/2],d*1.6,'cello',.145);
   if(top&&[0,6,8,14].includes(s))drum(a,t,bar%2?116:85,.63,s%4?-.3:.3);
+ }else if(a.mission===4){
+  if([2,6,10,14].includes(s))section(a,t,root+(s%8===2?19:12),d*2,'cello',.14);
+  if(top&&[0,3,8,11].includes(s))drum(a,t,s%4?132:91,.43,s%4?-.6:.6);
+ }
+}
+
+// A single 36-tick bridge, from the last HQ's collapse to the Samurai
+// downbeat. Let the low gong ring alone before the answering horns.
+export function entranceStep(a,s,t,d){
+ if(s===0){
+  drum(a,t,72,.92,0,'tamtam');
+  bassDrum(a,t,.9);
+  section(a,t,50,10*d,'violins',.18);
+ }
+ if(s===10||s===16||s===22){
+  const n=s===10?57:s===16?51:50;
+  section(a,t,n,(s===22?12:5)*d,'trombone',.34);
+  section(a,t,n+12,6*d,'violins',.16);
+  drum(a,t,73,.94,-.3);
+ }
+ if(s>=24&&s<36){
+  const level=.21+(s-24)*.055;
+  drum(a,t,s%2?109:86,level,s%2?-.3:.3);
+  if(s>=30)snare(a,t+.5*d,level*.68,s%2===0);
  }
 }
 

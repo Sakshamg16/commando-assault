@@ -27,12 +27,15 @@ test('each mission fields the local specialist and surviving HQs reinforce alter
  const roster=[['outrider'],['cryo'],['engineer'],['cinder'],['cryo','cinder']];
  for(let id=0;id<5;id++){
   const g=new Game(42).start(id);
-  assert.deepEqual(g.entities.filter(e=>e.specialist).map(e=>e.role),roster[id]);
+  const expected=lane=>id===4?[['cryo','cinder'],['engineer','outrider'],['outrider','cinder']][lane]:roster[id];
+  for(let lane=0;lane<(id===4?3:1);lane++){
+   assert.deepEqual(g.entities.filter(e=>e.specialist&&e.lane===lane).map(e=>e.role),expected(lane));
+  }
   const lanes=new Set();
   for(let wave=0;wave<9;wave++){
    g.entities=g.entities.filter(e=>e.type==='base');g.enemyTimer=0;g.updateSpawns(dt);
    const spawned=g.entities.filter(e=>e.specialist);
-   assert.deepEqual(spawned.map(e=>e.role),wave%3===2?roster[id]:[]);
+   assert.deepEqual(spawned.map(e=>e.role),wave%3===2?expected(Math.floor(wave/3)%g.mission.lanes):[]);
    for(const e of spawned)lanes.add(e.lane);
   }
   assert.equal(lanes.size,g.mission.lanes);
@@ -122,6 +125,16 @@ test('slag arcs to its committed mark and scatters burning fragments where it is
  const impact=trial(false),intercept=trial(true);
  assert.ok(impact.allied>0);assert.equal(impact.enemy,0);
  assert.equal(intercept.allied,0);assert.ok(intercept.enemy>0 && intercept.credit>0);
+});
+
+test('a warning on one Stronghold level does not delay the other levels',()=>{
+ const g=new Game().start(4);
+ for(let lane=0;lane<3;lane++){
+  const e=g.entities.find(e=>e.specialist&&e.lane===lane);
+  const ally=g.spawnUnit(1,1,lane,e.x-150);
+  g.updateEntity(e,[ally],dt);
+  assert.notEqual(e.stage,'march');
+ }
 });
 
 test('final-front specialists stagger warnings, and the repair truck has a same-front escort',()=>{

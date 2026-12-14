@@ -5,8 +5,8 @@ When Sling Raider curls its tail, get ready to jump. Dodge the ice volley and ca
 | Grassland Front · Armored Helicopter | Frozen Front · Sling Raider |
 | :---: | :---: |
 | [![A tank and a fighter cover the commando as a helicopter and a Meadow Hornet close in at sunset.][grass]][grass] | [![The commando leaps over a cluster of ice crystals and fires a lightning beam at the Sling Raider under a Rime Owl.][ice]][ice] |
-| **Volcanic Siege · Hell Bearer** | **The Last Stronghold · Warlord Samurai** |
-| [![Hell Bearer wraps its wings in flame as the commando aims for the gap at its jaw over a volcanic battlefield.][siege]][siege] | [![The Warlord Samurai fires a sweeping arc of glowing orbs over the snow beside an Oni Watcher.][samurai]][samurai] |
+| **Volcanic Siege · Hell Bearer** | **The Last Stand · Warlord Samurai** |
+| [![Hell Bearer wraps its wings in flame as the commando aims for the gap at its jaw over a volcanic battlefield.][siege]][siege] | [![Under a solar eclipse, the Warlord Samurai descends behind three elite guards at the snowbound gate.][samurai]][samurai] |
 
 [grass]: docs/screenshots/grassland-front.webp
 [ice]: docs/screenshots/frozen-front.webp
@@ -27,7 +27,9 @@ Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy
 
 Destroy all enemy headquarters and defeat the mission boss to advance. Only your commando can strip the **gold armor** on their health bars. Your hits count from the start, so allies can finish a fight after you break the armor. A gold **!** on the map marks an HQ waiting for you.
 
-After you beat a boss, hit an HQ with troops on that front to start **15 seconds of double HQ damage** for your commando. Listen for the bugle and watch the gold timer.
+In Missions 1–4, beat the boss and hit an HQ with troops on that front to start **15 seconds of double HQ damage** for your commando. Listen for the bugle and watch the gold timer.
+
+In **The Last Stronghold**, destroy three fortified HQs in any order. When the last one falls, up to one surviving ground escort from each front joins you at the gate. The Warlord Samurai’s blue crescents pass straight through your troops. Dodge the sweep, then hit the glowing core to stop the falling blades.
 
 For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
 
