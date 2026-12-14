@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SQUADS,TEAM_HEALTH} from '../dist/squads.js';
 import {Game,segmentHit,hitBox} from '../dist/simulation.js';
 import {MISSIONS,UNITS,WEAPONS,WEAPON_MAP,VIEW,WORLD_WIDTH,ENEMIES,LANE_HEIGHT,BOSSES,DIFFICULTY} from '../dist/data.js';
 import {deathFrame} from '../dist/death-animation.js';
@@ -10,7 +11,8 @@ test('each reinforcement tier sends its exact roster to every front for one purc
   for(const [tier,unit] of UNITS.entries()){
    const g=new Game().start(mission.id);
    g.money=unit.cost;
-   const roster=UNITS.slice(0,tier+1).flatMap((u,type)=>Array(u.count).fill(type));
+   const roster=SQUADS[tier];
+   assert.equal(roster[0],tier);assert.ok(roster.length>=2&&roster.length<=5);
    const total=roster.length*mission.lanes;
    const preview=g.deploymentPreview();
    assert.equal(preview.tier,tier);
@@ -35,8 +37,8 @@ test('each reinforcement tier sends its exact roster to every front for one purc
 test('deployment rejects insufficient funds without mutating the battle',()=>{const g=new Game().start();g.money=999;const n=g.entities.length;assert.equal(g.dispatch(0),false);assert.equal(g.money,999);assert.equal(g.entities.length,n);});
 
 test('manual tier selection highlights and sends its full wave without spending on higher tiers',()=>{
- const g=new Game().start();g.money=75000;g.selectedUnit=2;assert.deepEqual(g.deploymentPreview(),{tier:2,cost:7500,types:3,fronts:1,unitsPerFront:9,units:9,affordable:true});
- assert.equal(g.dispatch(),true);assert.equal(g.money,67500);assert.equal(g.entities.filter(e=>e.team>0&&e.type==='unit').length,9);
+ const g=new Game().start();g.money=75000;g.selectedUnit=2;assert.deepEqual(g.deploymentPreview(),{tier:2,cost:7500,types:2,fronts:1,unitsPerFront:3,units:3,roster:[2,0,0],limited:false,affordable:true});
+ assert.equal(g.dispatch(),true);assert.equal(g.money,67500);assert.equal(g.entities.filter(e=>e.team>0&&e.type==='unit').length,3);
  g.money=7000;assert.equal(g.deploymentPreview().affordable,false);
 });
 test('movement follows slopes, W stays on its front, WW climbs and dropping descends exactly one front',()=>{
@@ -265,13 +267,10 @@ test('a manual wave reaches quiet and contested fronts and leaves existing troop
  assert.equal(existing.lane,1);
  assert.equal(existing.x,1600);
  const wave=g.entities.filter(e=>e.team>0&&e.type==='unit'&&e!==existing);
- assert.equal(wave.length,51);
+ assert.equal(wave.length,12);
  for(let lane=0;lane<3;lane++){
   const onFront=wave.filter(e=>e.lane===lane);
-  assert.equal(onFront.length,17);
-  for(let type=0;type<=5;type++){
-   assert.equal(onFront.filter(e=>e.unitIndex===type).length,UNITS[type].count);
-  }
+  assert.deepEqual(onFront.map(e=>e.unitIndex),[5,1,0,0]);
  }
 });
 
@@ -335,14 +334,14 @@ test('destroying an enemy HQ removes its reinforcement share without swelling ot
  for(const lane of [0,2])assert.equal(count(captured,beforeCaptured,lane),count(whole,beforeWhole,lane));
 });
 
-test('allied tank shells are weaker than enemy counterparts without reducing the deployed cohorts',()=>{
+test('allied vehicles have lower health and their shells benefit from commander proximity',()=>{
  const g=new Game().start();
  for(const type of [5,6,7,8]){
   const ally=g.spawnUnit(type,1),enemy=g.spawnUnit(type,-1);
-  assert.ok(ally.damage<=enemy.damage*.76);assert.equal(ally.maxHp,UNITS[type].hp);assert.equal(enemy.maxHp,ally.maxHp*g.difficulty.enemy);
-  g.bullets=[];g.fireEntity(ally,enemy,0);assert.equal(g.bullets[0].damage,ally.damage);
+  assert.ok(ally.damage<=enemy.damage*.76);assert.equal(ally.maxHp,UNITS[type].hp*TEAM_HEALTH[type]);assert.equal(enemy.maxHp,UNITS[type].hp*g.difficulty.enemy);
+  g.bullets=[];g.fireEntity(ally,enemy,0);assert.equal(g.bullets[0].damage,ally.damage*1.25);
  }
- g.money=40000;g.dispatch(8);assert.equal(g.stats.unitsDeployed,23);
+ g.money=40000;g.dispatch(8);assert.equal(g.stats.unitsDeployed,4);
 });
 
 test('fortifications and bosses grow stronger across both tower order and mission progression',()=>{
@@ -660,7 +659,7 @@ test('an enemy bomber applies the selected difficulty to its bomb as well as its
    g.bullets=[];g.fireEntity(bomber,g.player,Math.PI,0);
    const bomb=g.bullets.find(b=>b.kind==='bomb' && b.gravity===410);
    assert.ok(bomb);
-   assert.equal(bomb.damage,bomber.damage*(team<0?DIFFICULTY[difficulty].damage:1));
+   assert.equal(bomb.damage,bomber.damage*(team<0?DIFFICULTY[difficulty].damage:1.25));
   }
  }
 });

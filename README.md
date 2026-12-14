@@ -23,7 +23,7 @@ cd commando-assault
 npm start
 ```
 
-Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy to the front**. Use **A/D** to move, **W** to jump and the **mouse** to aim and fire. Double-tap **W** or **S** to change fronts. Press **Space** to send the highlighted wave to every front for one price.
+Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy to the front**. Use **A/D** to move, **W** to jump and the **mouse** to aim and fire. Double-tap **W** or **S** to change fronts. Press **Space** to send the highlighted squad to every front for one price. Green chevrons show allies fighting more effectively at your side. During a boss fight, you can call in a small escort every ten seconds. Watch for attacks on groups of four or more.
 
 During battle, click the **music note** or press **N** to toggle front music while keeping sound effects and boss warnings audible. The game remembers your choice across missions. The **speaker** or **M** toggles all sound.
 

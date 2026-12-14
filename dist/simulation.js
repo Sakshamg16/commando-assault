@@ -1,3 +1,4 @@
+import {preview,musterPoint,TEAM_HEALTH,inCommand,breakFormation} from './squads.js';
 import {strongholdFalls,updateEntrance} from './finale.js';
 import {updateFighter,breakEnergy} from './fighters.js';
 import {dragonMouth,heatShield,maskFocus,tailPose} from './boss-motion.js';
@@ -76,7 +77,7 @@ export class Game {
   this.devices=[];this.nextSpecialSignal=Array(this.mission.lanes).fill(0);this.reserveTimer=0;
   this.rifleBursts={};this.loadout=['knife',...this.mission.loadout.slice(0,2),null,null,null];this.ammo=Object.fromEntries(this.loadout.filter(Boolean).map(id=>[id,WEAPON_MAP[id].ammo]));this.weaponSlot=2;
   this.threat=CAMPAIGN_THREAT[this.mission.id];this.discharges=[];this.impacts=[];this.delayed=[];this.healthBeat=0;this.effectSeed=this.seed^0x51f15e;this.counterTimers=Array(this.mission.lanes).fill(20);this.stats.counterattacks=0;this.repairTimer=25;
-  Object.assign(this.stats,{launcherJams:0,siegeVolleys:0,repairSorties:0,repairsCompleted:0,reserveSections:0,bracketSalvos:0,spottedSalvos:0});
+  Object.assign(this.stats,{formationStrikes:0,launcherJams:0,siegeVolleys:0,repairSorties:0,repairsCompleted:0,reserveSections:0,bracketSalvos:0,spottedSalvos:0});
   this.player={id:0,team:1,type:'player',x:235,y:this.ground(235),vx:0,vy:0,w:43,h:88,hp:440+this.mission.id*80,maxHp:440+this.mission.id*80,facing:1,lane:0,grounded:true,drop:0,invulnerable:2,cooldown:0,frame:0,flash:0,recoil:0,hurt:0,crouch:false,alive:true};
   this.camera={x:0,y:this.player.y-450};
   for(let lane=0;lane<this.mission.lanes;lane++)for(const team of [1,-1]){
@@ -105,26 +106,22 @@ export class Game {
  toast(text,x=this.player?.x||0,y=this.player?.y-75||0,color='#f5d475'){this.texts.push({text,x,y,life:1.7,color});}
  bestUnit(){let best=-1;UNITS.forEach((u,i)=>{if(this.money>=u.cost)best=i;});return best;}
  deploymentPreview(index=this.selectedUnit>=0?this.selectedUnit:this.bestUnit()){
-  const u=UNITS[index],fronts=this.mission.lanes;
-  if(!u)return {tier:-1,cost:0,types:0,fronts,unitsPerFront:0,units:0,affordable:false};
-  const unitsPerFront=UNITS.slice(0,index+1).reduce((n,type)=>n+type.count,0);
-  return {tier:index,cost:u.cost,types:index+1,fronts,unitsPerFront,units:unitsPerFront*fronts,affordable:this.money>=u.cost};
+  return preview(this,index);
  }
  dispatch(index=this.selectedUnit>=0?this.selectedUnit:this.bestUnit()){
   if(this.phase!=='playing'||this.stage==='entrance'||this.deployCooldown>0)return false;
   const wave=this.deploymentPreview(index);
   if(!wave.affordable){this.toast('INSUFFICIENT FUNDS');this.emit('deny');return false;}
-  this.money-=wave.cost;this.deployCooldown=this.stage==='lastStand'?10:1.5;this.stats.deployments++;
+  this.money-=wave.cost;this.deployCooldown=wave.limited?10:3.5;this.stats.deployments++;
   for(let lane=0;lane<wave.fronts;lane++){
-   for(let type=0;type<wave.types;type++){
-    for(let i=0;i<UNITS[type].count;i++)this.spawnUnit(type,1,lane,this.arenaLeft+210-i*40-(type%3)*18);
-   }
+   const x=musterPoint(this,lane);
+   wave.roster.forEach((type,i)=>this.spawnUnit(type,1,lane,Math.max(this.arenaLeft+45,x-i*42)));
   }
   this.stats.unitsDeployed+=wave.units;
   this.toast(`${wave.units} UNITS DEPLOYED`);this.emit('deploy');return true;
  }
  spawnUnit(index,team,lane=0,x=team>0?190:WORLD_WIDTH-180,overrides={}){
-  const u=UNITS[clamp(index,0,10)],scale=team<0?this.difficulty.enemy*this.threat.hp:1;
+  const u=UNITS[clamp(index,0,10)],scale=team<0?this.difficulty.enemy*this.threat.hp:TEAM_HEALTH[index]??1;
   const damage=Math.round(u.damage*(team<0?this.threat.damage:ALLIED_ARMOR_DAMAGE[u.id]??1));
   const e={...u,id:this.nextId++,type:'unit',unitIndex:index,damage,team,x,y:this.ground(x,lane)-(u.air?135:0),lane,maxHp:u.hp*scale,hp:u.hp*scale,cooldown:this.random()*.5,facing:team,frame:this.cosmeticRandom()*6,flash:0,vx:0,...overrides};
   if(team<0&&index>=5&&index<=8){e.splash=[90,115,135,150][index-5];e.attackKind=index<=6?'cannon':'rocket';e.projectileSprite=index<=6?0:2;e.burstCount=index>=7?2:1;e.burstGap=.4;e.windupTime=.75;e.rate*=1.1;}
@@ -211,6 +208,7 @@ export class Game {
  updateEntity(e,targets,dt){
   e.cooldown-=dt;e.flash=Math.max(0,e.flash-dt);e.recoil=Math.max(0,(e.recoil||0)-dt*7);e.shotAge=(e.shotAge??10)+dt;e.hurt=Math.max(0,(e.hurt||0)-dt);e.frame=(e.frame||0)+dt*9;e.vx=0;
   if(e.stalledUntil>this.time)return;
+  if(e.type==='boss')breakFormation(this,e,targets,dt);
   if(e.counter)updateCounter(this,e,targets,dt);
   if(e.flight){updateHelicopter(this,e,targets,dt);return;}
   if(e.specialist){updateSpecialist(this,e,targets,dt);return;}
@@ -703,7 +701,7 @@ export class Game {
   if(e.name==='Hell Bearer'){kind='flame';a+=(shot-2)*.09;splash=26;}
   a+=(this.random()-.5)*(e.role==='marksman'?0:isFort(e)?.012:.055);
   e.aim=a;e.gunPort=shot;({x,y}=this.muzzle(e));e.flash=.09;e.lastShotKind=kind;
-  const damage=e.damage*(e.team<0?this.difficulty.damage:1),range=e.range+e.w*.25;
+  const damage=e.damage*(e.team<0?this.difficulty.damage:inCommand(this,e)?1.25:.88),range=e.range+e.w*.25;
   this.addBullet({x,y,angle:a,speed,range,lane:e.lane,team:e.team,damage,kind,weapon:e.weapon,projectileSprite:e.projectileSprite,splash,pierce:e.role==='marksman'?2:0,structure:['rocket','cannon','orb'].includes(kind)?1:kind==='flame'?.4:.24,shooter:e.type,homing:false});
   if(e.sprite<0&&['pistol','rifle','heavy-bullet'].includes(kind))this.casing(e);
   if(e.unitIndex===10){this.addBullet({x,y,angle:Math.PI/2+e.team*.12,speed:120,range:420,gravity:410,lane:e.lane,team:e.team,damage,kind:'bomb',splash:100,structure:1,shooter:e.type,homing:false});}
@@ -728,6 +726,10 @@ export class Game {
  hit(e,amount,shot){
   if(amount<=0)return 0;
   if(shot.lane!=null&&e.lane!==shot.lane)return 0;
+  if(shot.formationStrike&&e.type==='unit'&&e.team>0){
+   // Infantry scatter on contact. A vehicle can survive a glancing hit.
+   amount+=e.maxHp*(e.sprite<0?.96:.57);
+  }
   if(e.type==='boss'&&shot.team>0&&shot.shooter!=='player'){
    if(e.patternFight)amount*=supportArmor(e);
    // Keep the opening pattern legible under a full army's first volley.

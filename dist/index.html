@@ -27,10 +27,10 @@
    <div class="modal">
     <span class="eyebrow">FIELD MANUAL</span><h2>Take the front.</h2>
     <p class="tip">Destroy every enemy HQ and defeat the mission boss. Only your hits strip the <strong>gold armor</strong>. Allies can finish the fight once the gold is gone. A gold <strong>!</strong> marks an HQ waiting for you. <strong>B</strong> marks a boss.</p>
-    <dl class="controls"><dt>A / D or ← / →</dt><dd>Move</dd><dt>W or ↑</dt><dd>Jump · tap W twice quickly to climb one front</dd><dt>S / ↓</dt><dd>Crouch · tap twice to drop a floor</dd><dt>MOUSE + CLICK</dt><dd>Aim and fire</dd><dt>CTRL · Q / E · WHEEL · 1–6</dt><dd>Switch weapons · hover the large gun to choose</dd><dt>SPACE</dt><dd>Send the full highlighted wave to every front</dd><dt>ESC / P</dt><dd>Pause</dd><dt>N / M / F</dt><dd>Mute front music / mute all sound / full screen</dd></dl>
+    <dl class="controls"><dt>A / D or ← / →</dt><dd>Move</dd><dt>W or ↑</dt><dd>Jump · tap W twice quickly to climb one front</dd><dt>S / ↓</dt><dd>Crouch · tap twice to drop a floor</dd><dt>MOUSE + CLICK</dt><dd>Aim and fire</dd><dt>CTRL · Q / E · WHEEL · 1–6</dt><dd>Switch weapons · hover the large gun to choose</dd><dt>SPACE</dt><dd>Send the selected squad to every front</dd><dt>ESC / P</dt><dd>Pause</dd><dt>N / M / F</dt><dd>Mute front music / mute all sound / full screen</dd></dl>
     <details>
      <summary>Reinforcements and rewards</summary>
-     <p>Choose the highest tier in your wave or use AUTO to spend what you can afford. Space sends the full highlighted force to every front for one price. Each unit fights on its own front.</p>
+     <p>Choose a squad or let AUTO pick the most expensive one you can afford. Space reinforces every front for one price. Allies with a green chevron get a damage bonus near you. Bosses punish bunched troops and limit support to one or two per front every 10 seconds.</p>
      <p>With troops on your front, you can respawn at a safe tower behind you. Their siege fire weakens when you leave. Your shots deal full damage to forts when friendly troops are in range. You earn funds, score and loot only for enemies you helped defeat.</p>
     </details>
     <details>
@@ -76,7 +76,7 @@
   </button>
   <button data-action="fullscreen" title="Full screen (F)">⛶</button>
  </div>
- <div id="deployment" class="hidden"><div class="deployment-heading"><span id="deployment-label">REINFORCEMENTS</span><span id="deployment-hint">SPACE TO DISPATCH</span><button id="auto-deploy" class="active" title="Highlight every troop type in the strongest affordable wave">AUTO</button></div><div id="unit-bar"></div></div>
+ <div id="deployment" class="hidden"><div class="deployment-heading"><span id="deployment-label">REINFORCEMENTS</span><span id="deployment-hint">SPACE TO DISPATCH</span><button id="auto-deploy" class="active" title="Choose the most expensive affordable squad">AUTO</button></div><div id="unit-bar"></div></div>
  <button type="button" id="swap-prompt" class="hidden"></button>
  <div id="unit-tooltip" role="tooltip" class="hidden"></div>
  <div id="announcer" role="status" aria-live="polite" class="sr-only"></div>

@@ -1,3 +1,4 @@
+import {inCommand} from './squads.js';
 import {courtyardArt,guardCrest,finaleOverlay} from './last-stand-art.js';
 import {drawCavalry} from './cavalry.js';
 import {drawCounter} from './counter-art.js';
@@ -79,6 +80,12 @@ export class Renderer {
    if(e.type!=='boss'||e.hp<=0||!visible(e.x,e.y-e.h*.5,950))continue;
    if(e.duel){this.samuraiArmor(g,e);drawMaskCharge(c,e,this.reducedMotion);}
    if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
+   if(e.formationStrike){
+    const s=e.formationStrike;
+    for(const mark of s.marks.slice(s.shot)){
+     this.targetRing(g,mark.x,mark.y,65,-1,'locked');
+    }
+   }
    if(e.counter)drawCounter(c,g,e,this.reducedMotion);
   }
   for(const b of g.bullets)if(b.kind==='spiritBall'&&visible(b.x,b.y,150))drawEnergyBall(c,b,this.reducedMotion);
@@ -238,6 +245,11 @@ export class Renderer {
   }
   if(e.planting)this.targetRing(g,e.planting.x,g.ground(e.planting.x,e.lane),24,e.team);
   if(g.stage==='entrance')return;
+  if(inCommand(g,e)){
+   c.save();c.translate(e.x,e.y-e.h-16);c.strokeStyle='#173629';c.lineWidth=4;
+   c.beginPath();c.moveTo(-5,0);c.lineTo(0,-3);c.lineTo(5,0);c.stroke();
+   c.strokeStyle='#a5ffbb';c.lineWidth=2;c.stroke();c.restore();
+  }
   if(e.elite)guardCrest(c,e);
   if(e.type==='boss'){
    const x=clamp(e.x,g.camera.x+108,g.camera.x+916);
