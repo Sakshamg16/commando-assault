@@ -87,6 +87,26 @@ function weaponCard(w,stats=false,tag=null){const el=document.createElement('div
  }
  return el;
 }
+for(const entry of document.querySelectorAll('.manual-pages details')){
+ entry.addEventListener('toggle',()=>{
+  if(entry.open)entry.scrollIntoView({block:'nearest'});
+ });
+}
+const armory=$('#armory-grid'),allGear=$('#all-weapons'),rareGear=$('#rare-weapons');
+const rareWeapons=WEAPONS.filter(w=>isRare(w.id));
+allGear.textContent='ALL  ·  '+WEAPONS.length;
+rareGear.textContent='RARE  ·  '+rareWeapons.length;
+function showWeapons(rare){
+ const list=rare?rareWeapons:WEAPONS;
+ allGear.setAttribute('aria-pressed',String(!rare));
+ rareGear.setAttribute('aria-pressed',String(rare));
+ armory.classList.toggle('rares',rare);
+ armory.replaceChildren(...list.map(w=>weaponCard(w,true)));
+ armory.scrollTop=0;
+}
+allGear.addEventListener('click',()=>showWeapons(false));
+rareGear.addEventListener('click',()=>showWeapons(true));
+
 function briefing(id){selectedMission=id;orders(id,progress,practice);const m=MISSIONS[id];$('#briefing-number').textContent=m.name.toUpperCase();$('#briefing-name').textContent=m.setting;$('#briefing-text').textContent=m.brief;$('#briefing-art').style.backgroundImage=`url('assets/mission${id+1}.png')`;$('#briefing-stats').innerHTML=`<span>${m.id===4?'3 FRONTS → LAST STAND':m.lanes+(m.lanes===1?' FRONT':' FRONTS')}</span><span>${formatMoney(m.money)} FUNDS</span>`;$('#briefing-loadout').replaceChildren(...m.loadout.map((id,i)=>weaponCard(WEAPON_MAP[id],false,i<2?'STARTING WEAPON':'EARN FROM KILLS')));updateCharacter();show('briefing-screen');}
 function updateCharacter(){
  for(const e of document.querySelectorAll('[data-character]')){
@@ -209,13 +229,19 @@ for(const e of document.querySelectorAll('[data-action]'))e.addEventListener('cl
  }else if(a==='close-locker')leaveLocker();
  else if(a==='equip'){
   if(equipLook(progress)){save();leaveLocker();}
- }else if(a==='continue'){practice=false;$('#practice').checked=false;briefing(progress.unlocked);}else if(a==='menu')menu();else if(a==='missions')missions();else if(a==='start')start();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='checkpoint')resumeCheckpoint();else if(a==='retry')start();else if(a==='next'){if(game.phase==='defeat'&&game.checkpoint)resumeCheckpoint();else if(game.phase==='defeat')start();else if(selectedMission===4)missions();else briefing(selectedMission+1);}else if(a==='armory'){$('#armory-grid').replaceChildren(...WEAPONS.map(w=>weaponCard(w,true)));show('armory-screen');}else if(a==='help')modal('help-screen');else if(a==='settings')modal('settings-screen');else if(a==='back')show(returnScreen);else if(a==='mute')mute();else if(a==='mute-music')toggleFrontMusic();else if(a==='fullscreen')fullscreen();});
+ }else if(a==='continue'){practice=false;$('#practice').checked=false;briefing(progress.unlocked);}else if(a==='menu')menu();else if(a==='missions')missions();else if(a==='start')start();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='checkpoint')resumeCheckpoint();else if(a==='retry')start();else if(a==='next'){if(game.phase==='defeat'&&game.checkpoint)resumeCheckpoint();else if(game.phase==='defeat')start();else if(selectedMission===4)missions();else briefing(selectedMission+1);}else if(a==='armory'){showWeapons(false);show('armory-screen');}else if(a==='help')modal('help-screen');else if(a==='settings')modal('settings-screen');else if(a==='back')show(returnScreen);else if(a==='mute')mute();else if(a==='mute-music')toggleFrontMusic();else if(a==='fullscreen')fullscreen();});
 for(const e of document.querySelectorAll('[data-character]'))e.addEventListener('click',()=>{character=Number(e.dataset.character);updateCharacter();save();});
 $('#practice').addEventListener('change',missions);
 for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';applySoundSettings();});}
 $('#shake').checked=renderer.shake;$('#shake').addEventListener('change',()=>{renderer.shake=$('#shake').checked;save();});
 const controlCodes=['KeyG','KeyX','KeyV','ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
-window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&!e.repeat){
+  if(screen==='settings-screen'||screen==='help-screen'){show(returnScreen);return;}
+  if(screen==='armory-screen'||screen==='mission-screen'){menu();return;}
+  if(screen==='briefing-screen'&&e.target.tagName!=='SELECT'){missions();return;}
+ }
+ if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
  if(e.code==='KeyN'&&screen==='game'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFrontMusic();return;}
  if(e.code==='KeyM'&&!e.repeat){mute();return;}
  if(e.code==='KeyF'&&!e.repeat){fullscreen();return;}if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(e.repeat)return;if(screen==='locker-screen')leaveLocker();else if(game.phase==='playing')pause();else if(screen==='pause-screen')resume();else if(screen==='help-screen'||screen==='settings-screen')show(returnScreen);return;}if(game.phase!=='playing'||screen!=='game'||game.stage==='entrance')return;if(controlCodes.includes(e.code))e.preventDefault();if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=true;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat)jumpQueued=Math.min(2,jumpQueued+1);

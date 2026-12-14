@@ -10,14 +10,34 @@
 #hud-controls button:hover{border-color:var(--gold);color:var(--cream)}
 #hud-controls [aria-pressed="false"] .mute-slash,#hud-controls [aria-pressed="true"] .waves{display:none}
 #mute-music .mute-slash{filter:drop-shadow(0 1px 1px #241916);stroke-width:3}
-#help-screen .modal{width:76%;padding:2.2% 3.5%}
+#help-screen .modal{display:flex;flex-direction:column;width:81%;padding:2.2% 3.1%;overflow:hidden}
+#help-screen .panel-heading{margin-bottom:1.4cqw}
+#help-screen h2{margin-bottom:0}
+.manual-pages,.armory-grid{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#97a273 #121c15}
+.manual-pages:focus-visible,.armory-grid:focus-visible{outline:2px solid var(--gold);outline-offset:.25cqw}
+.manual-pages .tip{margin:0}
+#help-screen .controls{line-height:1.66}
 #help-screen strong{color:var(--gold)}
 #help-screen details{border-top:1px solid var(--line);font-size:1.55cqw}
-#help-screen summary{padding:.7cqw 0;color:var(--gold);font-weight:700;cursor:pointer}
+#help-screen summary{padding:.57cqw 0;color:var(--gold);font-weight:700;cursor:pointer}
 #help-screen details p{margin:.4em 0 .9em}
-#help-screen .controls{margin:1.5cqw 0;grid-template-columns:38% 62%}
+#help-screen .controls{margin:1.1cqw 0;grid-template-columns:38% 62%}
 @media(max-aspect-ratio:1/1){#help-screen .modal{width:92%}#help-screen details{font-size:2.2cqw}}
 
+#armory-screen{display:flex;flex-direction:column;overflow:hidden}
+#armory-screen .panel-heading{margin-bottom:1.4cqw}
+.armory-tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.4cqw}
+.armory-tools p{color:#c7cfbd;font-size:1.54cqw;margin:0}
+.armory-tools button[aria-pressed=true]{background:#44472c;color:#ffdf8a;border-color:#e2c884}
+#rare-weapons[aria-pressed=true]{color:#f1dbff;background:#412d53;border-color:#dcaeff}
+.armory-tools button{min-width:10cqw}
+.armory-grid{align-content:start;grid-auto-rows:max-content}
+.armory-grid.rares{grid-template-columns:repeat(2,1fr)}
+.armory-grid.rares .weapon-card{padding:1.55cqw 2.6cqw}
+.armory-grid.rares img{height:8.1cqw}
+.armory-grid.rares strong{font-size:2cqw}
+.armory-grid.rares .weapon-card b{font-size:1.45cqw}
+.armory-grid.rares .weapon-card span{font-size:1.52cqw}
 #swap-prompt.rare,.armory-grid .weapon-card.rare{border-color:#bc92e1;background:linear-gradient(#30253b,#211a2b);color:#f2d8ff}
 .armory-grid .weapon-card{display:flex;align-items:center;flex-direction:column;padding:1.2cqw;gap:.35cqw}
 .armory-grid .weapon-card b{font-size:1.12cqw;margin-top:.45cqw;letter-spacing:.065em}
