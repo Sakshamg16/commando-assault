@@ -2,6 +2,7 @@ import {counterBands} from './countermoves.js';
 import {arcPoint,tailPose} from './boss-motion.js';
 import {light,puff,flight,iceBurst,firePlume,saturate,grain,shard} from './element-art.js';
 import {rubble} from './boss-art.js';
+import {fallingSword} from './warlord-art.js';
 
 const cues={
  gust:['#f8dd92','JUMP  ·  ROTOR WASH'],
@@ -63,20 +64,6 @@ function beam(c,g,boss,a,t,active,reduced){
  c.restore();
 }
 
-function blade(c,x,y,scale,turn){
- c.save();c.translate(x,y);c.rotate(turn);c.scale(scale,scale);
- light(c,0,-83,27,'#b25cfc',.57,4);
- const steel=c.createLinearGradient(-16,0,13,0);
- steel.addColorStop(0,'#43148d');steel.addColorStop(.38,'#cb8afc');
- steel.addColorStop(.58,'#ffffff');steel.addColorStop(1,'#9027ad');
- c.fillStyle=steel;c.strokeStyle='#ffe7ff';c.lineWidth=1.6;
- c.beginPath();c.moveTo(14,0);c.quadraticCurveTo(-11,-49,-13,-164);
- c.lineTo(7,-164);c.quadraticCurveTo(3,-51,14,0);c.fill();c.stroke();
- c.fillStyle='#432539';c.fillRect(-9,-224,14,60);c.strokeStyle='#ffc677';
- for(let i=0;i<5;i++)line(c,-9,-176-i*10,5,-184-i*10);
- c.lineWidth=7;line(c,-29,-165,24,-165);light(c,0,-165,15,'#ffc157');c.restore();
-}
-
 function falling(c,g,boss,a,t,active,progress,bands,reduced){
  const ice=a.kind==='icicles';
  for(const [i,[x,r,,h]] of bands.entries()){
@@ -114,7 +101,7 @@ function falling(c,g,boss,a,t,active,progress,bands,reduced){
     light(c,x,y-40,52,'#cf65ff',1-progress,2.8);
     c.globalAlpha=1-progress**3;
    }
-   blade(c,p.x,p.y,.16+u*.38+.43*drop,(1-u)*a.dir*2.5);
+   fallingSword(c,p.x,p.y,.16+u*.38+.43*drop,(1-u)*a.dir*2.5);
   }
   c.restore();
  }

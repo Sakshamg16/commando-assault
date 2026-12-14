@@ -74,7 +74,10 @@ export function bossImpact(g,e,amount,shot){
 
 export function bladeLine(e,index,age=e.encounter.action?.age??0){
  const a=e.encounter.action,phase=e.encounter.phase;
- const draw=ease(e.encounter.phaseTime/.9),near=index===0;
+ // Deploy each hilt from the cheek plate once. Carry both blades into
+ // the last charge, lowering the guard as the mask sheds its armor.
+ const draw=phase===3?1:ease(e.encounter.phaseTime/.9),near=index===0;
+ const guard=.33-(phase===3?.11*ease(e.encounter.phaseTime/.56):0);
  const side=near?1:-1;
  let angle=near?-.94:-2.24;
  let reach=0;
@@ -85,12 +88,12 @@ export function bladeLine(e,index,age=e.encounter.action?.age??0){
   const lifted=lerp(angle,near?-1.12:1.38,ease((t+.74)/.6));
   angle=lerp(lerp(lifted,near?1.39:-.82,stroke),angle,reset);
  }else if(a?.kind==='charge'){
-  reach=ease(age/a.warn);
+  reach=ease(age/a.warn)*(1-ease((age-a.warn-a.live)/.78));
   angle=lerp(angle,near?.13:-.29,reach);
  }
  const dir=e.facing;
- const x=e.x+dir*e.w*lerp(.12*side,.36*side+.35*reach,draw);
- const y=e.y-e.h*lerp(.64,(phase===3?.22:.33)-reach*.1,draw);
+ const x=e.x+dir*e.w*lerp(.415*side,.36*side+.35*reach,draw);
+ const y=e.y-e.h*lerp(.31,guard-reach*.1,draw);
  const length=draw*e.w*.81;
  const dx=dir*Math.cos(angle),dy=Math.sin(angle);
  return {x,y,ex:x+length*dx,ey:y+length*dy,angle:Math.atan2(dy,dx),length,reach};

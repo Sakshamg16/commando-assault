@@ -1,5 +1,6 @@
-import {cropSprite,drawSprite} from './assets.js';
-import {PHASES,actionCue,bladeLine,breathLine,unit,isRecovering} from './boss-actions.js';
+import {drawSprite} from './assets.js';
+import {drawBlades} from './warlord-art.js';
+import {PHASES,actionCue,breathLine,unit,isRecovering} from './boss-actions.js';
 import {light,puff,flight,iceBurst,shard,firePlume,grain} from './element-art.js';
 import {drawHeatShield,rubble} from './boss-art.js';
 import {heatShield} from './boss-motion.js';
@@ -11,51 +12,6 @@ function line(c,x,y,xx,yy){
  c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.stroke();
 }
 
-// Extract the actual painted blade and brass guard from the sword fighter.
-// The glowing tang anchors it to the mask's levitating side plates.
-let edge;
-function steel(){
- if(edge)return edge;
- edge=document.createElement('canvas');edge.width=139;edge.height=34;
- const c=edge.getContext('2d');
- c.translate(12,19);c.rotate(.58);c.translate(-117,-83);
- c.beginPath();
- for(const [x,y] of [[110,73],[118,71],[121,76],[179,39],[215,12],[215,27],
-  [198,49],[124,87],[126,96],[118,99],[114,95],[111,86]])c.lineTo(x,y);
- c.closePath();c.clip();c.drawImage(cropSprite('enemies',8),0,0);
- return edge;
-}
-function sword(c,e,i,reduced){
- const b=e.encounter,a=b.action,s=bladeLine(e,i);
- if(s.length<3)return;
- const tint=b.phase===3?'#ff683f':'#66e1ff';
- if(a?.kind==='swords'&&s.reach>.2&&!reduced){
-  // A ribbon follows the actual sequence of cutting edges. It stays
-  // behind the leading blade even when the second cut reverses direction.
-  c.save();c.globalCompositeOperation='lighter';
-  let prior=s;
-  for(let j=1;j<13;j++){
-   const prev=bladeLine(e,i,a.age-j*.013);
-   c.globalAlpha=(1-j/13)*.44*s.reach;
-   c.fillStyle=tint;c.beginPath();c.moveTo(s.x,s.y);
-   c.lineTo(prior.ex,prior.ey);c.lineTo(prev.ex,prev.ey);c.closePath();c.fill();
-   c.strokeStyle='#ffffff';c.lineWidth=3;line(c,prior.ex,prior.ey,prev.ex,prev.ey);
-   prior=prev;
-  }
-  c.restore();
- }
- c.save();c.translate(s.x,s.y);c.rotate(s.angle);
- if(e.facing<0)c.scale(1,-1);
- const k=s.length/121;c.scale(k,k);
- c.shadowColor=tint;c.shadowBlur=8;
- c.fillStyle='#281e29';c.strokeStyle='#cca35b';c.lineWidth=1.2;
- c.fillRect(-27,-3,31,6);c.strokeRect(-27,-3,31,6);
- for(let j=-24;j<0;j+=5)line(c,j,-3,j+3,3);
- c.drawImage(steel(),-12,-19);
- c.shadowBlur=0;
- light(c,0,0,15,tint,.88);light(c,115,-3,10,tint,.62);
- c.restore();
-}
 function breath(c,e,a,reduced){
  const beam=breathLine(e),t=a.age-a.warn;
  const jaw=heatShield(e);
@@ -120,9 +76,7 @@ export function drawEncounter(r,g,e){
  const b=e.encounter,a=b.action,c=r.ctx,reduced=r.reducedMotion;
  c.save();
  const color=colors[e.bossIndex];
- if(b.phase>=2&&e.duel){
-  sword(c,e,1,reduced);sword(c,e,0,reduced);
- }
+ if(b.phase>=2&&e.duel)drawBlades(c,g,e,reduced);
  if(b.phase===3&&!e.submerged){
   if(e.flight||e.bossIndex===2)smoke(c,e,g,g.time,reduced);
   if(e.duel){
