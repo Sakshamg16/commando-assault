@@ -1,3 +1,4 @@
+import {insignia} from './livery.js';
 import {rareHud,rareBeacon} from './loot-art.js';
 import {isRare,POWER_COLOR,STYLES} from './weapon-styles.js';
 import {blackout,drawContact} from './contact-art.js';
@@ -421,10 +422,7 @@ export class Renderer {
  playerMarker(p){
   const c=this.ctx;
   c.save();c.translate(p.x,p.y-p.h*(p.roll?.75:p.crouch?.74:1)-12);
-  c.lineJoin='round';c.strokeStyle='#10190f';c.lineWidth=3;c.shadowBlur=6;c.shadowColor='#101410';
-  c.fillStyle='#ffe085';
-  c.beginPath();c.moveTo(-8,-6);c.lineTo(0,-3);c.lineTo(8,-6);c.lineTo(0,4);c.closePath();
-  c.stroke();c.fill();c.restore();
+  insignia(c,p.look?.badge);c.restore();
  }
  rewards(g,visible){
   const c=this.ctx,rows=[],p=g.player;
@@ -518,7 +516,7 @@ export class Renderer {
   const c=this.ctx,p=WEAPON_PANEL;this.panel(p.x,p.top,p.w,204,'#17271fed');
   for(let i=0;i<6;i++){const x=p.x+i%2*p.cellW,y=p.top+Math.floor(i/2)*p.cellH,id=g.loadout[i],selected=g.weaponSlot===i;
    c.fillStyle=selected?'#6d5d2d':'#243127';c.fillRect(x+4,y+4,p.cellW-8,p.cellH-8);c.strokeStyle=selected?'#ead179':isRare(id)?POWER_COLOR:'#516044';c.strokeRect(x+4.5,y+4.5,p.cellW-9,p.cellH-9);
-   if(id){const weapon=WEAPON_MAP[id],im=cropSprite('weapons',weapon.sprite),w=Math.min(92,30*im.width/im.height);drawSprite(c,'weapons',weapon.sprite,x+70,y+39,w,30);this.text(weapon.name,x+80,y+57,14,selected?'#fff1b4':'#d7dec7','center');const ammo=g.ammo[id];this.text(Number.isFinite(ammo)?String(ammo):'∞',x+145,y+26,16,'#ecd48e','right');}
+   if(id){const weapon=WEAPON_MAP[id],im=cropSprite('weapons',weapon.sprite),w=Math.min(92,30*im.width/im.height);drawSprite(c,'weapons',weapon.sprite,x+70,y+39,w,30,false,0,1,g.player.look?.finish);this.text(weapon.name,x+80,y+57,14,selected?'#fff1b4':'#d7dec7','center');const ammo=g.ammo[id];this.text(Number.isFinite(ammo)?String(ammo):'∞',x+145,y+26,16,'#ecd48e','right');}
    else this.text('EMPTY',x+80,y+41,14,'#81937c','center');
   }
  }
@@ -527,15 +525,22 @@ export class Renderer {
  atmosphere(g){const c=this.ctx;if([1,3,4].includes(g.mission.id)){c.save();c.beginPath();c.rect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.clip();const snow=g.mission.id!==3;for(let i=0;i<60;i++){const x=(i*177.37+g.time*(snow?9:19))%1060,y=VIEW.top+(i*47+g.time*(snow?18:-24))%558;c.fillStyle=snow?'#e9f4f277':'#fcba6055';c.beginPath();c.arc(x,y,snow?1.5:1.2,0,Math.PI*2);c.fill();}c.restore();}}
  hud(g){
   const c=this.ctx,p=g.player,ratio=p.hp/p.maxHp;const grad=c.createLinearGradient(0,0,0,VIEW.top);grad.addColorStop(0,'#3a4533');grad.addColorStop(1,'#1a271e');c.fillStyle=grad;c.fillRect(0,0,1024,VIEW.top);c.fillStyle='#839171';c.fillRect(0,VIEW.top-3,1024,3);
-  this.panel(12,12,78,86,'#17251a');c.save();c.beginPath();c.rect(15,15,72,80);c.clip();drawSprite(c,'infantry',0,51,183,101,176,false,g.character);c.restore();
+  this.panel(12,12,78,86,'#17251a');c.save();c.beginPath();c.rect(15,15,72,80);c.clip();drawSprite(c,'infantry',0,51,183,101,176,false,g.character,1,p.look?.outfit);c.restore();
   this.text(formatMoney(g.money),106,42,31,'#f3d479','left',800);this.text('×'+g.lives,318,41,24,'#e7cea0','right');
   const low=ratio<.25;c.fillStyle='#101b14';c.fillRect(104,60,216,31);c.fillStyle='#384535';c.fillRect(108,64,208,23);c.fillStyle=low?'#d94e3f':'#c2b257';c.fillRect(108,64,208*clamp(ratio,0,1),23);
   this.text(`${Math.ceil(Math.max(0,p.hp))} / ${p.maxHp}`,212,82,20,'#fff8d9','center',800);
   this.panel(341,12,323,86,'#263225');this.text(g.weapon.name.toUpperCase(),502,32,18,'#e3e5cc','center');
-  const wi=cropSprite('weapons',g.weapon.sprite),gw=Math.min(150,60*wi.width/wi.height);drawSprite(c,'weapons',g.weapon.sprite,433,96,gw,60);
+  const wi=cropSprite('weapons',g.weapon.sprite),gw=Math.min(150,60*wi.width/wi.height);drawSprite(c,'weapons',g.weapon.sprite,433,96,gw,60,false,0,1,p.look?.finish);
   ammoDisplay(this,g);rareHud(this,g);
   c.fillStyle='#cfbb7b';c.beginPath();c.moveTo(647,25);c.lineTo(657,25);c.lineTo(652,31);c.fill();this.minimap(g);
   if(p.alive&&g.stage!=='entrance'){motionHud(this,g);counterNotice(this,g);streakHud(this,g);}
+  if(g.challengeNotice?.until>g.time&&!g.weaponSwapOffer()&&p.alive&&g.phase==='playing'){
+   const cue=g.challengeNotice;
+   c.save();c.globalAlpha=Math.min(1,(cue.until-g.time)*3);
+   c.fillStyle='#142019e6';c.fillRect(772,VIEW.bottom-37,238,27);
+   this.text('★   '+cue.label,891,VIEW.bottom-18,14,cue.done?'#f4d16e':'#e3ead7','center',800);
+   c.restore();
+  }
   if(this.weaponMenu)this.weaponRack(g);
  }
  lowHealth(g){const c=this.ctx,p=g.player;if(!p.alive)return;const ratio=p.hp/p.maxHp;if(ratio>=.25&&p.hurt<=0)return;c.save();const pulse=this.reducedMotion?.75:.65+Math.sin(g.time*Math.PI*2)*.12;const alpha=ratio<.25?pulse*.45:Math.min(.25,p.hurt*2);const gradient=c.createRadialGradient(512,390,190,512,390,600);gradient.addColorStop(0,'#a61e1000');gradient.addColorStop(1,`rgba(189,38,25,${alpha})`);c.fillStyle=gradient;c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);if(ratio<.25){c.strokeStyle='#d7523d';c.lineWidth=3;c.globalAlpha=pulse;c.strokeRect(2,VIEW.top+2,1020,VIEW.bottom-VIEW.top-4);}c.restore();}

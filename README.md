@@ -41,6 +41,8 @@ Crouch in Grassland trenches for cover. On the Frozen Front, brake with **S** an
 
 In **The Last Stronghold**, each HQ supplies all three roads. Destroy the **upper HQ** to stop new aircraft, the **middle HQ** to stop armor production or the **lower HQ** to silence artillery. Choose the order that suits your squad. When the last one falls, up to one surviving ground escort from each front joins you at the gate. The Warlord Samurai’s blue crescents pass straight through your troops. Dodge the sweep, then hit the glowing core to stop the falling blades. Back away from the twin swords and jump the final charge.
 
-For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
+Earn up to **three stars per mission** for winning, finishing without losing a life or using a checkpoint, and completing a special challenge. Stars earned on separate runs add up. Pause to check the challenge. The **Field locker** holds 12 unlockable outfits, weapon finishes and insignia for Jack and Mary. All rewards are cosmetic.
+
+To try any front without changing campaign progress, open **Mission Select** and enable **Practice**.
 
 [MIT License](LICENSE) · [Contributing](CONTRIBUTING.md)

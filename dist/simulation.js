@@ -85,6 +85,7 @@ export class Game {
  ground(x,lane=0){const y=800-lane*LANE_HEIGHT+groundShift(this,x,lane);if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
  start(index=0,difficulty='regular',character=0){
   this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=[76,86,92,98,null][this.mission.id];this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.breachReady=false;this.breachUntil=0;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
+  this.challengeNotice=null;
   this.lastImpact={};this.triggers={};this.lootSeed=this.seed;this.discardHeld=false;this.discovery=null;
   this.stats.rareDrops=0;this.stats.specialShots=0;this.stats.discards=0;
   this.streak=newStreak();this.sortie=null;this.stats.bestStreak=0;this.stats.airCalls=0;

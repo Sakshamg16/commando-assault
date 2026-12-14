@@ -371,6 +371,9 @@ export class AudioEngine extends Synth {
   }
   else if(e.type==='hurt'){this.hiss(.075,.24,550);this.tone(85,.08,'triangle',.2);}
 
+  else if(e.type==='challenge'){
+   for(const [i,hz] of [494,660,988].entries())this.tone(hz,.22,'glass',warning?.068:.132,t+i*.09);
+  }
   else if(e.type==='wing'){
    this.hiss(1.45,.4,315,t,this.fxBus,'bandpass',-.6,1450);
    this.hiss(1.31,.47,1800,t+.58,this.fxBus,'lowpass',.6,181);

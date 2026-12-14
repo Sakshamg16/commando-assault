@@ -22,3 +22,68 @@
 .armory-grid .weapon-card{display:flex;align-items:center;flex-direction:column;padding:1.2cqw;gap:.35cqw}
 .armory-grid .weapon-card b{font-size:1.12cqw;margin-top:.45cqw;letter-spacing:.065em}
 .armory-grid .weapon-card span{font-size:1.24cqw;line-height:1.35;color:#dfdfcc}
+
+/* Service record and personal equipment */
+.stars{display:inline-flex;align-items:center;gap:.34cqw;letter-spacing:0;font:2.1cqw/1 Arial,sans-serif;z-index:1}
+.stars i,#run-stars i{font-style:normal;color:#9da491}
+.stars .on,#run-stars .on i,.star-total{color:#ffdc77;text-shadow:0 1px 4px #080b08}
+.star-total{white-space:nowrap}
+button .star-total{margin-left:.7em}
+.mission-card .stars{background:#121d1bc7;border:1px solid #bacbac60;padding:.55cqw .85cqw}
+.mission-card .status{font-weight:700;text-shadow:0 1px 3px #000}
+.briefing-map .small-button{position:absolute;right:1.1cqw;top:1.1cqw;background:#101e19eb}
+.briefing-challenge{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,#0b1714,#0c1a15df 78%,transparent);padding:4cqw 1.7cqw 1.5cqw}
+.briefing-challenge div{display:flex;justify-content:space-between;align-items:center;color:var(--gold);font-size:1.43cqw;letter-spacing:.065em}
+.briefing-challenge p{margin:.4cqw 0 .7cqw;font-size:1.55cqw;color:#f6f1e0}
+.briefing-challenge small{color:#c0c8ae;white-space:pre;font-size:1.27cqw}
+#locker-screen{background:linear-gradient(130deg,#293a30fa,#101913)}
+.locker-grid{display:grid;grid-template-columns:38% 1fr;gap:3.1cqw}
+.locker-display{position:relative;background:linear-gradient(#899c8588,#121d19bd),url('assets/mission1.png') 50% 50%/cover;border:1px solid #a8b59499;box-shadow:inset 0 0 0 .48cqw #131e1888,inset 0 0 6cqw #101711}
+canvas#locker-art{display:block;width:100%;height:auto;aspect-ratio:480/520;pointer-events:none;background:transparent}
+.locker-models{position:absolute;bottom:1.6cqw;display:flex;left:1.6cqw;right:1.6cqw;gap:1cqw}
+.locker-models button,.locker-options button{background:#142019;color:#dedfc7;border:1px solid #627157;line-height:1.22;padding:.85cqw 0;font-weight:700}
+.locker-models button{flex:1;font-size:1.4cqw;letter-spacing:.12em}
+.locker-models [aria-pressed=true],.locker-options [aria-pressed=true]{border-color:var(--gold);background:#454427;color:#ffdf8a;box-shadow:inset 0 0 0 2px #151d13}
+.locker-options button:hover,.locker-models button:hover{border-color:#f3eac0}
+.locker-tally,.locker-bottom{display:flex;align-items:center;justify-content:space-between;gap:1.4cqw}
+.locker-tally .star-total{font-size:2cqw}
+#next-reward,.locker-bottom p{color:#c2c9af;font-size:1.46cqw}
+#star-track{display:flex;gap:.3cqw;margin-top:1cqw}
+#star-track i{flex:1;height:.65cqw;background:#435044}
+#star-track .earned{background:#ebc56d}
+#designs fieldset{border:none;display:grid;grid-template-columns:repeat(5,1fr);gap:.67cqw;padding:0;margin:2.2cqw 0 0}
+#designs legend{font-size:1.38cqw;color:#d9dbc2;margin-bottom:.85cqw;padding:0;text-transform:uppercase;letter-spacing:.11em;font-weight:700}
+#designs button{display:flex;flex-direction:column;align-items:center;gap:.55cqw}
+#designs i{display:block;width:60%;height:1.65cqw;transform:skewX(-18deg);background:linear-gradient(130deg,#121715bb,transparent 35%,#fff6 55%,transparent 70%),var(--paint);box-shadow:0 2px 0 #080f08}
+#designs strong{font-size:1.29cqw}
+#designs small{font-weight:500;font-size:1.15cqw;color:#c1c9b4}
+#designs .locked small{color:var(--gold)}
+.locker-bottom{margin-top:2.8cqw}
+.locker-bottom button{width:35%;font-size:1.85cqw}
+.locker-bottom button:disabled{filter:saturate(.3) brightness(.74)}
+#pause-challenge{background:#131e18d9;font-size:1.32cqw;padding:1cqw 1.24cqw;margin:0 0 1cqw}
+#pause-challenge b{color:#f1cf79}
+#pause-challenge p{margin:.3em 0}
+#pause-challenge small{color:#bcc2a6}
+.modal.result{width:70%;padding:2.65cqw 3.6cqw}
+.modal.result h2{margin:.24em 0}
+.result .result-stats{margin:1.9cqw 0}
+.result .result-stats small{font-size:1.16cqw}
+#run-stars{display:flex;justify-content:space-evenly;border:1px solid #85927550;background:#101b17d6;padding:.85cqw 0 1.25cqw}
+#run-stars div{flex:1;display:grid;gap:.32cqw;text-align:center}
+#run-stars div+div{border-left:1px solid #9da48d55}
+#run-stars i{font:4.5cqw/1 Arial,sans-serif}
+#run-stars strong{font-size:1.54cqw}
+#run-stars small{font-size:1.18cqw;color:#bdc4ae}
+#run-stars .on small{color:var(--gold)}
+#result-loot{display:flex;gap:.9cqw;align-items:center;justify-content:space-between;background:#24332c;border:1px solid #899577;width:100%;padding:1cqw;font-size:1.28cqw}
+#result-loot b,#result-loot strong{color:var(--gold);white-space:nowrap}
+#result-loot:hover{border-color:var(--gold)}
+.result-links{display:flex;gap:1.2cqw}
+.result-links .military-button{font-size:1.7cqw;min-height:4cqw}
+@media(prefers-reduced-motion:no-preference){
+ #run-stars .on i{animation:award .42s ease-out backwards}
+ #run-stars div:nth-child(2) i{animation-delay:.15s}
+ #run-stars div:nth-child(3) i{animation-delay:.3s}
+ @keyframes award{from{opacity:0;transform:translateY(8px) scale(1.43)}to{opacity:1;transform:translateY(0) scale(1)}}
+}

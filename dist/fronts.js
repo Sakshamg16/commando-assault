@@ -1,4 +1,5 @@
 import {WORLD_WIDTH} from './data.js';
+import {evading} from './movement.js';
 import {blastField} from './battlefield.js';
 import {callGuard} from './stronghold.js';
 import {frontLimit,enemyCount} from './campaign.js';
@@ -184,7 +185,8 @@ function eruption(g,v,dt){
    v.hit.push(t.id);
    const dealt=g.hit(t,t===p?168*g.difficulty.damage:275,{team:0,lane:v.lane,
     shooter:'hazard',kind:'lava',x:v.x,y:t.y-18,knockX:t.x-v.x});
-   if(t===p&&dealt>0)v.atRisk=false;
+   // An invulnerability window alone cannot earn an evasion.
+   if(t===p&&(dealt>0||!evading(p)))v.atRisk=false;
   }
   if(v.age<.83)return;
   if(v.atRisk&&p.alive&&p.lane===v.lane)g.stats.ventDodges++;
