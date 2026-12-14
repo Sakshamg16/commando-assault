@@ -1,4 +1,4 @@
-import {cropSprite,drawSprite} from './assets.js';
+import {cropSprite,drawSprite,shade} from './assets.js';
 import {nozzle,sprayLength} from './specialists.js';
 
 const tau=Math.PI*2;
@@ -30,7 +30,7 @@ export function drawSpecialist(c,g,e,reduced){
  const bob=e.vx?stride*(e.role==='engineer'?2:.9):0;
  c.save();c.translate(dead?e.death.x:e.x,dead?e.death.y:e.y+bob);c.scale(e.facing,1);
  if(dead){
-  c.globalAlpha=Math.min(1,6-age);c.filter='saturate(.45) brightness(.64)';
+  c.globalAlpha=Math.min(1,6-age);
   c.rotate(e.role==='engineer'?-Math.min(1,age*2.6)*1.45:e.death.angle*e.facing);
  }else if(e.stage==='rev')c.rotate(-.024*(reduced?1:Math.sin(g.time*49)));
  else if(e.stage==='skid')c.rotate(-.09*(1-phase));
@@ -40,7 +40,7 @@ export function drawSpecialist(c,g,e,reduced){
   const lift=Math.min(1,phase*1.9);
   if(lift<1){c.globalAlpha=1-lift;silhouette(c,e,base,base);}
   c.globalAlpha=lift;silhouette(c,e,frame,base);c.globalAlpha=1;
- }else silhouette(c,e,frame,base);
+ }else silhouette(c,e,dead?shade(frame,.64,.45):frame,base);
  if(!dead && e.role==='outrider' && (e.stage==='rev'||e.stage==='charge'||e.stage==='skid')){
   c.fillStyle='#ceb68c';c.globalAlpha=.63;
   for(let i=0;i<8;i++){

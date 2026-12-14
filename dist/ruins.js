@@ -1,6 +1,6 @@
 import {forwardPost} from './squads.js';
 import {hole} from './fronts.js';
-import {cropSprite,drawSprite} from './assets.js';
+import {cropSprite,drawSprite,scorched,shade} from './assets.js';
 import {fortificationPieces,towerPose} from './fortification-rig.js';
 import {grain,light,puff,saturate} from './element-art.js';
 
@@ -90,8 +90,8 @@ function collapse(c,item,age){
  const bounce=u<1?0:Math.sin((age-.81)*21)*Math.exp(-10*(age-.81));
  const split=-h*.22;
  c.save();c.beginPath();c.rect(-2*w,-2*h,w*4,2*h+6);c.clip();
- c.filter='saturate('+(1-u*.63)+') brightness('+(1-.45*u)+')';
- function masonry(){c.scale(team,1);c.drawImage(base,-w*.5,-h,w,h);}
+ const blocks=scorched(base,u);
+ function masonry(){c.scale(team,1);c.drawImage(blocks,-w*.5,-h,w,h);}
  c.save();c.beginPath();c.rect(-w,split-2,w*2,h);c.clip();masonry();c.restore();
  for(const side of [-dir,dir]){
   const t=saturate((age-(side===dir?.07:.18))/(side===dir?.71:.64));
@@ -108,7 +108,7 @@ function collapse(c,item,age){
  const drop=-p.origin.y-h*.098;
  c.save();c.translate(p.origin.x+dir*t*w*.64,p.origin.y+drop*t*t-58*t*(1-t)-Math.abs(bounce)*14);
  c.scale(team,1);c.rotate(p.rotation+dir*team*(2.81*t+.11*bounce));
- c.drawImage(gun,-p.rig.pivot[0]*p.sx,-p.rig.pivot[1]*p.sy,p.rig.size[0]*p.sx,p.rig.size[1]*p.sy);c.restore();
+ c.drawImage(scorched(gun,u),-p.rig.pivot[0]*p.sx,-p.rig.pivot[1]*p.sy,p.rig.size[0]*p.sx,p.rig.size[1]*p.sy);c.restore();
  c.restore();
  if(u>.36)for(let i=0;i<23;i++){
   const r=grain(i+seed),t=saturate((age-.29-r*.2)/.56);
@@ -120,13 +120,12 @@ function collapse(c,item,age){
 }
 function vehicle(c,item,age){
  const {atlas,index,dir,w,h,facing}=item;
- const image=cropSprite(atlas,index);
+ const cell=cropSprite(atlas,index),image=shade(cell,age<.23?.63:.46,.35);
  if(!image)return;
  const u=saturate(age/.46),split=-h*(item.air?.54:.42);
  c.save();
  c.beginPath();c.rect(-w,-h*1.2,2*w,h*1.2+3);c.clip();
  c.translate(0,h*.085*u);c.scale(facing,1);
- c.filter='brightness('+( .68-.22*u)+') saturate(.35)';
  c.save();c.rotate(.09*u*facing);c.beginPath();c.rect(-w,split,2*w,h);c.clip();
  c.drawImage(image,-w*.5,-h,w,h);c.restore();
  // Peel a separate panel away from the chassis. Crews leave the bike.

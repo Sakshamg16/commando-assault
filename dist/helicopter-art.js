@@ -1,4 +1,4 @@
-import {drawSprite} from './assets.js';
+import {drawSprite,cropSprite,drawCell,shade} from './assets.js';
 import {gunnerPose} from './helicopter.js';
 
 function rotor(c,x,y,length,phase,tail){
@@ -19,9 +19,11 @@ export function drawHelicopter(c,g,e){
  const x=dead?e.death.x:e.x,y=dead?e.death.y:e.y,bank=dead?e.death.angle:flight.bank;
  const phase=dead?flight.phase*24+Math.min(1,g.time-e.deadAt)*4:flight.phase*24;
  c.save();
- if(dead){c.filter='saturate(.42) brightness(.62)';c.globalAlpha*=Math.min(1,6-g.time+e.deadAt);}
+ if(dead)c.globalAlpha*=Math.min(1,6-g.time+e.deadAt);
+ const body=cropSprite('helicopter-crew',0),crew=cropSprite('helicopter-crew',1),tube=cropSprite('helicopter-crew',2);
+ const falling=sprite=>dead?shade(sprite,.62,.42):sprite;
  c.save();c.translate(x,y);c.rotate(bank);
- drawSprite(c,'helicopter-crew',0,0,0,e.w,e.h);
+ drawCell(c,falling(body),0,0,e.w,e.h);
  rotor(c,-.164*e.w,-e.h*.975,e.w*.465,phase,false);
  rotor(c,.444*e.w,-e.h*.603,e.w*.054,-phase*1.4,true);
  c.restore();
@@ -31,13 +33,13 @@ export function drawHelicopter(c,g,e){
   const gunner=flight.gunners[i],p=gunnerPose(e,i),face=gunner.face;
   const kick=gunner.kick,size=i===0?58:55;
   c.save();c.translate(p.x,p.y);c.rotate(flight.bank+face*kick*.065);
-  if(i===1)c.filter=dead?'brightness(.5)':'brightness(.87) saturate(.72)';
-  drawSprite(c,'helicopter-crew',1,-face*2,30,size*.73,size,face>0);
+  const uniform=i===1?shade(crew,dead?.5:.87,dead?1:.72):falling(crew);
+  drawCell(c,uniform,-face*2,30,size*.73,size,face>0);
   c.restore();
   c.save();c.translate(p.handX,p.handY);c.rotate(gunner.angle);
   // Point the generated left-facing barrel along the simulated shot direction.
   c.scale(-1,face);c.translate(kick*3,0);
-  drawSprite(c,'helicopter-crew',2,-3,8,32,15);c.restore();
+  drawCell(c,falling(tube),-3,8,32,15);c.restore();
   if(!dead&&gunner.flash>0){
    const flash=gunner.flash/.115;
    c.save();c.translate(p.muzzleX,p.muzzleY);c.rotate(gunner.angle);

@@ -1,4 +1,4 @@
-import {cropSprite,drawSprite} from './assets.js';
+import {cropSprite,drawSprite,drawCell,shade} from './assets.js';
 import {firePlume,grain,light,puff,saturate,shard} from './element-art.js';
 import {inTrench,slippery} from './fronts.js';
 import {SERVICES} from './stronghold.js';
@@ -36,8 +36,9 @@ function grass(c,g,visible){
   if(!visible(s.x,s.y,96))continue;
   const integrity=s.hp/s.maxHp;
   c.save();c.translate(s.x,s.y+3);
-  if(s.hp<=0){c.globalAlpha=.73;c.filter='brightness(.49)';c.translate(1,5);c.rotate(.08);}
-  drawSprite(c,'structures',7,0,0,s.w+10,s.hp?s.h:20);
+  if(s.hp<=0){c.globalAlpha=.73;c.translate(1,5);c.rotate(.08);}
+  const body=cropSprite('structures',7);
+  drawCell(c,s.hp?body:shade(body,.49),0,0,s.w+10,s.hp?s.h:20);
   if(integrity<.7)drawSprite(c,'siege-effects',14,0,-1,66,s.hp?48:16);
   c.restore();
   durability(c,s.x,s.y-s.h-9,integrity,'#f2d489');
@@ -98,8 +99,8 @@ function power(r,g,s,visible){
  c.setLineDash([24,11]);c.lineDashOffset=-t*37;c.stroke();c.setLineDash([]);
  if(visible(s.x,y,153)){
   c.save();c.translate(s.x,y);
-  if(!on)c.filter='grayscale(1) brightness(.45)';
-  drawSprite(c,'structures',0,0,0,123,87);
+  const body=cropSprite('structures',0);
+  drawCell(c,on?body:shade(body,.45,0),0,0,123,87);
   if(on){
    // Three lit coils and a high-voltage warning over the painted housing.
    for(let i=-1;i<=1;i++){
@@ -120,10 +121,10 @@ function power(r,g,s,visible){
   if(!visible(gun.x,gun.y,640))continue;
   const m=gun.lock;
   c.save();c.translate(gun.x,gun.y);
-  if(!on)c.filter='grayscale(1) brightness(.46)';
+  const sentry=cropSprite('specialist-effects',3);
   const face=(m?.x??g.player.x)<gun.x?-1:1;
   c.scale(face,1);
-  drawSprite(c,'specialist-effects',3,-18,54,63,71);
+  drawCell(c,on?sentry:shade(sentry,.46,0),-18,54,63,71);
   if(on)light(c,0,0,m?30:21,m?'#ff6842':color,gun.flash>g.time?1:.41+.15*Math.sin(t*7));
   c.restore();
   if(m){

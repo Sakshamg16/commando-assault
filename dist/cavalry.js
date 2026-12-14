@@ -11,7 +11,7 @@ const paths={
  shin:[[187,171],[198,171],[218,202],[218,211],[207,211],[198,191]],
  hoof:[[205,205],[216,202],[234,225],[211,228],[208,215]],
 };
-let pieces;
+const splitSheets=new WeakMap();
 function split(image){
  const result={};
  for(const [name,points] of Object.entries(paths)){
@@ -76,7 +76,7 @@ function limb(c,piece,ax,ay,bx,by,a,b){
  c.scale(1,Math.hypot(b.y-a.y,b.x-a.x)/Math.hypot(by-ay,bx-ax));
  c.drawImage(piece.canvas,piece.x-ax,piece.y-ay);c.restore();
 }
-function leg(c,l){
+function leg(c,l,pieces){
  const {front,far,hip,knee,ankle}=l,part=k=>pieces[k+(far?'Far':'')];
  c.fillStyle=far?'#321b12':'#663b23';
  for(const joint of [knee,ankle]){
@@ -93,14 +93,15 @@ function leg(c,l){
   limb(c,part('rear'),84,130,51,155,hip,knee);
  }
 }
-function hinged(c,name,x,y,angle){
+function hinged(c,pieces,name,x,y,angle){
  const piece=pieces[name];
  c.save();c.translate(x,y);c.rotate(angle);
  c.drawImage(piece.canvas,piece.x-x,piece.y-y);c.restore();
 }
 
 export function drawCavalry(c,e,image,time,reduced){
- pieces??=split(image);
+ if(!splitSheets.has(image))splitSheets.set(image,split(image));
+ const pieces=splitSheets.get(image);
  const {legs,bounce,beat,run,lean}=horsePose(e,time);
  const age=e.hp<=0?Math.max(0,time-e.deadAt):0;
  const bend=Math.min(1,age*2.8),fold=bend*bend*(3-2*bend);
@@ -115,16 +116,16 @@ export function drawCavalry(c,e,image,time,reduced){
   l.tilt+=sign*fold*.85;
  }
  c.save();c.scale(e.w/260,e.h/228);c.translate(-130,-228);
- for(const l of legs)if(l.far)leg(c,l);
+ for(const l of legs)if(l.far)leg(c,l,pieces);
  c.save();c.translate(0,bounce+fold*57);
  const sway=reduced?0:Math.sin(time*3.2+e.id)*.08+Math.sin(beat)*.12*run;
- hinged(c,'tail',65,103,sway);
+ hinged(c,pieces,'tail',65,103,sway);
  const body=pieces.body;c.drawImage(body.canvas,body.x,body.y);
- hinged(c,'neck',178,100,fold*.52+(reduced||fold?0:.052*run*Math.sin(beat*2)+.018*Math.sin(time*3)));
+ hinged(c,pieces,'neck',178,100,fold*.52+(reduced||fold?0:.052*run*Math.sin(beat*2)+.018*Math.sin(time*3)));
  c.save();c.translate(-104*fall,fall*fall*39-66*fall*(1-fall));
- hinged(c,'rider',127,87,lean-1.36*fall);
+ hinged(c,pieces,'rider',127,87,lean-1.36*fall);
  c.restore();
  c.restore();
- for(const l of legs)if(!l.far)leg(c,l);
+ for(const l of legs)if(!l.far)leg(c,l,pieces);
  c.restore();
 }

@@ -3,25 +3,26 @@ import {light,puff} from './element-art.js';
 import {reaction} from './battlefield.js';
 import {sapperPack} from './counters.js';
 import {drawStride,stridePose} from './stride.js';
-import {art,cropSprite,frameFor,drawSprite} from './assets.js';
+import {art,cropSprite,frameFor,drawSprite,drawCell,shade} from './assets.js';
 import {firingProfile} from './weapon-effects.js';
 import {weaponPose} from './combat-geometry.js';
 import {deathFrame} from './death-animation.js';
 const cap=(n,a,b)=>Math.max(a,Math.min(b,n));
 
-function limb(c,row,column,start,end,atlas='infantry-rig',outfit){
- const image=cropSprite(atlas,row*6+column,0,outfit),meta=frameFor(atlas,row*6+column);
+const fallen=(image,dark)=>dark?shade(image,.72,.55):image;
+function limb(c,row,column,start,end,atlas='infantry-rig',outfit,dark){
+ const image=fallen(cropSprite(atlas,row*6+column,0,outfit),dark),meta=frameFor(atlas,row*6+column);
  if(!image)return;
  const p=meta.proximal||{x:.1,y:.5},d=meta.distal||{x:.9,y:.5};
  const ax=p.x*image.width,ay=p.y*image.height,dx=(d.x-p.x)*image.width,dy=(d.y-p.y)*image.height;
  const scale=Math.hypot(end.x-start.x,end.y-start.y)/Math.hypot(dx,dy);
  c.save();c.translate(start.x,start.y);c.rotate(Math.atan2(end.y-start.y,end.x-start.x)-Math.atan2(dy,dx));c.scale(scale,scale);c.drawImage(image,-ax,-ay);c.restore();
 }
-function arm(c,row,shoulder,wrist,h,facing,atlas='infantry-rig',outfit){
+function arm(c,row,shoulder,wrist,h,facing,atlas='infantry-rig',outfit,dark){
  const dx=wrist.x-shoulder.x,dy=wrist.y-shoulder.y,l1=h*.23,l2=h*.26,d=cap(Math.hypot(dx,dy),1,l1+l2-.1);
  const a=Math.atan2(dy,dx),bend=Math.acos(cap((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1));
  const elbow={x:shoulder.x+Math.cos(a+facing*bend)*l1,y:shoulder.y+Math.sin(a+facing*bend)*l1};
- limb(c,row,4,shoulder,elbow,atlas,outfit);limb(c,row,5,elbow,wrist,atlas,outfit);
+ limb(c,row,4,shoulder,elbow,atlas,outfit,dark);limb(c,row,5,elbow,wrist,atlas,outfit,dark);
 }
 // A hot core expands first, then separates into streaks and a cooling rim.
 export function muzzleFlash(c,x,y,angle,kind,life=.08,size=1,duration=.12){
@@ -210,14 +211,14 @@ export function drawInfantryDeath(c,e,row,time){
  // hooded grenadier and medic so a death never changes the character's uniform.
  const atlasRow=e.rigAtlas?null:row===7?6:row<5?row:null;
  c.save();c.globalAlpha*=cap(6-age,0,1);
- if(age>1)c.filter='saturate(.55) brightness(.72)';
  if(atlasRow!==null&&art['infantry-deaths']){
   const index=atlasRow*5+frame,b=frameFor('infantry-deaths',index).bounds;
   const scale=e.h/art['infantry-deathsBounds'].rowReferenceHeight[atlasRow];
   c.save();c.translate(d.x,d.y);
   const settle=Math.sin(impact*28)*Math.exp(-impact*9);
   c.rotate(d.angle+d.dir*settle*.15);
-  drawSprite(c,'infantry-deaths',index,0,0,(b[2]-b[0])*scale,(b[3]-b[1])*scale,e.facing<0,0,1,e.look?.outfit);c.restore();
+  const cell=cropSprite('infantry-deaths',index,0,e.look?.outfit);
+  drawCell(c,fallen(cell,age>1),0,0,(b[2]-b[0])*scale,(b[3]-b[1])*scale,e.facing<0);c.restore();
  }else drawArticulatedDeath(c,e,row,time);
  if(d.kind==='electric'&&age<.4){
   c.strokeStyle='#b4f1ff';c.lineWidth=1.7;c.shadowColor='#43b8ff';c.shadowBlur=8;c.beginPath();
@@ -230,7 +231,8 @@ export function drawInfantryDeath(c,e,row,time){
 // death sheet. These are pieces of the existing painted sprite, never a new silhouette.
 export function drawArticulatedDeath(c,e,row,time,legacy=false){
  const d=e.death;if(!d)return;const age=time-e.deadAt,t=cap((age-.08)/.48,0,1),fall=t*t*(3-2*t);
- const atlas=e.rigAtlas||'infantry-rig',image=legacy?cropSprite('enemies',e.enemyRow*4):cropSprite(atlas,row*6,0,e.look?.outfit);
+ const atlas=e.rigAtlas||'infantry-rig';
+ const image=fallen(legacy?cropSprite('enemies',e.enemyRow*4):cropSprite(atlas,row*6,0,e.look?.outfit),age>1);
  if(!image)return;
  const h=e.h,w=h*image.width/image.height,cut=image.height*.59,hipY=-h*(.41*(1-fall)+.13*fall),angle=d.dir*fall*1.49+d.angle;
  c.save();c.translate(d.x,d.y);c.scale(e.facing<0?-1:1,1);
@@ -242,8 +244,8 @@ export function drawArticulatedDeath(c,e,row,time,legacy=false){
  c.save();c.translate(0,hipY);c.rotate(tilt);c.drawImage(image,0,0,image.width,cut,-w/2,-h*.59,w,h*.59);c.restore();
  if(!legacy){
   const shoulder={x:Math.sin(tilt)*h*.38,y:hipY-Math.cos(tilt)*h*.38};
-  arm(c,row,{x:shoulder.x-w*.09,y:shoulder.y},{x:shoulder.x-localDir*h*.17,y:-h*.08-(1-fall)*h*.12},h,1,atlas,e.look?.outfit);
-  arm(c,row,shoulder,{x:shoulder.x+localDir*h*.12,y:-h*.055-(1-fall)*h*.16},h,1,atlas,e.look?.outfit);
+  arm(c,row,{x:shoulder.x-w*.09,y:shoulder.y},{x:shoulder.x-localDir*h*.17,y:-h*.08-(1-fall)*h*.12},h,1,atlas,e.look?.outfit,age>1);
+  arm(c,row,shoulder,{x:shoulder.x+localDir*h*.12,y:-h*.055-(1-fall)*h*.16},h,1,atlas,e.look?.outfit,age>1);
  }
  c.restore();
 }

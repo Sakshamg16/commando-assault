@@ -22,7 +22,7 @@ import {drawBossPattern,drawBossHinge,drawMaskCharge} from './boss-art.js';
 import {drawHelicopter} from './helicopter-art.js';
 import {drawSpecialist,drawDevice} from './specialist-art.js';
 import {samuraiPort,samuraiPattern} from './samurai.js';
-import {art,drawSprite,rectFor,drawMenu,cropSprite} from './assets.js';
+import {art,drawSprite,rectFor,drawMenu,cropSprite,scorched,shade} from './assets.js';
 import {WEAPON_MAP,UNITS,VIEW,WORLD_WIDTH,formatMoney,healthPercent} from './data.js';
 import {BREACH_SECONDS,clamp,segmentHit,hitBox} from './simulation.js';
 import {drawInfantry,drawArticulatedDeath,drawHeldWeapon,muzzleFlash} from './actor-renderer.js';
@@ -189,11 +189,10 @@ export class Renderer {
    const p=towerPose(e),{base,gun}=fortificationPieces(p.index,cropSprite);
    {
     const integrity=clamp(e.hp/e.maxHp,0,1);
-    c.save();c.filter=`brightness(${.58+.42*integrity}) saturate(${.5+.5*integrity})`;
-    c.save();c.translate(e.x,e.y);c.scale(p.face,1);c.drawImage(base,-p.w/2,-p.h,p.w,p.h);c.restore();
+    const damage=1-integrity;
+    c.save();c.translate(e.x,e.y);c.scale(p.face,1);c.drawImage(scorched(base,damage),-p.w/2,-p.h,p.w,p.h);c.restore();
     c.save();c.translate(p.origin.x,p.origin.y);c.scale(p.face,1);c.rotate(p.rotation);
-    c.drawImage(gun,-p.rig.pivot[0]*p.sx,-p.rig.pivot[1]*p.sy,p.rig.size[0]*p.sx,p.rig.size[1]*p.sy);c.restore();
-    c.restore();
+    c.drawImage(scorched(gun,damage),-p.rig.pivot[0]*p.sx,-p.rig.pivot[1]*p.sy,p.rig.size[0]*p.sx,p.rig.size[1]*p.sy);c.restore();
     if(spotting){
      const x=e.x,y=e.y-e.h-19;
      c.save();c.lineWidth=2;c.strokeStyle='#ffcd72';c.fillStyle='#fff3b6';
@@ -213,20 +212,21 @@ export class Renderer {
   }else if(e.sprite<0&&!e.melee){
    const row=e.rigRow??(e.team>0?2:e.enemyRow===0?0:3);drawInfantry(c,e,WEAPON_MAP[e.weapon]||WEAPON_MAP.sg200,row,g.time,dead?age:null,this.reducedMotion);
   }else if(e.melee){
-   if(dead){c.globalAlpha=clamp(6-age,0,1);if(age>1)c.filter='saturate(.55) brightness(.72)';drawArticulatedDeath(c,e,3,g.time,true);c.restore();return;}
+   if(dead){c.globalAlpha=clamp(6-age,0,1);drawArticulatedDeath(c,e,3,g.time,true);c.restore();return;}
    drawFighter(c,e,cropSprite('enemies',e.enemyRow*4),this.reducedMotion);
   }else{
    const braced=e.duel && ['brace','sweep'].includes(e.duel.stage);
    const bob=e.unitIndex===3?0:braced?4:e.vx?Math.sin(e.frame*2)*1.2:0;
-   let height=e.h;if(dead){if(!e.air)height*=1-clamp(age/.8,0,1)*.30;c.filter='grayscale(.8) brightness(.48)';c.globalAlpha=clamp(6-age,0,1);}
+   let height=e.h;if(dead){if(!e.air)height*=1-clamp(age/.8,0,1)*.30;c.globalAlpha=clamp(6-age,0,1);}
    if(braced&&!dead)height*=.96;
    const rigged=!dead&&e.role!=='repair'&&vehiclePose(e);
    c.save();c.translate(dead&&e.death?e.death.x:e.x,dead&&e.death?e.death.y:e.y+bob);if(dead&&e.death)c.rotate(e.death.angle);if(e.facing<0)c.scale(-1,1);
    if(e.unitIndex===3){
-    drawCavalry(c,e,cropSprite('vehicles',0),g.time,this.reducedMotion);
+    const horse=cropSprite('vehicles',0);
+    drawCavalry(c,e,dead?shade(horse,.48,.2):horse,g.time,this.reducedMotion);
    }else if(e.role==='repair'){
     const {base}=vehiclePieces(e.sprite,cropSprite);
-    c.drawImage(base,-e.w/2,-height,e.w,height);
+    c.drawImage(dead?shade(base,.48,.2):base,-e.w/2,-height,e.w,height);
     // Field workshop on the painted six-wheel chassis.
     const box=c.createLinearGradient(0,-height,0,0);
     box.addColorStop(0,'#969276');box.addColorStop(.45,'#635f49');box.addColorStop(1,'#373b32');
@@ -237,7 +237,7 @@ export class Renderer {
     c.fillStyle='#e1aa4d';c.fillRect(15,-height*.88,7,5);
    }else if(rigged){const {base}=vehiclePieces(e.sprite,cropSprite);c.drawImage(base,-e.w/2,-height,e.w,height);}
    else{
-   const im=cropSprite('vehicles',e.sprite);
+   const cell=cropSprite('vehicles',e.sprite),im=dead?shade(cell,.48,.2):cell;
    if(!dead&&['sling','hell'].includes(e.patternFight?.kind))drawBossHinge(c,g,e,im,this.reducedMotion);
    else if(!dead&&e.recoil>0&&e.sprite>=2&&!e.air){const cut=im.height*.52;c.drawImage(im,0,cut,im.width,im.height-cut,-e.w/2,-height*.48,e.w,height*.48);c.drawImage(im,0,0,im.width,cut,-e.w/2-e.recoil*5,-height,e.w,height*.52);}
    else c.drawImage(im,-e.w/2,-height,e.w,height);}

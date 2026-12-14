@@ -19,7 +19,42 @@ export function cropSprite(name,index=0,row=0,paint=''){
  if(paint)paintCrop(c,name,paint,index,row);
  cropped.set(key,canvas);return canvas;
 }
-export function drawSprite(ctx,name,index,x,y,w,h,flip=false,row=0,alpha=1,paint=''){const sprite=cropSprite(name,index,row,paint);if(!sprite)return;ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.globalAlpha*=alpha;ctx.drawImage(sprite,-w/2,-h,w,h);ctx.restore();}
+// Filtering an articulated actor on the main canvas creates a temporary
+// layer for every arm, leg and joint. Shade each *source* once and reuse
+// the small transparent bitmap across actors, animations and checkpoints.
+const tones=new WeakMap();
+export function shade(image,brightness,saturation=1){
+ if(!image||brightness===1&&saturation===1)return image;
+ let list=tones.get(image);
+ if(!list){list=new Map();tones.set(image,list);}
+ const key=brightness+'/'+saturation;
+ if(list.has(key))return list.get(key);
+ const layer=document.createElement('canvas');
+ layer.width=image.width;layer.height=image.height;
+ const c=layer.getContext('2d');
+ if('filter' in c){
+  c.filter='brightness('+brightness+') saturate('+saturation+')';
+  c.drawImage(image,0,0);
+ }else{
+  c.drawImage(image,0,0);c.globalCompositeOperation='source-atop';
+  c.globalAlpha=1-brightness;c.fillStyle='#121516';c.fillRect(0,0,layer.width,layer.height);
+ }
+ list.set(key,layer);return layer;
+}
+
+// Match the four damage decals. Never cache a separate image per hit.
+export function scorched(image,damage){
+ const step=Math.min(4,Math.max(0,Math.round(damage*4)));
+ return shade(image,1-.105*step,1-.125*step);
+}
+export function drawCell(ctx,sprite,x,y,w,h,flip=false,alpha=1){
+ if(!sprite)return;
+ ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.globalAlpha*=alpha;
+ ctx.drawImage(sprite,-w/2,-h,w,h);ctx.restore();
+}
+export function drawSprite(ctx,name,index,x,y,w,h,flip=false,row=0,alpha=1,paint=''){
+ drawCell(ctx,cropSprite(name,index,row,paint),x,y,w,h,flip,alpha);
+}
 export function spriteURL(name,index,row=0,paint=''){return cropSprite(name,index,row,paint)?.toDataURL()||'';}
 export function drawMenu(ctx,t=0,look={}){
  if(!art.mission1)return;ctx.drawImage(art.mission1,0,0,1024,768);ctx.save();const shade=ctx.createLinearGradient(0,0,1024,0);shade.addColorStop(0,'#101c15cc');shade.addColorStop(1,'#101c1510');ctx.fillStyle=shade;ctx.fillRect(0,0,1024,768);
