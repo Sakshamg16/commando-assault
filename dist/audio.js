@@ -37,7 +37,7 @@ export class AudioEngine extends Synth {
  }
  setVolumes(){
   if(!this.musicBus)return;
-  const gain=this.musicBus.gain,now=this.ctx.currentTime,level=this.muted?0:this.musicVolume*.47;
+  const gain=this.musicBus.gain,now=this.ctx.currentTime,level=this.muted?0:this.musicVolume*.3525;
   gain.cancelScheduledValues(now);
   gain.setTargetAtTime(now<this.duckUntil?level*.25:level,now,.016);
   if(now<this.duckUntil)gain.setTargetAtTime(level,this.duckUntil,.047);
