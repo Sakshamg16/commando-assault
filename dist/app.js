@@ -175,6 +175,7 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
 }hudClock+=elapsed;if(hudClock>.12){hudClock=0;updateHud();audio.follow(game);}}
  if(screen==='game')for(const event of game.events){
   audio.event(event);
+  if(event.type==='supplyCut')announce(event.service+' offline across all fronts.');
   if(event.type==='checkpoint')announce('Checkpoint saved · '+event.label);
   if(event.type==='strongholdFall'){
    announce('All three headquarters destroyed. Regroup at the gate.');

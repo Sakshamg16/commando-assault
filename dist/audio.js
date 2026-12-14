@@ -218,6 +218,24 @@ export class AudioEngine extends Synth {
    if(this.ready('grunt',.18))this.grunt(e.variant);
   }else if(e.type==='death'){
    this.grunt(2);this.tone(92,.64,'sine',.49,t,this.fxBus,27);
+  }else if(e.type==='supplyCut'||e.type==='gridOff'){
+   for(const [i,n] of [523,392,261].entries())this.tone(n,.18,'steel',.14,t+i*.095,this.fxBus,n*.96,pan);
+   this.hiss(.52,.17,1800,t,this.fxBus,'lowpass',pan,150);
+  }else if(e.type==='iceCrack'||e.type==='iceShatter'){
+   const broken=e.type==='iceShatter';
+   this.hiss(broken?.48:.25,.31,broken?5300:2180,t,this.fxBus,'highpass',pan,970);
+   for(let i=0;i<(broken?9:4);i++)this.tone(910+i*210,.12,'steel',.07,t+i*.034,this.fxBus,550+i*115,pan);
+  }else if(e.type==='gridWarn'||e.type==='gridPulse'){
+   const warn=e.type==='gridWarn';
+   this.tone(warn?485:1480,warn?.56:.15,'triangle',warn?.16:.21,t,this.fxBus,warn?975:331,pan);
+  }else if(e.type==='ventWarn'||e.type==='ventBurst'){
+   const warn=e.type==='ventWarn';
+   if(this.ready(e.type,.32)){
+    this.hiss(warn?1.34:.73,.27,warn?286:1850,t,this.fxBus,'lowpass',pan,warn?1730:197);
+    this.tone(warn?42:148,warn?.97:.52,'sine',.25,t,this.fxBus,warn?116:37,pan);
+   }
+  }else if(e.type==='guardArrival'){
+   this.tone(147,.32,'horn',.16,t,this.fxBus,196,pan);this.tone(221,.37,'horn',.16,t+.21,this.fxBus,196,pan);
   }else if(e.type==='crash'||e.type==='collapse'){
    if(!this.ready('wreck',.26))return;
    const steel=e.type==='crash';

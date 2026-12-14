@@ -1,3 +1,5 @@
+import {setupFront,groundShift,inTrench,hole,footing,featureTarget,hitFeature,splashFeatures,dropUnit,updateFront} from './fronts.js';
+import {troopAllowed,variantAllowed,keepFormation,disableLink,updateOffline,SERVICES} from './stronghold.js';
 import {newBattlefield,blastField,flinch,storeWreck,updateBattlefield} from './battlefield.js';
 import {newEncounter,updateEncounter,bossImpact,droneCover,updateDrone} from './boss-actions.js';
 import {sapperPack,punish,parry,counter} from './counters.js';
@@ -75,7 +77,7 @@ export class Game {
  constructor(seed=19){this.seed=seed;this.phase='menu';this.events=[];this.mission=MISSIONS[0];this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.time=0;this.camera={x:0,y:240};this.stats={kills:0,deployments:0,earned:0};this.nextId=1;this.selectedUnit=-1;}
  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
  cosmeticRandom(){this.effectSeed=(Math.imul(1664525,this.effectSeed)+1013904223)>>>0;return this.effectSeed/4294967296;}
- ground(x,lane=0){const y=800-lane*LANE_HEIGHT;if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
+ ground(x,lane=0){const y=800-lane*LANE_HEIGHT+groundShift(this,x,lane);if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
  start(index=0,difficulty='regular',character=0){
   this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=[76,86,92,98,null][this.mission.id];this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.breachReady=false;this.breachUntil=0;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
   this.battlefield=newBattlefield();this.completionTime=null;
@@ -89,6 +91,7 @@ export class Game {
    this.bossTimer=null;
    this.banner={text:'I   /   THE STRONGHOLD',detail:'DESTROY THREE HEADQUARTERS TO REACH THE SAMURAI',t:3};
   }
+  setupFront(this);
   this.devices=[];this.nextSpecialSignal=Array(this.mission.lanes).fill(0);this.reserveTimer=0;
   this.rifleBursts={};this.loadout=['knife',...this.mission.loadout.slice(0,2),null,null,null];this.ammo=Object.fromEntries(this.loadout.filter(Boolean).map(id=>[id,WEAPON_MAP[id].ammo]));this.weaponSlot=2;
   this.threat=CAMPAIGN_THREAT[this.mission.id];this.discharges=[];this.impacts=[];this.delayed=[];this.healthBeat=0;this.effectSeed=this.seed^0x51f15e;this.counterTimers=Array(this.mission.lanes).fill(20);this.stats.counterattacks=0;this.repairTimer=25;
@@ -151,13 +154,14 @@ export class Game {
   this.toast(`${wave.units} UNITS DEPLOYED`);this.emit('deploy');return true;
  }
  spawnUnit(index,team,lane=0,x=team>0?190:WORLD_WIDTH-180,overrides={}){
+  if(team<0&&!troopAllowed(this,index))return null;
   const u=UNITS[clamp(index,0,10)],scale=team<0?this.difficulty.enemy*this.threat.hp:TEAM_HEALTH[index]??1;
   const damage=Math.round(u.damage*(team<0?this.threat.damage*1.12:ALLIED_ARMOR_DAMAGE[u.id]??1));
   const e={...u,id:this.nextId++,type:'unit',unitIndex:index,damage,team,x,y:this.ground(x,lane)-(u.air?135:0),lane,maxHp:u.hp*scale,hp:u.hp*scale,cooldown:this.random()*.5,facing:team,frame:this.cosmeticRandom()*6,flash:0,vx:0,...overrides};
   if(team<0&&index>=5&&index<=8){e.splash=[90,115,135,150][index-5];e.attackKind=index<=6?'cannon':'rocket';e.projectileSprite=index<=6?0:2;e.burstCount=index>=7?2:1;e.burstGap=.4;e.windupTime=.75;e.rate*=1.1;}
   this.entities.push(e);return e;
  }
- spawnEnemyVariant(index,lane=0,x=WORLD_WIDTH-200){const u=ENEMIES[index];const e={...u,id:this.nextId++,type:'unit',sprite:-2,team:-1,x,y:this.ground(x,lane)-(u.air?u.airHeight:0),lane,hp:u.hp*this.difficulty.enemy*this.threat.hp,maxHp:u.hp*this.difficulty.enemy*this.threat.hp,damage:Math.round(u.damage*this.threat.damage*1.18),cooldown:.5,facing:-1,frame:0,flash:0,vx:0,crouch:u.role==='raider',mineCooldown:.5};this.entities.push(e);return e;}
+ spawnEnemyVariant(index,lane=0,x=WORLD_WIDTH-200){if(!variantAllowed(this,index))return null;const u=ENEMIES[index];const e={...u,id:this.nextId++,type:'unit',sprite:-2,team:-1,x,y:this.ground(x,lane)-(u.air?u.airHeight:0),lane,hp:u.hp*this.difficulty.enemy*this.threat.hp,maxHp:u.hp*this.difficulty.enemy*this.threat.hp,damage:Math.round(u.damage*this.threat.damage*1.18),cooldown:.5,facing:-1,frame:0,flash:0,vx:0,crouch:u.role==='raider',mineCooldown:.5};this.entities.push(e);return e;}
  spawnBoss(index,lane=0){
   const b=BOSSES[index];
   const hp=Math.round(b.hp*this.difficulty.enemy*this.threat.bossHP);
@@ -179,7 +183,7 @@ export class Game {
   if(this.phase!=='playing')return;dt=motionClock(this,Math.min(dt,1/30));this.time+=dt;this.deployCooldown=Math.max(0,this.deployCooldown-dt);this.screenShake=Math.max(0,this.screenShake-dt*18);this.events=this.events.slice(-100);
   if(this.stage==='entrance'){updateEntrance(this,dt);return;}
   if(this.banner){this.banner.t-=dt;if(this.banner.t<=0)this.banner=null;}
-  this.updatePlayer(dt,input);this.updateSpawns(dt);
+  this.updatePlayer(dt,input);updateFront(this,dt);this.updateSpawns(dt);
   const targets=this.entities.filter(e=>e.hp>0);if(this.player.alive)targets.push(this.player);
   const fronts=byFront(targets);
   for(const e of this.entities){
@@ -255,6 +259,9 @@ export class Game {
  }
  updateEntity(e,targets,dt){
   e.cooldown-=dt;e.flash=Math.max(0,e.flash-dt);e.recoil=Math.max(0,(e.recoil||0)-dt*7);e.shotAge=(e.shotAge??10)+dt;e.hurt=Math.max(0,(e.hurt||0)-dt);e.frame=(e.frame||0)+dt*9;e.vx=0;
+  if(e.fall){dropUnit(this,e,dt);return;}
+  if(e.offline){updateOffline(this,e,dt);return;}
+  if(e.formation)keepFormation(this,e,targets);
   if(e.stalledUntil>this.time||e.stunUntil>this.time||e.cryoLock>this.time)return;
   if(e.counter)updateCounter(this,e,targets,dt);
   if(e.droneOf){updateDrone(this,e,dt);return;}
@@ -487,7 +494,7 @@ export class Game {
   const dir=(input.right?1:0)-(input.left?1:0);
   const speed=(p.sprint?365:p.crouch?75:230)*(p.frozenUntil>this.time?.48:1);
   if(p.roll)p.vx=rollSpeed(p);
-  else p.vx+=(dir*speed-p.vx)*Math.min(1,dt*(dir?13:18));
+  else p.vx+=(dir*speed-p.vx)*Math.min(1,dt*footing(this,p,dir));
   const oldX=p.x;p.x=clamp(p.x+(p.vx+(p.push||0))*dt,this.arenaLeft+145,WORLD_WIDTH-115);
   if(p.push)p.push=Math.abs(p.push)<1?0:p.push*Math.exp(-dt*6);
   if(input.jump&&!p.roll){
@@ -500,7 +507,7 @@ export class Game {
   }
   const prevY=p.y;
   if(p.grounded&&p.drop<=0)p.y=this.ground(p.x,p.lane);else{p.airTime=(p.airTime||0)+dt;p.vy+=GRAVITY*dt;p.y+=p.vy*dt;
-   if(p.vy>=0&&p.drop<=0){for(let lane=Math.min(p.jumpTargetLane??p.lane,this.mission.lanes-1);lane>=0;lane--){const y=this.ground(p.x,lane);if(prevY<=y+3&&p.y>=y){p.landing=.16;p.y=y;p.vy=0;p.grounded=true;p.lane=lane;p.climbing=false;p.jumpTargetLane=lane;break;}}}
+   if(p.vy>=0&&p.drop<=0){for(let lane=Math.min(p.jumpTargetLane??p.lane,this.mission.lanes-1);lane>=0;lane--){if(hole(this,p.x,lane))continue;const y=this.ground(p.x,lane);if(prevY<=y+3&&p.y>=y){p.landing=.16;p.y=y;p.vy=0;p.grounded=true;p.lane=lane;p.climbing=false;p.jumpTargetLane=lane;break;}}}
   }
   if(p.y>1000){p.y=this.ground(p.x);p.lane=0;p.grounded=true;p.vy=0;}
   if(input.aimX!==undefined){
@@ -582,7 +589,8 @@ export class Game {
       !enemies.some(e=>e.intercept)){
     const x=Math.min(base.x,Math.max(line+130,p.x+250));
     this.spawnEnemyVariant(12,base.lane,x+28).intercept=true;
-    this.spawnEnemyVariant(13,base.lane,x).intercept=true;
+    const raider=this.spawnEnemyVariant(13,base.lane,x);
+    if(raider)raider.intercept=true;
     this.spawnUnit(4,-1,base.lane,x+45).intercept=true;
     this.counterTimers[base.lane]=24*this.difficulty.wave;this.stats.counterattacks++;continue;
    }
@@ -659,6 +667,9 @@ export class Game {
   if(w.kind==='melee'||w.kind==='drill'){
    if(w.kind==='melee'){p.parryUntil=this.time+.115;p.parryDir=p.facing;}
    for(const e of this.entities)if(e.hp>0&&e.team<0&&e.lane===p.lane&&Math.abs(e.x-p.x)<w.range+e.w*.35&&Math.abs((e.y-e.h*.4)-(p.y-30))<100&&(e.x-p.x)*p.facing>-15){this.hit(e,w.damage,{team:1,kind:w.kind,structure:w.structure,shooter:'player'});this.spark(e.x,e.y-e.h*.45,'#f1d875',7);}
+   for(const s of this.front.features)if(featureTarget(s,1)&&s.lane===p.lane&&
+    (s.x-p.x)*p.facing>=-15&&Math.abs(s.x-p.x)<w.range+s.w*.42&&Math.abs(s.y-p.y)<56)
+    hitFeature(this,s,w.damage,1,'player');
    for(const d of this.devices){
     if(d.lane!==p.lane||!shootableDevice(d,'player')||(d.x-p.x)*p.facing<-15)continue;
     if(Math.abs(d.x-p.x)<w.range+d.w*.35&&Math.abs(d.y-d.h*.5-p.y+30)<65)
@@ -676,10 +687,14 @@ export class Game {
  fireDischarge(x,y,angle,w){
   // ALX is a short, instantaneous multi-strand discharge, not a travelling bolt.
   const ex=x+Math.cos(angle)*w.range,ey=y+Math.sin(angle)*w.range;
-  const targets=this.entities.filter(e=>e.hp>0&&e.team<0).concat(this.devices.filter(d=>shootableDevice(d,'player')));
+  const targets=this.entities.filter(e=>e.hp>0&&e.team<0).concat(
+   this.devices.filter(d=>shootableDevice(d,'player')),this.front.features.filter(s=>featureTarget(s,1)));
   const hits=targets.map(e=>({e,t:targetContact(e,x,y,ex,ey,true)})).filter(hit=>hit.t!==false).sort((a,b)=>a.t-b.t).slice(0,w.pierce||1);
   let length=w.range;
   for(const {e,t} of hits){const ix=x+(ex-x)*t,iy=y+(ey-y)*t;
+   if(e.type==='feature'){
+    hitFeature(this,e,w.damage,1,'player');length=w.range*t;break;
+   }
    if(e.type==='device'){
     deviceImpact(this,e,w.damage,{team:1,shooter:'player',kind:'electric',x:ix,y:iy});
     length=w.range*t;break;
@@ -782,7 +797,9 @@ export class Game {
    if(e.shieldCharge<=0){e.guard=false;e.shieldBroken=3;e.shieldCharge=0;if(shot.shooter==='player')counter(this,e,'break',.62);}
   }
   // Vehicle shells use larger numbers for vehicle combat; the commando takes a survivable blast hit.
-  if(e.type==='player'){const heavy=['boss','base','turret'].includes(shot.shooter),difficultyScale=shot.team<0?this.difficulty.damage:1;amount=Math.min(amount*.4,e.maxHp*(heavy?.18:.09)*difficultyScale);}
+  if(e.type==='player'){const heavy=['boss','base','turret'].includes(shot.shooter),difficultyScale=shot.team<0?this.difficulty.damage:1;amount=Math.min(amount*.4,e.maxHp*(heavy?.18:.09)*difficultyScale);
+   if(e.crouch&&inTrench(this,e)&&shot.team<0)amount*=.48;
+  }
   else if(e.duel){
    const port=samuraiPort(e);
    const core=e.duel.stage==='recovery' && Math.hypot(shot.x-port.x,shot.y-port.y)<=port.radius+.01;
@@ -861,9 +878,22 @@ export class Game {
     const t=segmentHit(b.px,b.py,b.x,b.y,...hitBox(e));
     if(t!==false)hits.push({e,t});
    }
+   if(!b.spirit&&b.kind!=='spiritBall'&&!b.formationStrike){
+    for(const s of this.front.features){
+     if(!featureTarget(s,b.team)||b.lane!=null&&s.lane!==b.lane||s.x+s.w<left||s.x-s.w>right)continue;
+     const t=segmentHit(b.px,b.py,b.x,b.y,...hitBox(s));
+     if(t!==false)hits.push({e:s,t});
+    }
+   }
    hits.sort((a,c)=>a.t-c.t);
    for(const {e,t} of hits){
     const x=b.px+(b.x-b.px)*t,y=b.py+(b.y-b.py)*t;
+    if(e.type==='feature'){
+     if(!featureTarget(e,b.team))continue;
+     if(b.splash)this.explode(x,y,b.splash,b.damage,b.team,b.kind==='flame',b);
+     else hitFeature(this,e,b.damage,b.team,b.shooter);
+     b.x=x;b.y=y;b.life=0;break;
+    }
     if(e.type==='device'){
      if(!activeDevice(e))continue;
      deviceImpact(this,e,b.damage,{...b,x,y});b.x=x;b.y=y;b.life=0;break;
@@ -887,7 +917,7 @@ export class Game {
    if(b.life>0&&b.patrol)patrolTerrain(this,b);
    if(b.life>0&&b.trail){b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift();}
    if(b.life>0&&['rocket','shell','flame','bomb','cannon'].includes(b.kind)){const life=b.kind==='rocket'?.52:.2;this.particles.push({x:b.x,y:b.y,vx:(this.cosmeticRandom()-.5)*18,vy:-16,life,max:life,r:b.kind==='flame'?8:b.kind==='rocket'?5:3,color:b.kind==='rocket'?'#9b9c9299':'#eda258',smoke:b.kind==='rocket'});}
-   if(['grenade','bomb','satchel','rocket','cannon','shell'].includes(b.kind)&&b.life>0){for(let lane=this.mission.lanes-1;lane>=0;lane--){if(b.lane!=null&&lane!==b.lane)continue;const start=this.ground(b.px,lane),end=this.ground(b.x,lane);if(b.py<=start&&b.y>=end){const t=clamp((start-b.py)/Math.max(.001,b.y-b.py-(end-start)),0,1),x=b.px+(b.x-b.px)*t,y=this.ground(x,lane);b.x=x;b.y=y;this.explode(x,y-4,b.splash||80,b.damage,b.team,false,b);b.life=0;break;}}}
+   if(['grenade','bomb','satchel','rocket','cannon','shell'].includes(b.kind)&&b.life>0){for(let lane=this.mission.lanes-1;lane>=0;lane--){if(b.lane!=null&&lane!==b.lane||hole(this,b.x,lane))continue;const start=this.ground(b.px,lane),end=this.ground(b.x,lane);if(b.py<=start&&b.y>=end){const t=clamp((start-b.py)/Math.max(.001,b.y-b.py-(end-start)),0,1),x=b.px+(b.x-b.px)*t,y=this.ground(x,lane);b.x=x;b.y=y;this.explode(x,y-4,b.splash||80,b.damage,b.team,false,b);b.life=0;break;}}}
    if(b.life>0&&b.splash&&b.travel>=(b.range??1000)){this.explode(b.x,b.y,b.splash,b.damage,b.team,b.kind==='flame',b);b.life=0;}
    if(b.travel>=(b.range??1000)||b.x<-100||b.x>WORLD_WIDTH+100||b.y>1100||b.y<this.ground(b.x,this.mission.lanes-1)-600)b.life=0;
    if(b.kind==='spiritBall'&&b.life<=0)breakEnergy(this,b);
@@ -940,6 +970,7 @@ export class Game {
    if(e.role==='flamer')this.delayed.push({at:this.time+.8,x:e.x,y:e.y-24,lane:e.lane,r:90,damage:100});
    if(e.role==='raider')this.debris(e.x-e.facing*20,e.y-e.h*.5,e.lane,'enemy-reinforcements',21,44,34,-e.death.dir*95);
    if(e.role==='sapper')this.debris(e.x,e.y-e.h*.5,e.lane,'enemy-reinforcements',22,27,23,e.death.dir*70);
+   disableLink(this,e);
    objectiveFell(this,e);
    if(e.type==='player'){e.sprint=false;e.roll=null;e.focusUntil=0;e.rollCooldown=0;this.slowRemaining=0;this.stats.deaths++;this.emit('death');e.alive=false;this.lives--;this.respawnTimer=2.5;return dealt;}
    this.screenShake=Math.max(this.screenShake,e.type==='base'||e.type==='boss'?8:2);
@@ -954,11 +985,12 @@ export class Game {
     else if(e.type==='turret'||e.type==='base'||this.rewardKills%4===0||e.unitIndex>=5&&this.random()<.45)this.dropWeaponReward(e);
    }
 
-   if(e.type==='base')this.banner={text:e.team<0?'ENEMY HQ DESTROYED':'ALLIED HQ LOST',detail:`FRONT ${e.lane+1}`,t:2.5};
+   if(e.type==='base')this.banner={text:e.team<0?'ENEMY HQ DESTROYED':'ALLIED HQ LOST',detail:this.front.links&&e.team<0?SERVICES[e.lane].toUpperCase()+' OFFLINE':`FRONT ${e.lane+1}`,t:2.5};
   }return dealt;
  }
  explode(x,y,r,damage,team,small=false,shot={team,kind:'rocket',structure:1,shooter:'player'}){
   for(const e of [...this.entities,this.player]){if(e.hp<=0||e.team===team||shot.lane!=null&&e.lane!==shot.lane||shot.damagedIds?.includes(e.id))continue;const [left,top,right,bottom]=hitBox(e),dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);let d=Math.hypot(dx,dy);if(weakPoint(e)){const port=weakPoint(e);d=Math.min(d,Math.max(0,Math.hypot(x-port.x,y-port.y)-port.radius));}if(d<r){this.hit(e,damage*(.35+.65*(1-d/r)),{...shot,x,y,knockX:e.x-x});shot.damagedIds?.push(e.id);}}
+  if(damage>0)splashFeatures(this,x,y,r,damage,team,shot);
   blastField(this,x,y,r,shot.lane);
   this.particles.push({x,y,vx:0,vy:0,life:small?.15:.62,max:small?.15:.62,r:r*.68,color:small?'#ff9f32':'#ffd57e',blast:true,paintedBlast:!small});if(!small){this.spark(x,y,'#f29b3e',10);if(Math.abs(x-this.player.x)<750){this.screenShake=Math.max(this.screenShake,2.5);this.soundAt('explosion',shot,{large:r>=100},x);}}
  }

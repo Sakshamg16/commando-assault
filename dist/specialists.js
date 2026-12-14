@@ -1,3 +1,4 @@
+import {specialistAllowed} from './stronghold.js';
 // Signature units share the battlefield's damage, front and projectile rules.
 import {counter} from './counters.js';
 import {WORLD_WIDTH} from './data.js';
@@ -13,6 +14,7 @@ const stronghold=[['cryo','cinder'],['engineer','outrider'],['outrider','cinder'
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
 export function spawnSpecialist(g,role,lane,x){
+ if(!specialistAllowed(g,role))return null;
  const spec=SPECIALISTS[role],hp=Math.round(spec.hp*g.difficulty.enemy*g.threat.hp);
  const e={...spec,id:g.nextId++,role,specialist:true,type:'unit',team:-1,lane,x,y:g.ground(x,lane),
   hp,maxHp:hp,damage:spec.damage*g.threat.damage*g.difficulty.damage,

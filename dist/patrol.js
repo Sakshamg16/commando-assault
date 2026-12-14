@@ -1,3 +1,4 @@
+import {supportOnline} from './stronghold.js';
 // A local flying patrol teaches one part of the upcoming boss pattern.
 // Angles and destinations lock at the start of the warning, never in flight.
 export const PATROLS=[
@@ -9,6 +10,7 @@ export const PATROLS=[
 ];
 
 export function sendPatrol(g,lane,x){
+ if(!supportOnline(g,2))return;
  const index=g.mission.id,spec=PATROLS[index];
  const local=g.entities.filter(e=>e.hp>0&&e.lane===lane&&e.team<0&&e.type==='unit');
  if(local.length>=36||local.some(e=>e.patrol))return;

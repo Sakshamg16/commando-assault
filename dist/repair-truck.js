@@ -7,7 +7,8 @@ export function dispatchRepairTruck(game,dt,bases){
  game.repairTimer=1;
  if(game.entities.some(e=>e.role==='repair' && e.hp>0))return;
  const target=game.entities.filter(e=>e.type==='turret' && e.team<0 && e.hp>0 &&
-  e.hp<e.maxHp*.92 && e.lane!==game.player.lane && bases.some(b=>b.lane===e.lane))
+  e.hp<e.maxHp*.92 && !game.front.features.some(s=>s.kind==='generator'&&s.lane===e.lane&&s.hp<=0) &&
+  e.lane!==game.player.lane && bases.some(b=>b.lane===e.lane))
   .sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
  if(!target)return;
  const base=bases.find(b=>b.lane===target.lane);
@@ -26,7 +27,8 @@ export function dispatchRepairTruck(game,dt,bases){
 
 export function moveRepairTruck(game,truck,dt){
  const tower=game.entities.find(e=>e.id===truck.targetId);
- if(!tower || tower.hp<=0 || tower.hp>=tower.maxHp)truck.repairStage='return';
+ const offline=game.front.features.some(s=>s.kind==='generator'&&s.lane===truck.lane&&s.hp<=0);
+ if(offline || !tower || tower.hp<=0 || tower.hp>=tower.maxHp)truck.repairStage='return';
  const returning=truck.repairStage==='return';
  const destination=returning?truck.homeX:tower.x+tower.w*.5+truck.w*.5;
  const dx=destination-truck.x;

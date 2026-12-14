@@ -33,7 +33,9 @@ In Missions 1–4, beat the boss and hit an HQ with troops on that front to star
 
 Duck the helicopter’s low passes. Step clear of Sling Raider’s burrow and the frozen ground it leaves behind. Shoot down Doomtraxx’s drones, then hammer the exposed core. Roll through Hell Bearer’s fire and watch where the next eruption will land.
 
-In **The Last Stronghold**, destroy three fortified HQs in any order. When the last one falls, up to one surviving ground escort from each front joins you at the gate. The Warlord Samurai’s blue crescents pass straight through your troops. Dodge the sweep, then hit the glowing core to stop the falling blades. Back away from the twin swords and jump the final charge.
+Crouch in Grassland trenches for cover. On the Frozen Front, brake with **S** and jump off cracking ice. In the Military Complex, shoot the generators marked with blue diamonds to disable sentries and repairs. Watch for the glowing vents that break the ground during Volcanic Siege.
+
+In **The Last Stronghold**, each HQ supplies all three roads. Destroy the **upper HQ** to stop new aircraft, the **middle HQ** to stop armor production or the **lower HQ** to silence artillery. Choose the order that suits your squad. When the last one falls, up to one surviving ground escort from each front joins you at the gate. The Warlord Samurai’s blue crescents pass straight through your troops. Dodge the sweep, then hit the glowing core to stop the falling blades. Back away from the twin swords and jump the final charge.
 
 For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
 

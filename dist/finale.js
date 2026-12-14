@@ -1,7 +1,6 @@
 import {newBattlefield} from './battlefield.js';
 import {markCheckpoint,saveCheckpoint} from './checkpoints.js';
 import {WORLD_WIDTH,WEAPON_MAP} from './data.js';
-import {sendPatrol} from './patrol.js';
 import {advanceStride} from './stride.js';
 
 // The cut to the courtyard falls between the two drum phrases. Keep this
@@ -55,15 +54,12 @@ function courtyard(g){
  const boss=g.spawnBoss(g.mission.bosses[0],0);
  g.banner=null;
  boss.duel.timer=.65;
- for(const [index,offset,name] of [[3,635,'Blade Guard'],[8,770,'Iron Guard']]){
+ for(const [index,offset,name] of [[3,635,'Blade Guard'],[8,770,'Iron Guard'],[4,940,'Spirit Guard']]){
   const guard=g.spawnEnemyVariant(index,0,camp+offset);
   guard.elite=true;guard.name=name;
   guard.hp=guard.maxHp=Math.round(guard.maxHp*1.65);
   guard.destination=guard.x;
  }
- const watcher=sendPatrol(g,0,camp+1170);
- watcher.elite=true;
- watcher.hp=watcher.maxHp=Math.round(watcher.maxHp*1.5);
 }
 
 export function updateEntrance(g,dt){
@@ -78,13 +74,9 @@ export function updateEntrance(g,dt){
  boss.y=g.ground(boss.x)-120-360*(1-descent)+14*settle;
  for(const e of g.entities){
   if(!e.elite)continue;
-  if(e.patrol){
-   e.x=camp+1170-270*ease(t/2.3);e.y=g.ground(e.x)-160-110*(1-ease(t/2.3));
-  }else{
-   const prev=e.x;
-   e.x=e.destination+285*(1-ease(t/2.65));
-   e.y=g.ground(e.x);advanceStride(e,before<REVEAL?0:e.x-prev,dt);
-  }
+  const prev=e.x;
+  e.x=e.destination+285*(1-ease(t/2.65));
+  e.y=g.ground(e.x);advanceStride(e,before<REVEAL?0:e.x-prev,dt);
   e.frame+=dt*6;
  }
  if(g.stageTime>=ENTRANCE){

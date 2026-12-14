@@ -15,7 +15,7 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
    const fronts=living.filter(e=>e.type==='base'&&e.team<0).map(base=>({lane:base.lane,advance:Math.max(0,...allies.filter(e=>e.lane===base.lane&&!e.air).map(e=>e.x))+allies.filter(e=>e.lane===base.lane).length*60}));
    fronts.sort((a,b)=>b.advance-a.advance);focusLane=fronts[0]?.lane||0;lastFront=g.time;
   }
-  const desiredLane=g.missionBoss?.hp>0?g.missionBoss.lane:!currentBase?(living.find(e=>e.type==='base'&&e.team<0)?.lane||0):army?focusLane:p.lane;
+  const desiredLane=g.missionBoss?.hp>0?g.missionBoss.lane:!currentBase?(living.find(e=>e.type==='base'&&e.team<0)?.lane||0):army&&g.stage!=='stronghold'?focusLane:p.lane;
   let enemy=living.filter(e=>e.team<0&&e.lane===p.lane&&Math.abs((e.y-e.h*.5)-(p.y-35))<260).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
   if(army&&g.time-lastDeploy>3){
    let chosen=-1;
@@ -30,6 +30,8 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
    if(drone)enemy=drone;
    else if(!enemy||Math.abs(enemy.x-p.x)>180)enemy=g.missionBoss;
   }
+  const grid=g.front.features.find(s=>s.kind==='generator'&&s.hp>0&&s.lane===p.lane&&Math.abs(s.x-p.x)<520);
+  if(grid&&(!enemy||Math.abs(enemy.x-p.x)>195&&enemy.type!=='boss'))enemy=grid;
   const structure=enemy&&['base','turret'].includes(enemy.type);
   const slots=g.loadout.map((id,i)=>({w:WEAPON_MAP[id],i})).filter(({w})=>w&&w.kind!=='melee'&&w.kind!=='drill'&&g.ammo[w.id]>0);
   slots.sort((a,b)=>(b.w.damage*b.w.pellets/b.w.rate*(structure?b.w.structure:1))-(a.w.damage*a.w.pellets/a.w.rate*(structure?a.w.structure:1)));
@@ -107,6 +109,18 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
     if(action.kind==='pass')jump=false;
    }
    if(rocket&&p.grounded&&Math.abs(rocket.x-p.x)<145)roll=Math.sign(rocket.x-p.x)||1;
+  }
+  if(evade&&p.grounded&&p.lane===desiredLane){
+   const vent=g.front.vents.find(v=>v.lane===p.lane&&v.stage==='warning'&&Math.abs(p.x-v.x)<96);
+   if(vent)desired=vent.x+(Math.sign(p.x-vent.x)||1)*148;
+   const shelf=g.front.features.find(s=>s.kind==='ice'&&s.lane===p.lane&&(s.cracking||s.broken)&&Math.abs(p.x-s.x)<138);
+   if(shelf){
+    if(shelf.cracking)desired=shelf.x+(Math.sign(p.x-shelf.x)||1)*153;
+    if(shelf.broken&&(shelf.x-p.x)*(desired-p.x)>0)jump=true;
+   }
+   const wall=g.front.features.find(s=>s.kind==='cover'&&s.hp>0&&Math.abs(s.x-p.x)<215&&(s.x-p.x)*(s.x-target.x)<0);
+   if(wall&&g.time-lastJump>.94){jump=true;lastJump=g.time;}
+   if(rocket&&!active?.hp&&Math.abs(rocket.x-p.x)<121)roll=Math.sign(rocket.x-p.x)||1;
   }
   if(p.lane===desiredLane&&!p.grounded)jump=false;
   const dx=aimX-p.x,aimY=aimHeight-(g.weapon.gravity||0)*Math.pow(Math.abs(dx)/g.weapon.speed,2)*.5;

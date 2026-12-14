@@ -59,7 +59,7 @@ export function sendColumn(g,bases){
     x=Math.min(WORLD_WIDTH-230,Math.max(outer+180,vanguard+240));
    }
    const unit=g.spawnUnit(index,-1,lane,x);
-   unit.hp*=escalation;unit.maxHp=unit.hp;
+   if(unit){unit.hp*=escalation;unit.maxHp=unit.hp;}
   }
  }
 }

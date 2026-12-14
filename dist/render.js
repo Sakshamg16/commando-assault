@@ -1,3 +1,4 @@
+import {clipPlatforms,frontTerrain,frontCue,linksOnMap} from './front-art.js';
 import {drawRuins,fallingRock,crashTrail} from './ruins.js';
 import {reaction} from './battlefield.js';
 import {drawEncounter,encounterLabel,showEncounter} from './encounter-art.js';
@@ -55,6 +56,7 @@ export class Renderer {
   const {x:left,y:top}=g.camera,bottom=top+VIEW.bottom-VIEW.top;
   const visible=(x,y,r)=>x>=left-r&&x<=left+1024+r&&y>=top-r&&y<=bottom+r;
   drawRuins(c,g,visible,this.reducedMotion);
+  frontTerrain(this,g,visible);
   const entities=g.entities.filter(e=>{
    if(e.death?.recorded)return false;
    if(e.type==='boss'&&e.hp>0)return true;
@@ -108,6 +110,7 @@ export class Renderer {
    if(e.encounter)drawEncounter(this,g,e);
   }
   this.player(g);
+  frontCue(this,g);
   for(const b of g.bullets)if(b.kind==='spiritBall'&&visible(b.x,b.y,150))drawEnergyBall(c,b,this.reducedMotion);
   for(const hit of g.impacts)if(hit.kind==='spiritBall')drawEnergyBreak(c,hit,this.reducedMotion);
   for(const b of g.bullets)if(b.shooter==='boss'&&visible(b.x,b.y,150))this.bullet(b);
@@ -145,11 +148,16 @@ export class Renderer {
  background(g){const c=this.ctx,im=art['mission'+(g.mission.id+1)];if(!im){c.fillStyle='#222c23';c.fillRect(0,0,1024,768);return;}const sh=im.height,sw=Math.min(im.width,sh*1024/610),sx=clamp(g.camera.x/(WORLD_WIDTH-1024),0,1)*(im.width-sw);c.drawImage(im,sx,0,sw,sh,0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.fillStyle=g.mission.id===2?'#15282944':'#18211a12';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);}
  terrain(g){
   const c=this.ctx;for(let lane=g.mission.lanes-1;lane>=0;lane--){const left=Math.max(0,g.camera.x-140),right=Math.min(WORLD_WIDTH,g.camera.x+1180),thickness=lane===0?205:46;const palette=[['#896139','#caa566'],['#5c6f75','#e2edef'],['#303e43','#b0c6c7'],['#554233','#d19357'],['#665f6e','#d8ddec']][g.mission.id];
+   clipPlatforms(c,g,lane);
    c.beginPath();c.moveTo(left,g.ground(left,lane));for(let x=left;x<=right+24;x+=24)c.lineTo(x,g.ground(x,lane));c.lineTo(right+24,g.ground(right,lane)+thickness);c.lineTo(left,g.ground(left,lane)+thickness);c.closePath();c.fillStyle=palette[0];c.fill();
    c.save();c.clip();if(art.terrain){const tile=[0,1,3,2,1][g.mission.id],texture=cropSprite('terrain',tile);for(let x=Math.floor(left/16)*16;x<right+32;x+=16){const sx=((x%256+256)%256)/256*texture.width;c.drawImage(texture,sx,0,texture.width/16,texture.height,x,g.ground(x,lane)-4,17,thickness+12);}}
    const grad=c.createLinearGradient(0,g.ground(left,lane),0,g.ground(left,lane)+thickness);grad.addColorStop(0,'#0000');grad.addColorStop(1,'#141a16d0');c.fillStyle=grad;c.fillRect(left,g.ground(left,lane)-60,right-left+30,thickness+120);c.restore();
    c.beginPath();for(let x=left;x<=right+24;x+=24){const y=g.ground(x,lane);x===left?c.moveTo(x,y):c.lineTo(x,y);}c.strokeStyle=palette[1];c.lineWidth=g.mission.id===1||g.mission.id===4?8:5;c.stroke();c.lineWidth=1;
-   for(let x=280;x<WORLD_WIDTH-180;x+=335){if(x<left-150||x>right+150)continue;if(g.mission.id===0)drawSprite(c,'structures',4,x,g.ground(x,lane)+5,145,78);if((lane+x)%2===0)drawSprite(c,'structures',7,x+132,g.ground(x+132,lane)+2,89,48);}
+   if(g.mission.id===0)for(let x=280;x<WORLD_WIDTH-180;x+=335){
+    if(x<left-150||x>right+150||g.front.trenches.some(t=>Math.abs(t.x-x)<165))continue;
+    drawSprite(c,'structures',4,x,g.ground(x,lane)+5,145,78);
+   }
+   c.restore();
 
   }
  }
@@ -292,6 +300,10 @@ export class Renderer {
    c.strokeStyle='#a5ffbb';c.lineWidth=2;c.stroke();c.restore();
   }
   if(e.elite)guardCrest(c,e);
+  if(e.offline&&stationary){
+   c.fillStyle='#141a20d0';c.fillRect(e.x-38,e.y-e.h-36,76,19);
+   this.text('OFFLINE',e.x,e.y-e.h-22,13,'#a0dacd','center');
+  }
   if(e.type==='boss'){
    const x=clamp(e.x,g.camera.x+108,g.camera.x+916);
    const y=Math.max(g.camera.y+34,e.y-e.h-14);
@@ -460,8 +472,9 @@ export class Renderer {
  minimap(g){
   const c=this.ctx,x=685,y=12,w=326,h=86;this.panel(x,y,w,h,'#1b2927');c.save();c.beginPath();c.rect(x+3,y+3,w-6,h-6);c.clip();
   const width=WORLD_WIDTH-g.arenaLeft;
-  const mx=wx=>x+9+(wx-g.arenaLeft)/width*(w-18),groundY=(wx,lane)=>y+h-9-lane*24+(g.ground(wx,lane)-g.ground(0,lane))*.045;
-  c.fillStyle='#e8ddb510';c.fillRect(mx(g.camera.x),y+3,1024/width*(w-18),h-6);
+  const span=w-18-(g.stage==='stronghold'?57:0);
+  const mx=wx=>x+9+(wx-g.arenaLeft)/width*span,groundY=(wx,lane)=>y+h-9-lane*24+(g.ground(wx,lane)-g.ground(0,lane))*.045;
+  c.fillStyle='#e8ddb510';c.fillRect(mx(g.camera.x),y+3,1024/width*span,h-6);
   for(let lane=0;lane<g.mission.lanes;lane++){
    c.beginPath();for(let wx=g.arenaLeft;wx<=WORLD_WIDTH;wx+=40){const px=mx(wx),py=groundY(wx,lane);wx>g.arenaLeft?c.lineTo(px,py):c.moveTo(px,py);}c.strokeStyle='#718f60';c.lineWidth=1.5;c.stroke();
    for(const e of g.entities){if(e.lane!==lane)continue;const px=mx(e.x),py=groundY(e.x,lane),alive=e.hp>0,col=alive?e.team>0?'#93d66f':'#f07e69':'#52625a';
@@ -481,6 +494,7 @@ export class Renderer {
    c.fillStyle='#ffe080';c.fillRect(x-6,y-16,12,16);
    this.text('!',x,y-3,14,'#312712','center',800);
   }
+  linksOnMap(this,g,x+w-6,groundY,mx);
   // Draw bosses after all army icons so a crowded front cannot hide the marker.
   for(const e of g.entities)if(e.type==='boss'&&e.hp>0){const px=mx(e.x),py=groundY(e.x,e.lane);c.fillStyle='#381c19';c.fillRect(px-7,py-18,14,18);c.strokeStyle='#ff9875';c.lineWidth=1.5;c.strokeRect(px-7,py-18,14,18);this.text('B',px,py-4,15,'#ffd3a7','center',800);}
   const p=g.player,px=mx(p.x),py=groundY(p.x,p.lane);c.strokeStyle='#fff0a1';c.lineWidth=1;c.strokeRect(px-4,py-12,8,13);this.text('P',px,py-15,11,'#fff5be','center');

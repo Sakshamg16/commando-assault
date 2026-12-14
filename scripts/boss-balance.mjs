@@ -10,6 +10,8 @@ function trial(mission,seed,evade){
  const g=new Game(seed).start(mission,'regular'),p=g.player;
  g.entities=g.entities.filter(e=>e.type==='base'&&e.team===1&&e.lane===0);
  g.updateSpawns=()=>{};
+ // Stage hazards and interactive defenses are exercised by the campaign runs.
+ g.front.features=[];g.front.vents=[];g.front.trenches=[];
  g.pickups=[];g.devices=[];g.stage=mission===4?'lastStand':null;
  const b=g.spawnBoss(g.mission.bosses[0]);
  b.x=2700+g.random()*420;b.y=g.ground(b.x)-(b.air?140:0);

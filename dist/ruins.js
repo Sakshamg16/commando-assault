@@ -1,3 +1,4 @@
+import {hole} from './fronts.js';
 import {cropSprite,drawSprite} from './assets.js';
 import {fortificationPieces,towerPose} from './fortification-rig.js';
 import {grain,light,puff,saturate} from './element-art.js';
@@ -180,13 +181,13 @@ export function drawRuins(c,g,visible,reduced){
  const state=g.battlefield,snow=g.mission.id===1||g.mission.id===4;
  for(const m of state.marks){
   const y=g.ground(m.x,m.lane);
-  if(!visible(m.x,y,135))continue;
+  if(!visible(m.x,y,135)||hole(g,m.x,m.lane))continue;
   const im=cache(marks,m,256,120,b=>crater(b,m.seed,snow));
   const f=m.r/100;
   c.drawImage(im,m.x-128*f,y-81.6*f,256*f,120*f);
  }
  for(const w of state.wrecks){
-  if(!visible(w.x,w.y,w.w*1.4))continue;
+  if(!visible(w.x,w.y,w.w*1.4)||hole(g,w.x,w.lane))continue;
   const t=g.time-w.at;
   c.save();c.translate(w.x,w.y);
   if(t<1.36&&!reduced)burned(c,w,t);
