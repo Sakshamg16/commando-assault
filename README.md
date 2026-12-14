@@ -27,11 +27,13 @@ Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy
 
 During battle, click the **music note** or press **N** to toggle front music while keeping sound effects and boss warnings audible. The game remembers your choice across missions. The **speaker** or **M** toggles all sound.
 
-Destroy all enemy headquarters and defeat the mission boss to advance. Aim for the **amber bolt** to shatter the armor. Hits to the exposed blue core deal extra damage. Each mission has one boss. You can resume from the latest checkpoint in the pause menu or after a defeat, until you leave the mission.
+Destroy all enemy headquarters and defeat the mission boss to advance. Aim for the **amber bolt** to shatter the armor. Hits to the exposed blue core deal extra damage. Each boss changes tactics twice. The two ticks on its health bar mark the next attack changes. You can resume from the latest checkpoint in the pause menu or after a defeat, until you leave the mission.
 
 In Missions 1–4, beat the boss and hit an HQ with troops on that front to start **15 seconds of double HQ damage** for your commando. Listen for the bugle and watch the gold timer.
 
-In **The Last Stronghold**, destroy three fortified HQs in any order. When the last one falls, up to one surviving ground escort from each front joins you at the gate. The Warlord Samurai’s blue crescents pass straight through your troops. Dodge the sweep, then hit the glowing core to stop the falling blades.
+Duck the helicopter’s low passes. Step clear of Sling Raider’s burrow and the frozen ground it leaves behind. Shoot down Doomtraxx’s drones, then hammer the exposed core. Roll through Hell Bearer’s fire and watch where the next eruption will land.
+
+In **The Last Stronghold**, destroy three fortified HQs in any order. When the last one falls, up to one surviving ground escort from each front joins you at the gate. The Warlord Samurai’s blue crescents pass straight through your troops. Dodge the sweep, then hit the glowing core to stop the falling blades. Back away from the twin swords and jump the final charge.
 
 For a quick look at any boss’s territory, open **Mission Select** and enable **Practice**.
 

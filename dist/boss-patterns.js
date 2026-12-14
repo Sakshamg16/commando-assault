@@ -104,7 +104,11 @@ export function updateBossPattern(g,e,t,dt){
   return;
  }
  if(s.stage==='approach'){
-  if(!t){e.vx=-e.speed;e.x=clamp(e.x+e.vx*dt,70,WORLD_WIDTH-70);}
+  if(!t){
+   const right=g.player.alive&&g.player.lane===e.lane&&g.player.x>e.x;
+   e.facing=right?1:-1;e.vx=e.facing*e.speed;
+   e.x=clamp(e.x+e.vx*dt,70,WORLD_WIDTH-70);
+  }
   if(!e.air)e.y=g.ground(e.x,e.lane);
   if(t&&s.timer<=0)arm(g,e,s,t);
   return;

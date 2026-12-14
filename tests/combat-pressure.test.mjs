@@ -92,7 +92,7 @@ test('each follow-up warns, locks, strikes once on its own front and has a safe 
 
 test('the second Samurai sweep can be answered with a precision interrupt',()=>{
  const {g,p,b}=encounter(4);
- b.hp=b.maxHp*.45;
+ b.hp=b.maxHp*.45;b.encounter=null; // exercise the follow-up in isolation
  for(let i=0;i<320&&!b.counter;i++){g.time+=dt;g.updateEntity(b,[p],dt);}
  assert.equal(b.counter.kind,'blades');assert.equal(b.duel.stage,'recovery');
  const core=samuraiPort(b);
@@ -165,7 +165,7 @@ test('a retreating commando cannot shoot a boss from just beyond its sight witho
    g.updateBullets(dt);g.updateEffects(dt);
   }
   assert.ok(b.playerContribution>0,b.name);
-  assert.ok(g.events.some(e=>e.type==='bossWindup'),b.name);
+  assert.ok(g.events.some(e=>e.type==='bossWindup'||e.type==='signature'),b.name);
   p.x=b.x-b.range-105;
   assert.equal(g.canEngage(b,p),true);
   p.lane=1;assert.equal(g.canEngage(b,p),false);

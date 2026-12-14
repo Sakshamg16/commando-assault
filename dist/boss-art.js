@@ -43,10 +43,10 @@ function trackStrike(c,g,e,s,reduced){
  }
 }
 
-function drawHeatShield(c,e,port,reduced){
+export function drawHeatShield(c,e,port,reduced){
  const h=e.h,r=port.radius;
  const time=reduced?0:e.frame*.068;
- const power=reduced?1:Math.min(1,e.patternFight.elapsed*6);
+ const power=reduced?1:Math.min(1,(e.encounter?.action?.age??e.patternFight.elapsed??0)*6);
  c.save();c.translate(port.x,port.y);c.scale(e.facing,1);
  c.globalCompositeOperation='lighter';
  // Heat rolls backward along the scales, leaving the open jaw clear.
@@ -162,10 +162,11 @@ export function drawBossHinge(c,g,e,image,reduced){
   }
   c.restore();
  }else{
-  const casting=s.stage==='warn'||s.stage==='fire'||e.counter;
-  const wing=reduced?0:.155*Math.sin(g.time*4.2)+.03*Math.sin(g.time*8.4);
+  const casting=s.stage==='warn'||s.stage==='fire'||e.counter||e.encounter?.action;
+  const diving=e.encounter?.action?.kind==='dive';
+  const wing=reduced?0:diving?.32*Math.sin(g.time*9)-.21:.155*Math.sin(g.time*4.2)+.03*Math.sin(g.time*8.4);
   c.save();rotate(c,[169,142],wing);c.drawImage(layers.wing,0,0);c.restore();
-  c.save();rotate(c,[261,129],casting?.13+.19*saturate(1-s.sinceLaunch/.25):0);
+  c.save();rotate(c,[261,129],casting?.13+.19*saturate(1-(s.sinceLaunch??1)/.25):0);
   c.drawImage(layers.jaw,0,0);c.restore();
  }
  c.drawImage(layers.body,0,0);c.restore();

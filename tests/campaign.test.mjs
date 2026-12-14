@@ -6,7 +6,7 @@ import {DIFFICULTY,MISSIONS} from '../dist/data.js';
 import {enemyCount,frontLimit} from '../dist/campaign.js';
 import {retryCheckpoint} from '../dist/checkpoints.js';
 
-test('an ordinary moving round strikes the protruding plate on each side before the hull',()=>{
+test('a moving round reaches each inset plate from either side',()=>{
  for(const m of MISSIONS)for(const dir of [-1,1]){
   const g=new Game().start(m.id),boss=g.spawnBoss(m.bosses[0]);
   g.entities=[boss];boss.x=2100;boss.facing=dir;

@@ -177,6 +177,7 @@ test('boss windups precede one effect per visible strike, including the return s
  for(const [id,count] of [4,3,2,5,10].entries()){
   const g=new Game().start(id),p=g.player;
   g.entities=[];const b=g.spawnBoss(g.mission.bosses[0]);
+  b.encounter=null; // isolate the original volley from signature attacks
   b.hp=b.maxHp*.4;b.x=p.x+325;b.y=g.ground(b.x)-(b.air?130:0);
   for(let i=0;i<360;i++){
    g.time+=1/60;g.updateEntity(b,[p],1/60);

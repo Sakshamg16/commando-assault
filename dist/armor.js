@@ -10,9 +10,13 @@ export function plateFor(e){
 export function weakPoint(e){
  if(!e.plating)return null;
  if(e.duel)return samuraiPort(e);
- const hq=e.type==='base',dir=hq?e.team:e.facing;
- const height=hq?.54:[.5,.34,.54,0,0,.49][e.bossIndex];
- return {x:e.x+dir*e.w*(hq?.46:.42),y:e.y-e.h*height,radius:hq?20:Math.max(16,e.h*.096)};
+ if(e.type==='base')return {x:e.x+e.team*e.w*.32,y:e.y-e.h*.5,radius:19};
+ // Cabin, tail joint, glacis and wing socket are painted into different
+ // parts of the silhouettes. The cabin rotates in the rotor's bank.
+ const [dx,dy]=[[-.395,.29],[.06,.356],[.18,.346],null,null,[.05,.442]][e.bossIndex];
+ const angle=e.flight?.bank??0,cos=Math.cos(angle),sin=Math.sin(angle);
+ const x=dx*e.w*(e.flight?1:e.facing),y=-dy*e.h;
+ return {x:e.x+x*cos-y*sin,y:e.y+x*sin+y*cos,radius:Math.max(14,Math.min(18,e.h*.08))};
 }
 export function plateDamage(g,e,amount,shot){
  const plate=e.plating;
@@ -56,7 +60,7 @@ function hex(c,r){
 }
 export function drawPlate(c,g,e,reduced){
  const p=e.plating,port=weakPoint(e);
- if(!port||e.hp<=0||e.submerged)return;
+ if(!port||e.hp<=0||e.sink>.2||e.duel?.stage==='recovery')return;
  c.save();c.translate(port.x,port.y);
  const r=port.radius,alive=p.hp>0,contact=p.flash>g.time;
  const t=reduced?0:g.time*5;
@@ -64,17 +68,7 @@ export function drawPlate(c,g,e,reduced){
  // fastener, then fall away as two halves to reveal the pulsing core.
  const metal=c.createLinearGradient(0,-r,0,r);
  for(const [i,color] of [[0,'#e8f5f9'],[.28,'#93a5ad'],[.4,'#4a575e'],[.75,'#26383e'],[1,'#65787d']])metal.addColorStop(i,color);
- // Anchor the mounting to the leading edge of the hull, including the
- // recessed fronts of the scorpion and aircraft.
- c.save();c.scale(e.type==='base'?-e.team:-e.facing,1);
- c.strokeStyle='#171d20';c.lineWidth=2;c.fillStyle=metal;
- const span=e.type==='base'?r*1.7:r*2.75;
- c.beginPath();c.moveTo(0,-r*.68);c.lineTo(span,-r*.46);
- c.lineTo(span,r*.58);c.lineTo(0,r*.68);c.closePath();c.fill();c.stroke();
- for(let i=0;i<3;i++){
-  c.fillStyle='#29373b';c.fillRect(span-8-i*5,-r*.27,3,r*.52);
- }
- c.restore();
+
  c.lineWidth=2.7;c.strokeStyle='#20262d';c.fillStyle='#182126';
  hex(c,r*1.08);c.fill();c.stroke();
  const age=g.time-p.broken;

@@ -168,6 +168,21 @@ export class AudioEngine extends Synth {
     const gain=e.kind==='electric'?.64:1;
     shot(this,e,t,gain*this.burstGain*(warning?.62:1));
    }else if(this.ready('backgroundShot',.085))shot(this,e,t,background);
+  }else if(e.type==='bossPhase'){
+   this.cueUntil=t+1.2;
+   const root=[73,82,55,0,0,65,49][e.boss]||65;
+   this.hiss(.82,.52,340,t,this.fxBus,'lowpass',pan,1950);
+   for(const [i,n] of (e.phase===2?[1,1.5,2]:[2,1.5,1,.75]).entries()){
+    this.tone(root*n,.55,'brass',.36,t+i*.145,this.fxBus,root*n*.94,pan);
+    this.tone(root*n*2,.46,'horn',.17,t+i*.145,this.fxBus,root*n*2.01,pan);
+   }
+  }else if(e.type==='signature'){
+   this.cueUntil=t+e.duration;
+   const ice=['tunnel','icefield'].includes(e.kind),blade=['swords','charge'].includes(e.kind);
+   const dive=['breath','dive','eruption'].includes(e.kind);
+   this.hiss(e.duration,.38,ice?4400:blade?2900:dive?425:1030,t,this.fxBus,'bandpass',pan,ice?950:dive?2300:510);
+   this.tone(ice?530:blade?720:dive?102:143,e.duration,blade?'steel':ice?'glass':'horn',.21,t,this.fxBus,ice?1520:blade?1410:dive?42:375,pan);
+   this.tone(88,.31,'triangle',.42,t+e.duration-.07,this.fxBus,37,pan);
   }else if(e.type==='counterSuccess'){
    const base=e.kind==='reflect'?780:e.kind==='freeze'?1030:510;
    this.tone(base,.093,'triangle',.17,t,this.fxBus,base*1.51,pan);

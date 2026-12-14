@@ -1,3 +1,4 @@
+import {newEncounter,updateEncounter,bossImpact,droneCover,updateDrone} from './boss-actions.js';
 import {sapperPack,punish,parry,counter} from './counters.js';
 import {focusDamage,motionClock,nearMiss,rollSpeed,rollThrough,startMotion} from './movement.js';
 import {plateFor,plateDamage,weakPoint} from './armor.js';
@@ -45,19 +46,29 @@ export function hitBox(e){
  const halfWidth=isFort(e)?fortificationWidth(e)*.46:e.w*.42;
  return [e.x-halfWidth,e.y-e.h*(e.crouch?.74:1),e.x+halfWidth,e.y];
 }
-function targetContact(e,x,y,endX,endY,playerShot=false,radius=0){
+function targetContact(e,x,y,endX,endY,playerShot=false,radius=0,remaining=0){
  const box=hitBox(e);
  if(radius){
   box[0]-=radius;box[1]-=radius;box[2]+=radius;box[3]+=radius;
  }
  // The exposed glass sits above the low chassis and can be shot from either side.
+ if(e.submerged)return false;
  if(playerShot && e.role==='cryo' && e.canister?.hp>0)box[1]=e.y-e.h*.66;
  const body=segmentHit(x,y,endX,endY,...box);
  const plate=e.duel?.stage==='recovery'?samuraiPort(e):playerShot&&launcherOpen(e)?launcherPort(e):playerShot?weakPoint(e)??sapperPack(e):null;
  if(!plate)return body;
  const port=portContact(x,y,endX,endY,plate);
- if(port===false)return body;
- return body===false?port:Math.min(body,port);
+ if(port!==false)return port;
+ // Let a round aimed at an inset socket reach it. Re-evaluate on every
+ // step so a moving target can slip clear and still take a normal hit.
+ if(body!==false&&remaining>0){
+  const dx=endX-x,dy=endY-y,step=Math.hypot(dx,dy);
+  if(step>0){
+   const reach=Math.min(remaining,e.w+e.h)/step;
+   if(portContact(x,y,endX+dx*reach,endY+dy*reach,plate)!==false)return false;
+  }
+ }
+ return body;
 }
 export class Game {
  constructor(seed=19){this.seed=seed;this.phase='menu';this.events=[];this.mission=MISSIONS[0];this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.time=0;this.camera={x:0,y:240};this.stats={kills:0,deployments:0,earned:0};this.nextId=1;this.selectedUnit=-1;}
@@ -139,7 +150,7 @@ export class Game {
   const e={...b,id:this.nextId++,type:'boss',enteredAt:this.time,bossIndex:index,w:b.w*1.5,h:b.h*1.5,damage:Math.round(b.damage*this.threat.bossDamage),team:-1,x:WORLD_WIDTH-360,y:this.ground(WORLD_WIDTH-360,lane)-(b.air?130:0),lane,hp,maxHp:hp,cooldown:1.8,facing:-1,frame:0,flash:0,vx:0,unitIndex:-1};this.entities.push(e);this.bossCount++;
   if(b.id==='helicopter'){e.flight=crewFlight();e.cooldown=.68;}
   startBossPattern(e,b.id);
-  e.plating=plateFor(e);
+  e.plating=plateFor(e);e.encounter=newEncounter(e);
   if(!this.missionBoss&&index===this.mission.bosses[0]){this.missionBoss=e;e.arrivedAt=this.time;}
   if(index===6){
    this.samuraiSpawned=true;
@@ -200,7 +211,7 @@ export class Game {
   this.camera.y=clamp(this.camera.y,p.y-525,p.y-p.h-24);
  }
  canEngage(e,t,advance=0){
-  if(!t||t.hp<=0||t.team===e.team||t.lane!==e.lane)return false;
+  if(!t||t.hp<=0||t.submerged||t.team===e.team||t.lane!==e.lane)return false;
   // A commando firing at the edge of a large hull can stand outside the
   // normal acquisition radius. Return fire briefly along that same front.
   const retaliate=e.type==='boss'&&t===this.player&&e.returnFireUntil>this.time;
@@ -215,8 +226,10 @@ export class Game {
  updateEntity(e,targets,dt){
   e.cooldown-=dt;e.flash=Math.max(0,e.flash-dt);e.recoil=Math.max(0,(e.recoil||0)-dt*7);e.shotAge=(e.shotAge??10)+dt;e.hurt=Math.max(0,(e.hurt||0)-dt);e.frame=(e.frame||0)+dt*9;e.vx=0;
   if(e.stalledUntil>this.time||e.stunUntil>this.time||e.cryoLock>this.time)return;
-  if(e.type==='boss')breakFormation(this,e,targets,dt);
   if(e.counter)updateCounter(this,e,targets,dt);
+  if(e.droneOf){updateDrone(this,e,dt);return;}
+  if(e.encounter&&updateEncounter(this,e,targets,dt))return;
+  if(e.type==='boss')breakFormation(this,e,targets,dt);
   if(e.flight){updateHelicopter(this,e,targets,dt);return;}
   if(e.specialist){updateSpecialist(this,e,targets,dt);return;}
   if(e.melee){updateFighter(this,e,targets,dt);return;}
@@ -229,7 +242,16 @@ export class Game {
   if(e.guard)e.shieldCharge=Math.min(150,(e.shieldCharge??150)+dt*30);
   const stationary=e.type==='turret'||e.type==='base';
   let target=null,best=Infinity;const tracking=stationary||e.sprite>=2&&e.sprite<=5;
-  const candidates=targets.filter(t=>t.type!=='hazard'&&this.canEngage(e,t));
+  const signature=this.missionBoss;
+  const screened=stationary&&e.team<0&&signature?.hp>0&&signature.lane===e.lane&&
+   !signature.submerged&&signature.lane===this.player.lane&&Math.abs(this.player.x-signature.x)<780;
+  const candidates=targets.filter(t=>{
+   if(t.type==='hazard'||!this.canEngage(e,t))return false;
+   // The battery holds fire across its own boss. Crossing the boss or
+   // attacking from another lane leaves the commander in the open.
+   if(screened&&t===this.player&&(signature.x-e.x)*(signature.x-t.x)<=0)return false;
+   return true;
+  });
   for(const t of candidates){
    const d=Math.hypot(t.x-e.x,(t.y-t.h*.5)-(e.y-e.h*.5));
    // Blast weapons value nearby clusters, but never ignore a close attacker.
@@ -480,7 +502,12 @@ export class Game {
   if(this.arenaLeft||this.stage==='entrance')return;
   this.enemyTimer-=dt;
   if(this.bossTimer!=null&&!this.missionBoss)this.bossTimer-=dt;
-  const bases=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
+  const surviving=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
+  // While the commander engages, reinforcements maintain the other lanes.
+  // Existing enemies and active defenses on the boss front keep fighting.
+  const boss=this.missionBoss;
+  const duel=boss?.hp>0&&this.player.lane===boss.lane&&Math.abs(this.player.x-boss.x)<920;
+  const bases=duel?surviving.filter(e=>e.lane!==boss.lane):surviving;
   if(this.enemyTimer<=0&&bases.length){
    sendColumn(this,bases);
    if(this.wave%3===2){
@@ -504,7 +531,7 @@ export class Game {
   if(this.mission.id===2)dispatchRepairTruck(this,dt,bases);
   updateReserves(this,dt,bases);
   this.updateCounterattacks(dt,bases);
-  updateBossArrival(this,bases);
+  updateBossArrival(this,surviving);
  }
  updateCounterattacks(dt,bases){
   for(const base of bases){
@@ -697,7 +724,7 @@ export class Game {
  }
  hit(e,amount,shot){
   if(amount<=0)return 0;
-  if(shot.lane!=null&&e.lane!==shot.lane||e.hp<=0||shot.team===e.team)return 0;
+  if(shot.lane!=null&&e.lane!==shot.lane||e.hp<=0||shot.team===e.team||e.submerged)return 0;
   if(shot.shooter==='player')amount*=focusDamage(this);
   if(shot.formationStrike&&e.type==='unit'&&e.team>0){
    // Infantry scatter on contact. A vehicle can survive a glancing hit.
@@ -729,7 +756,7 @@ export class Game {
   else if(e.duel){
    const port=samuraiPort(e);
    const core=e.duel.stage==='recovery' && Math.hypot(shot.x-port.x,shot.y-port.y)<=port.radius+.01;
-   amount*=core?2.25:e.duel.stage==='recovery'?.68:.25;
+   amount*=e.encounter?.phase===3?1:core?2.25:e.duel.stage==='recovery'?.68:.25;
    if(core){
     if(shot.shooter==='player'&&e.counter?.kind==='blades'&&!e.counter.fired){
      e.counter=null;this.toast('BLADES CANCELLED',e.x,e.y-e.h-40,'#aaffdf');
@@ -770,7 +797,9 @@ export class Game {
    amount=Math.min(amount,available);
    e.supportBudget=available-amount;e.lastSupportHit=this.time;
   }
+  if(e.encounter)amount*=droneCover(this,e);
   amount=plateDamage(this,e,amount,shot);
+  if(e.encounter)amount=bossImpact(this,e,amount,shot);
   interruptRider(this,e,amount,shot);
   return this.damage(e,amount,shot.team,shot.shooter,shot);
  }
@@ -792,9 +821,9 @@ export class Game {
     if(e.team===b.team||e.hp<=0)continue;
     if(b.kind==='spiritBall'&&(b.reflected?e.id!==b.casterId:e.type!=='player'))continue;
     if(b.spirit&&e.type==='unit')continue;
-    // Conservative broad phase includes the protruding siege and boss ports.
+    // Conservative broad phase includes targets outside the chassis.
     if(e.x+e.w<left||e.x-e.w>right||b.hitIds.includes(e.id))continue;
-    const t=targetContact(e,b.px,b.py,b.x,b.y,b.shooter==='player',radius);
+    const t=targetContact(e,b.px,b.py,b.x,b.y,b.shooter==='player',radius,remaining-distance);
     if(t!==false)hits.push({e,t});
    }
    if(b.team===1)for(const e of this.devices){

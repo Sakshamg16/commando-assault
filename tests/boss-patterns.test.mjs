@@ -6,7 +6,8 @@ const dt=1/60;
 function fight(mission,belowHalf=false){
  const g=new Game(42).start(mission);
  g.entities=[];
- const boss=g.spawnBoss(g.mission.bosses[0]);
+ // Isolate one base volley from the additional phase moves and heat.
+ const boss=g.spawnBoss(g.mission.bosses[0]);boss.encounter=null;
  boss.x=2400;boss.y=g.ground(boss.x)-(boss.air?115:0);
  if(belowHalf)boss.hp=boss.maxHp*.49;
  const p=g.player;

@@ -6,6 +6,7 @@ import {AudioEngine,battleMusic} from '../dist/audio.js';
 
 test('Samurai braces before a committed sweep, then reverses its sweep after half health',()=>{
  const g=new Game().start(4), boss=g.spawnBoss(6), p=g.player;
+ boss.encounter=null; // isolate the two energy sweep sequences
  p.x=boss.x-300;p.y=g.ground(p.x);
  function watch(phase){
   const angles=[];let brace=0, locked, direction;

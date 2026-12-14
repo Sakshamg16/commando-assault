@@ -56,6 +56,7 @@ test('grenades hit a stationary formation, leave time to dodge and stay on their
 
 test('the airframe brakes and backpedals without flipping or chasing another front',()=>{
  const {g,heli}=encounter();
+ heli.encounter=null; // normal patrol acceleration outside a dive
  g.player.x=heli.x+165;
  let reversing=false,returning=false;
  for(let frame=0;frame<750;frame++){

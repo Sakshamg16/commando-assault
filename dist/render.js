@@ -1,3 +1,4 @@
+import {drawEncounter,encounterLabel,showEncounter} from './encounter-art.js';
 import {counterHint} from './counters.js';
 import {vulnerability,counterEffects,counterNotice} from './counter-feedback.js';
 import {drawRoll,motionHud} from './movement.js';
@@ -57,7 +58,6 @@ export class Renderer {
   }).sort((a,b)=>b.lane-a.lane||(a.air?1:0)-(b.air?1:0)||a.y-b.y||Number(a.role==='engineer')-Number(b.role==='engineer'));
   for(const e of entities)this.entity(g,e,spotters.has(e.id));
   for(const item of g.pickups)if(visible(item.x,item.y,70))this.pickup(g,item);
-  this.player(g);
   for(const d of g.devices)if(d.kind!=='fire')drawDevice(c,g,d);
   for(const b of g.bullets)if(b.kind!=='spiritBall'&&b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
   for(const beam of g.discharges||[])drawDischarge(c,beam);
@@ -82,7 +82,10 @@ export class Renderer {
   for(const e of entities){
    if(e.attack?.kind==='energy'&&e.hp>0)drawGather(c,e,this.reducedMotion);
    if(e.type!=='boss'||e.hp<=0||!visible(e.x,e.y-e.h*.5,950))continue;
-   if(e.duel){this.samuraiArmor(g,e);drawMaskCharge(c,e,this.reducedMotion);}
+   if(e.duel){
+    if(e.encounter?.phase!==3)this.samuraiArmor(g,e);
+    drawMaskCharge(c,e,this.reducedMotion);
+   }
    if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
    if(e.formationStrike){
     const s=e.formationStrike;
@@ -91,7 +94,9 @@ export class Renderer {
     }
    }
    if(e.counter)drawCounter(c,g,e,this.reducedMotion);
+   if(e.encounter)drawEncounter(this,g,e);
   }
+  this.player(g);
   for(const b of g.bullets)if(b.kind==='spiritBall'&&visible(b.x,b.y,150))drawEnergyBall(c,b,this.reducedMotion);
   for(const hit of g.impacts)if(hit.kind==='spiritBall')drawEnergyBreak(c,hit,this.reducedMotion);
   for(const b of g.bullets)if(b.shooter==='boss'&&visible(b.x,b.y,150))this.bullet(b);
@@ -116,6 +121,7 @@ export class Renderer {
   }else if(g.banner){const a=clamp(g.banner.t,0,1);c.save();c.globalAlpha=a;c.fillStyle='#152017bb';c.fillRect(182,175,660,92);c.fillStyle='#e1c268';c.fillRect(182,175,660,2);this.text(g.banner.text,512,216,31,'#f4d579','center',800);this.text(g.banner.detail,512,243,15,'#e5e5d1','center');c.restore();}
   if(!g.player.alive&&g.phase==='playing'&&g.time-g.player.deadAt>1.25){c.save();c.globalAlpha=clamp((g.time-g.player.deadAt-1.25)*2,0,1);c.fillStyle='#101a1544';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);this.text(g.lives>0?'REGROUPING…':'COMMANDO DOWN',512,330,32,'#ffe8b4','center',800);this.text(`${g.lives} ${g.lives===1?'LIFE':'LIVES'} REMAINING`,512,358,18,'#dddfc6','center');c.restore();}
   if(g.stage)finaleOverlay(this,g);
+  if(g.missionBoss?.hp>0)encounterLabel(this,g,g.missionBoss);
   if(g.phase==='playing'&&g.player.alive&&g.stage!=='entrance')this.crosshair(g);
  }
  background(g){const c=this.ctx,im=art['mission'+(g.mission.id+1)];if(!im){c.fillStyle='#222c23';c.fillRect(0,0,1024,768);return;}const sh=im.height,sw=Math.min(im.width,sh*1024/610),sx=clamp(g.camera.x/(WORLD_WIDTH-1024),0,1)*(im.width-sw);c.drawImage(im,sx,0,sw,sh,0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.fillStyle=g.mission.id===2?'#15282944':'#18211a12';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);}
@@ -133,6 +139,7 @@ export class Renderer {
   const c=this.ctx,dead=e.hp<=0,age=dead?g.time-(e.deadAt??g.time):0,stationary=e.type==='base'||e.type==='turret';
   if(e.role==='mine'){this.mine(g,e);return;}
   c.save();
+  if(e.sink&&!dead){c.beginPath();c.rect(e.x-e.w,g.ground(e.x,e.lane)-e.h*2,e.w*2,e.h*2);c.clip();}
   if(stationary){
    const p=towerPose(e),{base,gun}=fortificationPieces(p.index,cropSprite);
    if(dead){
@@ -215,7 +222,7 @@ export class Renderer {
    }
   }
   c.restore();
-  if(dead)return;
+  if(dead||e.submerged)return;
   if(e.type==='turret' && e.team<0 && e.pattern==='siege'){
    const open=launcherOpen(e),jammed=e.jammedUntil>g.time;
    if(open||jammed||e.guardedVolley){
@@ -266,9 +273,9 @@ export class Renderer {
   if(e.type==='boss'){
    const x=clamp(e.x,g.camera.x+108,g.camera.x+916);
    const y=Math.max(g.camera.y+34,e.y-e.h-14);
-   if(e.y>g.camera.y&&Math.abs(e.x-x)<e.w/2+109){
+   if(!showEncounter(g,e)&&e.y>g.camera.y&&Math.abs(e.x-x)<e.w/2+109){
     c.save();
-    const name=e.name.toUpperCase();
+    const name=e.name.toUpperCase()+(e.encounter?'  '+['I','II','III'][e.encounter.phase-1]:'');
     c.font='800 15px "Barlow Condensed",Arial,sans-serif';
     const width=Math.ceil(Math.max(144,c.measureText(name).width+20));
     c.fillStyle='#141912cf';c.fillRect(x-width/2,y-22,width,30);
@@ -293,6 +300,7 @@ export class Renderer {
   const c=this.ctx, state=e.duel, port=samuraiPort(e), r=port.radius;
   const open=state.stage==='recovery', hot=state.phase===2;
   const glow=hot?'#ff8165':'#ffc45d';
+  if(open){
   c.save();c.translate(port.x,port.y);
   // A bolted iris sits over the forward cheek. The split shutters reveal
   // a bright core at the same position and radius used for hit detection.
@@ -321,6 +329,7 @@ export class Renderer {
   }
   if(open){c.strokeStyle='#b4ffe1';c.lineWidth=2;c.setLineDash([7,6]);c.lineDashOffset=-age*28;c.beginPath();c.arc(0,0,r+7,0,Math.PI*2);c.stroke();}
   c.restore();
+  }
   if(state.stage!=='brace')return;
   const m=g.muzzle(e), pattern=samuraiPattern(state.phase);
   c.save();c.translate(m.x,m.y);c.strokeStyle=glow;c.fillStyle=glow;c.lineWidth=2;

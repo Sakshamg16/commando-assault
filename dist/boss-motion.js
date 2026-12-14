@@ -5,7 +5,7 @@ export const stingers=[[208,32],[208,52],[197,69]];
 export function tailPose(e){
  const s=e.patternFight,age=s.elapsed||0;
  const draw=s.stage==='warn'?Math.sin(Math.min(1,age/.56)*Math.PI):0;
- const ready=s.stage==='warn'||s.stage==='fire';
+ const ready=s.stage==='warn'||s.stage==='fire'||e.encounter?.action?.kind==='icefield';
  const spring=Math.max(0,1-(s.sinceLaunch??1)/.28);
  const counter=e.counter;
  const over=counter?.kind==='icicles'?Math.sin(Math.PI*Math.min(1,counter.age/.72)):0;
@@ -32,7 +32,7 @@ export function dragonMouth(e){
 // The gap in the flaming armor follows the jaw, including after a turn.
 export function heatShield(e){
  const stage=e.patternFight?.stage;
- if(e.patternFight?.kind!=='hell'||(stage!=='warn'&&stage!=='fire'))return null;
+ if(e.patternFight?.kind!=='hell'||(stage!=='warn'&&stage!=='fire'&&e.encounter?.action?.kind!=='breath'))return null;
  return {...dragonMouth(e),radius:e.h*.15};
 }
 // The mask's two eyes converge on a point just inside its cheek ring.

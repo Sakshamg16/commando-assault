@@ -100,7 +100,7 @@ export function finaleOverlay(r,g){
   c.fillStyle='#dfad62';c.fillRect(0,VIEW.bottom-54,1024,1);
   r.text(t<REVEAL?'ALL THREE HEADQUARTERS DESTROYED':'II    /    THE LAST STAND',512,VIEW.top+27,20,'#f5cf83','center',800);
   r.text(t<REVEAL?'THE STRONGHOLD HAS FALLEN':'WARLORD SAMURAI     •     ELITE GUARD',512,VIEW.bottom-18,29,'#fff3d8','center',800);
- }else if(!g.banner){
+ }else if(!g.banner&&!(g.checkpointNotice?.until>g.time)){
   const siege=g.stage==='stronghold';
   const remaining=g.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0).length;
   const label=siege?'I    /    HQs DESTROYED   '+(3-remaining)+' / 3':'II    /    DEFEAT THE SAMURAI';

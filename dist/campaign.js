@@ -80,11 +80,15 @@ export function updateBossArrival(g,bases){
  // The first defense breach brings the fight forward. The clock is only a
  // fallback for a stalled push. A cleared map never leaves a long wait.
  if(!bases.length)g.bossTimer=Math.min(g.bossTimer,6);
- else if(g.captured>=1)g.bossTimer=Math.min(g.bossTimer,12);
+ else if(g.captured>=1)g.bossTimer=Math.min(g.bossTimer,7);
  if(g.bossTimer>0)return;
  const front=bases.find(b=>b.lane===g.player.lane)??bases[0];
  const boss=g.spawnBoss(g.mission.bosses[0],front?.lane??g.player.lane);
- boss.x=Math.min(boss.x,Math.max(outerLine(g,boss.lane)-300,g.player.x+760));
+ // Enter by the outer line, away from the barrage around a live HQ.
+ const entry=outerLine(g,boss.lane)-280;
+ boss.x=Math.max(entry,Math.min(WORLD_WIDTH-1230,g.player.x+510));
+ if(Math.abs(boss.x-g.player.x)<350)boss.x=g.player.x-465;
+ if(!boss.flight)boss.facing=g.player.x>=boss.x?1:-1;
  boss.y=g.ground(boss.x,boss.lane)-(boss.air?130:0);
  g.bossTimer=null;
  markCheckpoint(g,boss.name+' approaching');
