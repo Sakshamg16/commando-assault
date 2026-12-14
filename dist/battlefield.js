@@ -67,7 +67,8 @@ export function storeWreck(g,e){
  }
  d.recorded=true;
  const facing=e.flight?1:e.facing;
- const item={fort,atlas,index,w,h,at:g.time,lane:e.lane,x:d.x,y:g.ground(d.x,e.lane),
+ const rallied=e.type==='turret'&&e.team<0&&e.playerContribution>0;
+ const item={rallied,fort,atlas,index,w,h,at:g.time,lane:e.lane,x:d.x,y:g.ground(d.x,e.lane),
   facing,aim:e.aim,team:e.team,dir:d.dir,id:e.id,air:!!e.air,seed:g.cosmeticRandom()*27};
  wrecks.push(item);
  if(fort)return;

@@ -24,13 +24,19 @@ export function plateDamage(g,e,amount,shot){
  const port=weakPoint(e),aimed=Number.isFinite(shot.x)&&Number.isFinite(shot.y);
  const focused=aimed&&Math.hypot(shot.x-port.x,shot.y-port.y)<=port.radius+.5;
  if(!plate.hp){
-  if(!focused||shot.shooter!=='player')return amount;
+  if(shot.shooter!=='player')return amount;
+  // With the local grid down, the Military Complex cannot divert power
+  // around a broken plate. Even a stray hit can damage its exposed hull.
+  if(e.backup)amount*=1.75;
+  if(!focused)return amount;
   if(g.time>=(plate.chimeAt||0)){
    g.soundAt('coreHit',e);plate.chimeAt=g.time+.32;
    g.spark(port.x,port.y,'#aafffb',5);
   }
   plate.flash=g.time+.09;
-  return amount*(e.type==='base'?2.35:e.duel?.stage==='recovery'?1:1.45);
+  // A precise core shot removes a similar fraction of the HQ across
+  // fronts. Its reinforced hull still resists stray fire and army volleys.
+  return amount*(e.type==='base'?3+.78*e.sector:e.duel?.stage==='recovery'?1:1.45);
  }
  const player=shot.shooter==='player';
  // Center-mass fire wears down the casing slowly. A hit on the bright bolt
@@ -44,6 +50,11 @@ export function plateDamage(g,e,amount,shot){
  if(!plate.hp){
   plate.broken=g.time;
   if(player)g.stats.platesBroken++;
+  if(player&&e.type==='base'){
+   // Shattering the mounting interrupts the burst once. Its return is
+   // telegraphed by the normal winding animation, never a banked shot.
+   e.attack=null;e.stalledUntil=g.time+3.6;
+  }
   g.soundAt('launcherJam',e);
   g.toast('CORE EXPOSED',port.x,port.y-42,'#aaffea');
  }

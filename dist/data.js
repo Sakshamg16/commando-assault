@@ -74,15 +74,18 @@ export const CAMPAIGN_THREAT=[
 ];
 export function fortificationStats(mission,tier,hq=false){
  const damage=[40,50,64,84][tier]*(1+mission*.19)*.9;
- const hp=(6200+mission*1650)*[1,1.14,1.32,1.72][tier];
- return {damage:Math.round(hq?damage*1.42:damage),hp:Math.round(hq?(28500+mission*8800):hp)};
+ const scale=[1,1.14,1.32,1.72][tier];
+ const hp=hq?28500+mission*8800:Math.round((6200+mission*1650)*scale);
+ // The late fronts already have more batteries to fight on each road.
+ const enemyHp=hq?hp*.64:(4550+mission*470)*scale;
+ return {damage:Math.round(hq?damage*1.42:damage),hp,enemyHp};
 }
-// Each front in a mission is defended by the same signature boss.
+// A single signature boss defends each mission across its active roads.
 const mission=(id,name,setting,lanes,money,loadout,bosses,color,brief)=>({id,name,setting,lanes,money,loadout,bosses,color,brief});
 export const MISSIONS=[
  mission(0,'Mission 1','Grassland Front',1,20000,['barreti','sg200','poncho','nayberg','alx'],[0],'#b4a163','Crouch in trenches with S. Sandbags absorb bullets until they break. Shoot the amber bolt on each HQ and boss, then hit the exposed core. Dodge the helicopter’s marks and duck its low passes.'),
  mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Brake on ice with S. Hard landings and explosions crack the platforms. Jump before they break, or drop an enemy through. Parry the bald master’s blue ball with V. Watch the Sling Raider’s tail and burrow marks.'),
- mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Shoot the blue generators to disable sentries and repairs on that front. Move when a red beam locks on. Break Doomtraxx’s shield drones and jump the ground wave.'),
+ mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Shoot the blue generators to disable sentries, cut repairs and weaken the HQ on that front. Move when a red beam locks on. Break Doomtraxx’s shield drones and jump the ground wave.'),
  mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Lava vents warn before erupting. Move clear of the glowing cracks as the ground gives way. Watch Hell Bearer’s jaw, roll through its fire and dodge the dive.'),
  mission(4,'Final Battle','The Last Stronghold',3,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Choose your first target. The upper HQ supplies aircraft, the middle HQ supplies armor and the lower HQ directs artillery. Cut each supply line across all fronts, then face the Samurai at the gate.'),
 ];

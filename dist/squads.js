@@ -1,7 +1,9 @@
+import {hole,brokenShelf} from './fronts.js';
 import {UNITS} from './data.js';
 import {gunnerPose} from './helicopter.js';
 
 // Lead element first, then its escort. Boss dispatches keep only the vanguard.
+export const SQUAD_SPACING=42;
 export const SQUADS=[
  [0,0], [1,1,0], [2,0,0], [3,3,1], [4,3,0],
  [5,1,0,0], [6,2,1,0], [7,5,1,1], [8,5,2,0],
@@ -24,15 +26,44 @@ export function preview(g,index){
  return {tier:roster.length?index:-1,cost,types:new Set(roster).size,fronts,roster,limited,
   unitsPerFront:roster.length,units:roster.length*fronts,affordable:roster.length>0&&g.money>=cost};
 }
-export function musterPoint(g,lane){
+
+// Keep the whole group on dry ground at deployment, including the rear
+// escort. They still have to navigate any broken shelf on the way in.
+export function solidApproach(g,x,lane,soldiers=1){
+ if(lane===0||g.front.id!==1)return x;
+ for(let i=0;i<soldiers;i++){
+  const s=brokenShelf(g,x-SQUAD_SPACING*i,lane);
+  if(s)return s.x-s.w/2-18;
+ }
+ return x;
+}
+
+// The commander has to help capture a tower and reach it. An occupied
+// approach, an open ice shelf or entering the courtyard cuts that route.
+export function forwardPost(g,lane){
+ if(g.arenaLeft||g.stage==='entrance'||g.player.lane!==lane)return null;
+ const approach=g.entities.reduce((x,e)=>e.hp>0&&e.team<0&&e.lane===lane&&!e.offline&&
+  e.type!=='hazard'?Math.min(x,e.x-e.w*.5):x,g.player.x+65);
+ let latest=null;
+ for(const w of g.battlefield.wrecks){
+  if(!w.rallied||w.lane!==lane||w.x>approach||g.time-w.at<1.36||latest&&w.x<=latest.x)continue;
+  if(hole(g,w.x,lane))continue;
+  latest=w;
+ }
+ return latest;
+}
+
+export function musterPoint(g,lane,soldiers){
  if(g.arenaLeft)return g.arenaLeft+225;
  // Reinforce from behind the last friendly strongpoint the commander passed.
+ const rally=g.player.alive?forwardPost(g,lane):null;
+ if(rally)return solidApproach(g,Math.min(g.player.x-230,rally.x-120),lane,soldiers);
  let x=210;
  for(const e of g.entities){
   if(e.team>0&&e.lane===lane&&e.type==='turret'&&e.hp>0)
    x=Math.max(x,Math.min(g.player.x-250,e.x-90));
  }
- return x;
+ return solidApproach(g,x,lane,soldiers);
 }
 
 // A boss can rake a tight formation with a committed volley. It cannot

@@ -11,7 +11,7 @@ import {counterHint} from './counters.js';
 import {vulnerability,counterEffects,counterNotice} from './counter-feedback.js';
 import {drawRoll,motionHud} from './movement.js';
 import {drawPlate} from './armor.js';
-import {inCommand} from './squads.js';
+import {inCommand,forwardPost} from './squads.js';
 import {courtyardArt,guardCrest,finaleOverlay} from './last-stand-art.js';
 import {drawCavalry} from './cavalry.js';
 import {drawCounter} from './counter-art.js';
@@ -507,6 +507,13 @@ export class Renderer {
    this.text('!',x,y-3,14,'#312712','center',800);
   }
   linksOnMap(this,g,x+w-6,groundY,mx);
+  const post=forwardPost(g,g.player.lane);
+  if(post){
+   const px=mx(post.x),py=groundY(post.x,post.lane);
+   c.fillStyle='#d3f5bf';c.fillRect(px-1,py-18,2,17);
+   c.beginPath();c.moveTo(px,py-18);c.lineTo(px+10,py-14);c.lineTo(px,py-10);
+   c.fillStyle='#69f78f';c.fill();
+  }
   // Draw bosses after all army icons so a crowded front cannot hide the marker.
   for(const e of g.entities)if(e.type==='boss'&&e.hp>0){const px=mx(e.x),py=groundY(e.x,e.lane);c.fillStyle='#381c19';c.fillRect(px-7,py-18,14,18);c.strokeStyle='#ff9875';c.lineWidth=1.5;c.strokeRect(px-7,py-18,14,18);this.text('B',px,py-4,15,'#ffd3a7','center',800);}
   const p=g.player,px=mx(p.x),py=groundY(p.x,p.lane);c.strokeStyle='#fff0a1';c.lineWidth=1;c.strokeRect(px-4,py-12,8,13);this.text('P',px,py-15,11,'#fff5be','center');

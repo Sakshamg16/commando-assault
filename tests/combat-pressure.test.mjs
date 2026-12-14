@@ -37,6 +37,8 @@ test('early player hits count toward the breach even when allies land the last h
  for(let i=0;i<50;i++)g.hit(boss,10000,shot);
  assert.ok(boss.hp>boss.maxHp*.44,'stacked volleys must not bypass the opening attack');
  for(let i=0;i<21;i++){g.time+=1;g.hit(boss,10000,shot);}
+ assert.ok(boss.hp>boss.maxHp*.1,'even sustained army fire takes time to finish a half-health boss');
+ for(let i=0;i<12;i++){g.time+=1;g.hit(boss,10000,shot);}
  assert.equal(boss.hp,0);assert.ok(g.money>cash);assert.equal(g.stats.kills,1);
 });
 
@@ -282,4 +284,17 @@ test('Vault Eye fans three pulses, with one penetrating shot on the center line'
  assert.deepEqual(g.bullets.map(b=>b.pierce),[0,2,0]);
  assert.ok(Math.abs(angles[0]-angles[1])>.1);
  assert.ok(Math.abs(angles[2]-angles[1])>.1);
+});
+
+test('fixed defenses can slow down a boss but are less effective than a mobile squad',()=>{
+ for(const m of MISSIONS){
+  function strike(shooter){
+   const g=new Game(9).start(m.id),boss=g.spawnBoss(m.bosses[0]);
+   g.time=6;
+   return g.hit(boss,70,{team:1,lane:0,shooter,kind:'rocket'});
+  }
+  const t=strike('turret');
+  assert.ok(t>0);assert.equal(t,strike('base'));
+  assert.ok(strike('unit')>t*4,m.setting);
+ }
 });

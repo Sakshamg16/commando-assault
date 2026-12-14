@@ -12,7 +12,7 @@ import {focusDamage,motionClock,nearMiss,rollSpeed,rollThrough,startMotion} from
 import {plateFor,plateDamage,weakPoint} from './armor.js';
 import {buildLine,outerLine,sendColumn,frontLimit,enemyCount,objectiveFell,updateBossArrival} from './campaign.js';
 import {saveCheckpoint} from './checkpoints.js';
-import {preview,musterPoint,TEAM_HEALTH,inCommand,breakFormation} from './squads.js';
+import {preview,forwardPost,musterPoint,solidApproach,SQUAD_SPACING,TEAM_HEALTH,inCommand,breakFormation} from './squads.js';
 import {strongholdFalls,updateEntrance} from './finale.js';
 import {updateFighter,breakEnergy} from './fighters.js';
 import {dragonMouth,heatShield,maskFocus,tailPose} from './boss-motion.js';
@@ -109,7 +109,8 @@ export class Game {
   readyWeapons(this);
   this.camera={x:0,y:this.player.y-450};
   for(let lane=0;lane<this.mission.lanes;lane++)for(const team of [1,-1]){
-   const hqStats=fortificationStats(this.mission.id,3,true),health=Math.round(hqStats.hp*(team<0?Math.sqrt(this.difficulty.enemy)*.64:1));
+   const hqStats=fortificationStats(this.mission.id,3,true);
+   const health=team<0?Math.round(hqStats.enemyHp*Math.sqrt(this.difficulty.enemy)):hqStats.hp;
    const hqX=team>0?FORT_LAYOUT.hqInset:WORLD_WIDTH-FORT_LAYOUT.hqInset;
    this.entities.push({...TOWER_ATTACKS[3],id:this.nextId++,type:'base',name:team>0?'Allied HQ':'Enemy HQ',team,x:hqX,y:this.ground(hqX,lane),lane,w:218,h:194,hp:health,maxHp:health,cooldown:0,damage:hqStats.damage,fortSprite:team>0?4:this.mission.id===4?6:5,burstCount:8+Math.floor(this.mission.id/2),projectileSprite:3,splash:150,range:780,facing:team,speed:0,flash:0,recoil:0,attackCycle:0});
    const base=this.entities.at(-1);
@@ -157,8 +158,8 @@ export class Game {
   if(!wave.affordable){this.toast('INSUFFICIENT FUNDS');this.emit('deny');return false;}
   this.money-=wave.cost;this.deployCooldown=wave.limited?10:3.5;this.stats.deployments++;
   for(let lane=0;lane<wave.fronts;lane++){
-   const x=musterPoint(this,lane);
-   wave.roster.forEach((type,i)=>this.spawnUnit(type,1,lane,Math.max(this.arenaLeft+45,x-i*42)));
+   const x=musterPoint(this,lane,wave.unitsPerFront);
+   wave.roster.forEach((type,i)=>this.spawnUnit(type,1,lane,Math.max(this.arenaLeft+45,x-i*SQUAD_SPACING)));
   }
   this.stats.unitsDeployed+=wave.units;
   this.toast(`${wave.units} UNITS DEPLOYED`);this.emit('deploy');return true;
@@ -302,9 +303,11 @@ export class Game {
    !signature.submerged&&signature.lane===this.player.lane&&Math.abs(this.player.x-signature.x)<780;
   const candidates=targets.filter(t=>{
    if(t.type==='hazard'||!this.canEngage(e,t))return false;
-   // The battery holds fire across its own boss. Crossing the boss or
-   // attacking from another lane leaves the commander in the open.
-   if(screened&&t===this.player&&(signature.x-e.x)*(signature.x-t.x)<=0)return false;
+   // Batteries hold fire across their own boss. A diving or passing
+   // boss also owns that run until recovery, even as it crosses behind
+   // the commander. Enemy forts can still target approaching escorts.
+   if(screened&&t===this.player&&(signature.encounter?.action||
+      (signature.x-e.x)*(signature.x-t.x)<=0))return false;
    return true;
   });
   for(const t of candidates){
@@ -496,12 +499,14 @@ export class Game {
   // breakthrough behind it cuts the forward route back to the fight.
   let x=base?base.x+125:200;
   if(base?.lane===p.lane&&this.holdingFront(p.lane)){
+   const post=forwardPost(this,p.lane);
+   if(post)x=Math.max(x,post.x-230);
    const contact=Math.min(p.x,...live.filter(e=>e.team<0&&e.lane===p.lane).map(e=>e.x-e.w/2));
    for(const e of live){
     if(e.type==='turret'&&e.team>0&&e.lane===p.lane&&e.x+340<contact)x=Math.max(x,e.x-80);
    }
   }
-  p.lane=base?.lane??0;p.x=x;p.y=this.ground(x,p.lane);
+  p.lane=base?.lane??0;p.x=solidApproach(this,x,p.lane);p.y=this.ground(p.x,p.lane);
  }
  updatePlayer(dt,input){
   const p=this.player;p.cooldown-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.flash=Math.max(0,p.flash-dt);p.drop=Math.max(0,p.drop-dt);p.recoil=Math.max(0,(p.recoil||0)-dt/firingProfile(this.weapon).recovery);p.shotAge=(p.shotAge??10)+dt;p.hurt=Math.max(0,(p.hurt||0)-dt);if(p.hitReaction){p.hitReaction.age+=dt;if(p.hitReaction.age>=.24)p.hitReaction=null;}this.healthBeat-=dt;
@@ -602,19 +607,23 @@ export class Game {
    const attackingHealth=allies.reduce((n,e)=>n+e.hp,0),defendingHealth=enemies.filter(e=>e.x<line+300).reduce((n,e)=>n+e.hp,0);
    // Counter a successful push, rather than piling extra armor onto a front
    // where the enemy already has the advantage or allies are still marching.
-   // If no field army has reached the final defenses, an isolated commando
-   // can draw a single interception team. An advancing army occupies it.
+   // A lone commander can draw one interception team. The Last
+   // Stronghold requires support near the line to occupy that team.
    const p=this.player;
-   if(this.mission.id===4&&this.difficulty!==DIFFICULTY.recruit&&
+   const last=this.mission.id===4;
+   if(this.difficulty!==DIFFICULTY.recruit&&
       p.alive&&p.lane===base.lane&&p.x>line-520&&p.x<base.x-165&&
-      allies.length===0&&enemies.length<=frontLimit(this)-3&&
+      (last?allies.length===0:!this.holdingFront(base.lane))&&enemies.length<=frontLimit(this)-3&&
       !enemies.some(e=>e.intercept)){
     const x=Math.min(base.x,Math.max(line+130,p.x+250));
     this.spawnEnemyVariant(12,base.lane,x+28).intercept=true;
-    const raider=this.spawnEnemyVariant(13,base.lane,x);
-    if(raider)raider.intercept=true;
-    this.spawnUnit(4,-1,base.lane,x+45).intercept=true;
-    this.counterTimers[base.lane]=24*this.difficulty.wave;this.stats.counterattacks++;continue;
+    if(last){
+     const raider=this.spawnEnemyVariant(13,base.lane,x);
+     if(raider)raider.intercept=true;
+    }
+    this.spawnUnit(last?4:5,-1,base.lane,x+45).intercept=true;
+    this.counterTimers[base.lane]=(last?24:34)*this.difficulty.wave;
+    this.stats.counterattacks++;continue;
    }
    if(allies.length<8&&armor.length<3||enemies.length>frontLimit(this)-5||attackingHealth<defendingHealth*.8)continue;
    const forward=this.difficulty!==DIFFICULTY.recruit&&this.mission.id>=1;
@@ -829,6 +838,9 @@ export class Game {
    amount+=e.maxHp*(e.sprite<0?.96:.57);
   }
   if(e.type==='boss'&&shot.team>0&&shot.shooter!=='player'){
+   // Automated defenses delay an invasion, but cannot track a
+   // boss's small weak point as effectively as a mobile escort.
+   if(shot.shooter==='turret'||shot.shooter==='base')amount*=.19;
    if(e.patternFight)amount*=supportArmor(e);
    // Keep the opening pattern legible under a full army's first volley.
    if(this.time-e.enteredAt<3.5&&e.patternFight?.stage!=='recover')amount*=.48;
@@ -892,9 +904,9 @@ export class Game {
   if(e.type==='boss'&&shot.team>0&&shot.shooter!=='player'){
    // Armor absorbs concentrated volleys. A single hit during recovery
    // still lands at full strength, but stacking waves has diminishing returns.
-   const capacity=e.maxHp*.048;
+   const capacity=e.maxHp*.04;
    const available=Math.min(capacity,(e.supportBudget??capacity)+
-    (this.time-(e.lastSupportHit??this.time))*e.maxHp*.027);
+    (this.time-(e.lastSupportHit??this.time))*e.maxHp*.016);
    amount=Math.min(amount,available);
    e.supportBudget=available-amount;e.lastSupportHit=this.time;
   }
@@ -1037,7 +1049,7 @@ export class Game {
    if(e.type==='player'){this.discovery=null;this.streak=newStreak();e.draw=e.reload=e.discard=null;e.sprint=false;e.roll=null;e.focusUntil=0;e.rollCooldown=0;this.slowRemaining=0;this.stats.deaths++;this.emit('death');e.alive=false;this.lives--;this.respawnTimer=2.5;return dealt;}
    this.screenShake=Math.max(this.screenShake,e.type==='base'||e.type==='boss'?8:2);
    creditStreak(this,e);
-   if(e.team<0&&e.playerContribution>0){this.stats.kills++;const bounty=(e.type==='boss'?12000:e.type==='base'?8500:e.type==='turret'?1800:Math.round(e.maxHp*.35))+Math.round(e.maxHp*.5*this.difficulty.income);this.money+=bounty;this.score+=bounty;this.stats.earned+=bounty;this.toast('+'+bounty,e.x,e.y-e.h);
+   if(e.team<0&&e.playerContribution>0){this.stats.kills++;const bounty=(e.type==='boss'?12000:e.type==='base'?8500:e.type==='turret'?3150:Math.round(e.maxHp*.35))+Math.round(e.maxHp*.5*this.difficulty.income);this.money+=bounty;this.score+=bounty;this.stats.earned+=bounty;this.toast('+'+bounty,e.x,e.y-e.h);
     const fort=isFort(e)||e.type==='boss';
     const supply=(type,dx)=>this.pickups.push({x:e.x+dx,y:this.ground(e.x,e.lane)-19,lane:e.lane,
      type,fieldRation:!fort,variant:Math.floor(this.cosmeticRandom()*4),life:fort?90:55});

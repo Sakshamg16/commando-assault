@@ -5,13 +5,13 @@ import {launcherOpen,launcherPort} from '../dist/fortification-rig.js';
 import {WEAPON_MAP,WORLD_WIDTH,FORT_LAYOUT} from '../dist/data.js';
 
 export function createDriver({seed=91,army=true,interruptAim='body',evade=true}={}){
- let lastDeploy=-10,lastJump=-10,lastFront=0,focusLane=0;
+ let lastDeploy=-10,lastJump=-10,lastFront=0,focusLane=0,lastSwap=-1;
  const dt=1/60;
  return function decide(g,frame){
   const p=g.player;
   const living=g.entities.filter(e=>e.hp>0),allies=living.filter(e=>e.team>0&&e.type==='unit');
   const currentBase=living.find(e=>e.type==='base'&&e.team<0&&e.lane===p.lane);
-  if(army&&p.grounded&&g.time-lastFront>18){
+  if(army&&p.grounded&&(g.time-lastFront>30||!currentBase)&&g.time-lastFront>2){
    const fronts=living.filter(e=>e.type==='base'&&e.team<0).map(base=>({lane:base.lane,advance:Math.max(0,...allies.filter(e=>e.lane===base.lane&&!e.air).map(e=>e.x))+allies.filter(e=>e.lane===base.lane).length*60}));
    fronts.sort((a,b)=>b.advance-a.advance);focusLane=fronts[0]?.lane||0;lastFront=g.time;
   }
@@ -34,9 +34,15 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
   if(grid&&(!enemy||Math.abs(enemy.x-p.x)>195&&enemy.type!=='boss'))enemy=grid;
   const structure=enemy&&['base','turret'].includes(enemy.type);
   const slots=g.loadout.map((id,i)=>({w:WEAPON_MAP[id],i})).filter(({w})=>w&&w.kind!=='melee'&&w.kind!=='drill'&&g.ammo[w.id]>0);
-  slots.sort((a,b)=>(b.w.damage*b.w.pellets/b.w.rate*(structure?b.w.structure:1))-(a.w.damage*a.w.pellets/a.w.rate*(structure?a.w.structure:1)));
+  // Spread is valuable against groups but only the central shot of a
+  // very wide fan will strike a small core at siege distance.
+  const rating=w=>w.damage*w.pellets/w.rate*(structure?w.structure:1)*
+   (structure&&w.spread>.4?.57:1);
+  slots.sort((a,b)=>rating(b.w)-rating(a.w));
   const slot=slots[0]?.i||1;
-  if(slot!==g.weaponSlot)g.selectWeapon(slot);
+  if(slot!==g.weaponSlot&&(g.time-lastSwap>.58||!g.ammo[g.weapon.id])){
+   g.selectWeapon(slot);lastSwap=g.time;
+  }
   const destination=WORLD_WIDTH-FORT_LAYOUT.hqInset-220;
   const target=enemy||{x:destination,y:g.ground(destination,p.lane),h:50,w:50};
   const distance=target.encounter?Math.min(348,g.weapon.range*.73):g.weapon.range*.8+(target.w||30)*.3;
@@ -45,7 +51,18 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
   // Keep outside the blast radius around armor, and only use that cover when
   // the equipped weapon can still reach the target from behind it.
   if(cover&&target.x-cover.x+180<g.weapon.range)desired=Math.min(desired,cover.x-180);
-  const supplies=g.pickups.filter(item=>item.lane===p.lane&&Math.abs(item.x-p.x)<430&&(item.type==='weapon'&&!g.loadout.includes(item.weapon)||item.type==='health'&&p.hp<p.maxHp*.7||item.type==='ammo'&&g.ammo[g.weapon.id]<g.weapon.ammo*.2)).sort((a,b)=>(a.type==='health'&&p.hp<p.maxHp*.5?-600:0)+Math.abs(a.x-p.x)-(b.type==='health'&&p.hp<p.maxHp*.5?-600:0)-Math.abs(b.x-p.x));
+  // Avoid rummaging through every copy of a weak gun while under fire.
+  // Compare a new item with what is already carried using the same rule.
+  const value=w=>w.kind==='drill'?1:w.damage*w.pellets/w.rate*(w.structure+.25)*w.range/410;
+  const spare=g.loadout.map((id,i)=>({i,id})).filter(s=>s.i>=2&&s.id)
+    .map(s=>({i:s.i,rank:g.ammo[s.id]>0?value(WEAPON_MAP[s.id]):0})).sort((a,b)=>a.rank-b.rank)[0];
+  const useful=item=>item.lane===p.lane&&item.type==='weapon'&&!item.discarded&&!g.loadout.includes(item.weapon)&&
+   (g.loadout.includes(null)||value(WEAPON_MAP[item.weapon])>spare.rank*1.09);
+  const supplies=g.pickups.filter(item=>item.lane===p.lane&&Math.abs(item.x-p.x)<430&&
+   (useful(item)||item.type==='health'&&p.hp<p.maxHp*.7||
+    item.type==='ammo'&&g.ammo[g.weapon.id]<g.weapon.ammo*.2))
+   .sort((a,b)=>(a.type==='health'&&p.hp<p.maxHp*.5?-600:0)+Math.abs(a.x-p.x)
+    -(b.type==='health'&&p.hp<p.maxHp*.5?-600:0)-Math.abs(b.x-p.x));
   const boss=g.missionBoss;
   const supply=supplies.find(item=>!(boss?.hp>0&&boss.lane===p.lane)||
    (item.x-p.x)*(item.x-boss.x)<0||item.type==='health'&&p.hp<p.maxHp*.45);
@@ -53,6 +70,10 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
   if(boss?.hp>0&&boss.lane===p.lane&&boss.bossIndex===2&&p.x>boss.x-125)
    desired=Math.min(desired,boss.x-225);
   if(currentBase)desired=Math.min(desired,currentBase.x-(collecting?240:Math.max(280,g.weapon.range*.7)));
+  // Let a low pass come around again instead of chasing the helicopter
+  // all the way past the last battery.
+  if(!collecting&&boss?.hp>0&&boss.air&&boss.lane===p.lane&&currentBase&&target===boss)
+   desired=Math.min(desired,Math.max(currentBase.x-900,boss.x-distance));
   // Move out of committed mortar markers; the cue is available to a human too.
   const mortar=g.bullets.find(b=>b.team<0&&b.lane===p.lane&&b.impactX!=null&&Math.abs(b.impactX-p.x)<b.splash+25);
   if(evade&&mortar)desired=p.x+(p.x>=mortar.impactX?1:-1)*(mortar.splash+75);
@@ -60,7 +81,9 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
   let jump=false;if(p.grounded&&p.lane<desiredLane)jump=true;if(p.grounded&&p.lane>desiredLane)g.dropDown();
   // A second, separate W press upgrades a normal hop into a front change.
   if(!p.grounded&&p.lane<desiredLane&&!p.climbing&&p.airTime>=.12&&p.airTime<.16)jump=true;
-  const danger=evade&&(!!rocket||g.bullets.some(b=>b.team<0&&b.lane===p.lane&&(p.x-b.x)*b.vx>0&&Math.abs(b.x-p.x)<145&&b.y>p.y-70&&b.y<p.y+5));
+  const orb=evade&&g.bullets.find(b=>b.team<0&&b.lane===p.lane&&b.kind==='spiritBall'&&
+    (b.x-p.x)*b.vx<0&&Math.abs(b.x-p.x)<250);
+  const danger=evade&&(!!rocket||g.bullets.some(b=>b.team<0&&b.lane===p.lane&&b!==orb&&(p.x-b.x)*b.vx>0&&Math.abs(b.x-p.x)<145&&b.y>p.y-70&&b.y<p.y+5));
   if(danger&&p.grounded&&g.time-lastJump>1){jump=true;lastJump=g.time;}
   // Lead ordinary shots toward the visible cap after a human-scale reaction time.
   let aimX=target.x,aimHeight=target.y-target.h*.55;
@@ -125,13 +148,20 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
   if(p.lane===desiredLane&&!p.grounded)jump=false;
   const dx=aimX-p.x,aimY=aimHeight-(g.weapon.gravity||0)*Math.pow(Math.abs(dx)/g.weapon.speed,2)*.5;
   // Select the least useful slot before walking over a replacement pickup.
-  const incoming=g.pickups.find(item=>item.type==='weapon'&&item.delay<=dt&&!g.loadout.includes(item.weapon)&&Math.hypot(item.x-p.x,item.y-p.y+24)<60);
-  if(incoming&&g.loadout.every(Boolean)){
-   const retained=g.loadout.map((id,i)=>({i,w:WEAPON_MAP[id]})).filter(({i})=>i>=2);
-   const value=w=>g.ammo[w.id]<=0?0:w.kind==='drill'?1:w.damage*w.pellets/w.rate*(w.structure+.25)*w.range/410;
-   retained.sort((a,b)=>value(a.w)-value(b.w));g.selectWeapon(retained[0].i);
+  const offer=g.weaponSwapOffer(),incoming=offer&&useful(offer)?offer:null;
+  if(incoming&&g.selectWeapon(spare.i))lastSwap=g.time;
+  // Climbing straight back through a broken shelf drops you into the
+  // same pool. Move toward a solid landing before the next jump.
+  if(p.lane<desiredLane){
+   const gap=g.front.features.find(s=>s.kind==='ice'&&s.lane===p.lane+1&&
+     (s.broken||s.cracking)&&Math.abs(s.x-p.x)<135);
+   if(gap)desired=gap.x+(p.x>=gap.x?182:-182);
   }
-  const input={roll,sprint:!enemy,right:p.x<desired-10,left:p.x>desired+18,down:(danger||Math.abs(p.x-desired)<25||evade&&(action?.kind==='pass'||['frost','pulse'].includes(active?.counter?.kind)))&&!jump&&!collecting,jump,fire:!!enemy&&Math.hypot(dx,aimY-(p.y-p.h*.68))<g.weapon.range+target.w*.42+25,aimX,aimY};
+  const input={roll,sprint:!enemy||Math.abs(dx)>g.weapon.range+125,right:p.x<desired-10,left:p.x>desired+18,down:(danger||Math.abs(p.x-desired)<25||evade&&(action?.kind==='pass'||['frost','pulse'].includes(active?.counter?.kind)))&&!jump&&!collecting,jump,fire:!!enemy&&Math.hypot(dx,aimY-(p.y-p.h*.68))<g.weapon.range+target.w*.42+25,aimX,aimY};
+  if(orb&&p.alive&&!p.roll&&p.grounded){
+   input.aimX=orb.x;input.aimY=orb.y;
+   input.fire=input.down=input.jump=false;input.melee=Math.abs(orb.x-p.x)<77;
+  }
   if(g.streak.support&&enemy&&!g.sortie&&Math.abs(dx)<680&&
     (!enemy.air||g.entities.some(e=>e.team<0&&e.lane===p.lane&&e.hp>0&&!e.air&&Math.abs(e.x-aimX)<260)))input.support=true;
   return {input,incoming};

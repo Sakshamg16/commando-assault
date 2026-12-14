@@ -14,7 +14,8 @@ export function buildLine(g,team,lane){
  const id=g.mission.id;
  for(const [i,[inset,tier]] of LINES[id][lane].entries()){
   const x=team>0?inset:WORLD_WIDTH-inset;
-  const stats=fortificationStats(id,tier),hp=Math.round(stats.hp*(team<0?g.difficulty.enemy*.78:1));
+  const stats=fortificationStats(id,tier);
+  const hp=team<0?Math.round(stats.enemyHp*g.difficulty.enemy):stats.hp;
   const battery=TOWER_ATTACKS[tier];
   const cold=id===1&&tier===1,hot=id===3&&tier===2,rapid=id===4&&lane===1;
   g.entities.push({...battery,id:g.nextId++,type:'turret',tier,team,x,y:g.ground(x,lane),lane,

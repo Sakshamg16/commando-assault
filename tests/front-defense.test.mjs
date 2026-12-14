@@ -121,3 +121,34 @@ test('an isolated breach draws one interception team and a field army prevents t
  assert.ok(team.every(e=>e.lane===g.player.lane&&e.x>g.player.x+140));
  g.counterTimers.fill(0);g.updateCounterattacks(dt,[base]);assert.equal(g.stats.counterattacks,1);
 });
+
+test('a lone commander draws a small interception team on earlier fronts, except on Recruit',()=>{
+ for(let id=0;id<4;id++)for(const difficulty of ['regular','recruit']){
+  const g=new Game(31).start(id,difficulty),p=g.player;
+  g.entities=g.entities.filter(e=>e.type==='base');
+  const base=g.entities.find(e=>e.team<0);
+  p.x=base.x-390;p.y=g.ground(p.x);
+  const support=g.spawnUnit(0,1,base.lane);
+  g.counterTimers.fill(0);g.updateCounterattacks(dt,[base]);
+  assert.equal(g.stats.counterattacks,0);
+  support.hp=0;g.updateCounterattacks(dt,[base]);
+  const team=g.entities.filter(e=>e.intercept);
+  assert.equal(team.length,difficulty==='regular'?2:0);
+  assert.ok(team.every(e=>e.team===-1&&e.lane===p.lane));
+  g.counterTimers.fill(0);g.updateCounterattacks(dt,[base]);
+  assert.equal(g.entities.filter(e=>e.intercept).length,team.length);
+ }
+});
+
+test('reserve rosters follow the batteries in the campaign and the state of the grid',()=>{
+ for(const [id,tier,expected] of [[0,3,['shield','outrider']],[2,0,['engineer','marksman','grenadier']],
+  [3,3,['sapper','cinder',7,8]],[4,2,['marksman',8,6,'grenadier']]]){
+  const g=new Game(122).start(id);
+  const fort=g.entities.find(e=>e.team<0&&e.type==='turret'&&e.tier===tier);
+  const base=g.entities.find(e=>e.team<0&&e.type==='base'&&e.lane===fort.lane);
+  g.entities=[fort,base];base.backup=id===2;
+  Object.assign(g.player,{lane:fort.lane,x:fort.x-300});
+  updateReserves(g,1,[base]);
+  assert.deepEqual(g.entities.slice(2).map(e=>e.role??e.unitIndex),expected);
+ }
+});

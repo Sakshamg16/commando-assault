@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../dist/simulation.js';
+import {hitFeature} from '../dist/fronts.js';
 import {weakPoint} from '../dist/armor.js';
 import {DIFFICULTY,MISSIONS} from '../dist/data.js';
 import {enemyCount,frontLimit} from '../dist/campaign.js';
@@ -79,4 +80,37 @@ test('a full pack leaves health and ammo in place and forts drop one of each',()
  assert.deepEqual(stock().map(i=>i.type),['health','ammo']);
  p.hp-=160;g.ammo.sg200-=120;g.updatePickups(.01);
  assert.equal(stock().length,0);assert.equal(p.hp,p.maxHp);
+});
+
+test('HQ plate breaks cancel one volley and only a commander can exploit its core and power loss',()=>{
+ const g=new Game().start(2);
+ const [a,b]=g.entities.filter(e=>e.type==='base'&&e.team<0);
+ const at=(base,who='player')=>({team:1,shooter:who,lane:base.lane,kind:'rifle',structure:1,...weakPoint(base)});
+ for(const base of [a,b]){
+  base.attack={shot:1,remaining:2};
+  g.hit(base,1600,at(base));assert.equal(base.plating.hp,0);
+  assert.ok(base.stalledUntil>g.time);assert.equal(base.attack,null);
+ }
+ const wake=a.stalledUntil;
+ g.time+=2;
+ const score=g.hit(a,100,at(a)),ally=g.hit(a,100,at(a,'unit'));
+ assert.ok(score>g.hit(a,100,{...at(a),x:a.x,y:a.y}));
+ assert.equal(a.stalledUntil,wake);
+ const grid=g.front.features.find(s=>s.lane===a.lane);
+ hitFeature(g,grid,grid.hp,1,'player');
+ assert.ok(a.backup&&a.burstCount<b.burstCount);
+ assert.equal(g.hit(b,100,at(b)),score,'other lanes still receive power');
+ assert.ok(g.hit(a,100,at(a))>score);
+ assert.equal(g.hit(a,100,at(a,'unit')),ally);
+});
+
+test('a boss crossing behind you screens a new attack until its committed action ends',()=>{
+ const g=new Game(73).start(3);
+ const base=g.entities.find(e=>e.type==='base'&&e.team<0);
+ const boss=g.spawnBoss(5),p=g.player;
+ p.x=base.x-410;p.y=g.ground(p.x);boss.x=p.x-181;
+ boss.encounter.action={kind:'dive'};
+ g.updateEntity(base,[p],1/60);assert.ok(!base.attack);
+ boss.encounter.action=null;
+ g.updateEntity(base,[p],1/60);assert.ok(base.attack);
 });

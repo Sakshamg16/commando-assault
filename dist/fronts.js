@@ -18,8 +18,11 @@ export function setupFront(g){
    f.features.push(slab('cover',0,x+130,88,56,320));
   }
  }else if(id===1){
-  for(let lane=0;lane<2;lane++)for(const x of [1530,2230,2975,3770,4530]){
-   f.features.push(slab('ice',lane,x+lane*58,184,18,185));
+  // The final shelf is on the approach, leaving firm ground for the
+  // HQ fight. Offset the lanes so a broken shelf offers an escape route.
+  const shelves=[[1530,2230,2975,3770,4530],[1700,2430,3150,3620,4210]];
+  for(const [lane,row] of shelves.entries())for(const x of row){
+   f.features.push(slab('ice',lane,x,184,18,185));
   }
  }else if(id===2){
   for(let lane=0;lane<3;lane++){
@@ -58,8 +61,11 @@ export function groundShift(g,x,lane){
 export function inTrench(g,p){
  return g.front?.id===0&&p.grounded&&g.front.trenches.some(t=>Math.abs(t.x-p.x)<83);
 }
+export function brokenShelf(g,x,lane){
+ if(lane>0&&g.front?.id===1)return g.front.features.find(s=>inPool(s,x,lane));
+}
 export function hole(g,x,lane){
- return lane>0&&g.front?.id===1&&g.front.features.some(s=>inPool(s,x,lane));
+ return !!brokenShelf(g,x,lane);
 }
 export function slippery(g,p){
  return p.grounded&&g.front?.id===1&&g.front.features.some(s=>!s.broken&&crossing(s,p.x,p.lane));
@@ -90,6 +96,10 @@ export function hitFeature(g,s,amount,team,shooter){
  blastField(g,s.x,s.y,63,s.lane);
  if(s.kind==='cover'){g.soundAt('collapse',s);return;}
  for(const gun of s.sentries){gun.lock=null;g.spark(gun.x,gun.y,'#98faff',15);}
+ // The HQ goes to backup power. Shorter volleys give the commander
+ // a wider opening, without cancelling an attack already in flight.
+ const hq=g.entities.find(e=>e.type==='base'&&e.team<0&&e.lane===s.lane);
+ if(hq){hq.backup=true;hq.burstCount=Math.ceil(hq.burstCount*.55);}
  g.stats.generators++;
  g.soundAt('gridOff',s);g.toast('GRID DOWN  ·  FRONT '+(s.lane+1),s.x,s.y-96,'#9afcf2');
 }

@@ -1,3 +1,4 @@
+import {forwardPost} from './squads.js';
 import {hole} from './fronts.js';
 import {cropSprite,drawSprite} from './assets.js';
 import {fortificationPieces,towerPose} from './fortification-rig.js';
@@ -177,7 +178,32 @@ export function crashTrail(c,g,e,reduced){
   else drawSprite(c,'siege-effects',11,x,y+size*.5,size,size,false,0,(8-i)*.11);
  }
 }
+// The green pennant marks the actual reinforcement point, coming down
+// when an enemy gets behind it or the commander changes fronts.
+function pennant(c,w,t,reduced){
+ const z=reduced?0:t*6;
+ c.save();c.translate(-w.w*.27,-w.h*.64);
+ c.fillStyle='#253634';c.fillRect(-2,-5,5,w.h*.51);
+ c.fillStyle='#d4daa7';c.fillRect(-1,-4,1.5,w.h*.43);
+ c.beginPath();c.arc(0,-5,3,0,tau);c.fill();
+ // Weave a chevron into the cloth. Displace both edges and the
+ // embroidery together as the pennant streams away from the mast.
+ for(let i=0;i<36;i++){
+  const u=i/36,angle=z-7*u,y=3*u*Math.sin(angle);
+  const h=22*(1-u*.75),top=y+9*u;
+  c.fillStyle='#142f20';c.fillRect(i+1,top-1,1.5,h+2);
+  c.fillStyle='hsl(139 51% '+(37+9*Math.cos(angle))+'%)';c.fillRect(i+1,top,1.5,h);
+  c.fillStyle='#abeda3';c.fillRect(i+1,top,1.5,1);
+  if(i>=6&&i<15){
+   c.fillStyle='#f1ffd0';
+   const d=(14-i)*.6;
+   for(const side of [-1,1])c.fillRect(i+1,top+h*.5+side*d-1.4,1.5,3);
+  }
+ }
+ c.restore();
+}
 export function drawRuins(c,g,visible,reduced){
+ const post=forwardPost(g,g.player.lane);
  const state=g.battlefield,snow=g.mission.id===1||g.mission.id===4;
  for(const m of state.marks){
   const y=g.ground(m.x,m.lane);
@@ -196,7 +222,9 @@ export function drawRuins(c,g,visible,reduced){
    const im=cache(ruins,w,width,height,b=>burned(b,w,2));
    c.drawImage(im,-width*.5,-height*.68);
   }
-  smoke(c,w,t,reduced);c.restore();
+  smoke(c,w,t,reduced);
+  if(w===post)pennant(c,w,t,reduced);
+  c.restore();
  }
  if(!reduced)for(const b of state.bursts)if(visible(b.x,b.y,180))groundBurst(c,b,g.time-b.at);
 }

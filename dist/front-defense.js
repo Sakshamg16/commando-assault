@@ -4,7 +4,7 @@ import {spawnSpecialist} from './specialists.js';
 
 // A reserve belongs to one fort. Once it has marched out, retaking the same
 // ground cannot summon a second section. Outer forts are encountered first.
-const reserveTiers=[[2],[0,2],[0,2,3],[0,1,2,3],[0,1,2,3,4]];
+const reserveTiers=[[3],[0,2],[0,2,3],[0,1,2,3],[0,1,2,3,4]];
 const sections=[
  ['shield','outrider'],
  ['shield','cryo','grenadier'],
@@ -34,10 +34,15 @@ export function updateReserves(g,dt,bases){
   // Bring replacements up behind the line of contact, even if the commando
   // has slipped past the fort. A cut-off HQ cannot deploy on top of a player.
   if(attackers.some(e=>e.x>start-130))continue;
-  const cap=Math.min(4,frontLimit(g)-defenders.length);
+  const cap=Math.min(base.backup?3:4,frontLimit(g)-defenders.length);
   if(cap<2)continue;
   fort.reserveSpent=true;g.stats.reserveSections++;
-  const roles=sections[mission].slice(0,cap);
+  const roster=sections[mission];
+  // Later fronts rotate the reserve roster by battery type. No
+  // position gets more than four responders, even in the Stronghold.
+  const offset=mission===4&&fort.tier===2?4:0;
+  const roles=roster.slice(offset,offset+cap);
+  if(mission===3&&roles.length===4&&fort.tier===3)roles[3]=roster[4];
   if(mission>=2&&attackers.filter(e=>e.air&&Math.abs(e.x-fort.x)<fort.range+150).length>=2){
    const escort=roles.indexOf(mission===3?'raider':'grenadier');
    if(escort>=0)roles[escort]='fighter';
