@@ -111,6 +111,10 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
  }
  const body=()=>pose?drawStride(c,cropSprite(atlas,row*6),e,pose,w,h):drawSprite(c,atlas,row*6+index,e.x,e.y-bob,w,h,e.facing<0);
  const p=weaponPose(e,weapon,undefined,true);if(weapon.kind==='shotgun'&&(e.shotAge||0)>.1&&(e.shotAge||0)<.38){const pump=Math.sin((e.shotAge-.1)/.28*Math.PI)*e.h*.09;p.support.x-=p.axis.x*pump;p.support.y-=p.axis.y*pump;}const s2={x:shoulder.x+e.facing*e.h*.06,y:shoulder.y+2};
+ if(e.roll){
+  p.grip={x:e.x+e.facing*e.h*.19,y:e.y-e.h*.31};
+  p.support={x:p.grip.x+e.facing*6,y:p.grip.y-7};
+ }
  if(e.planting){const reach=1-e.planting.timer/.9;p.grip={x:e.x+e.facing*e.h*(.2+reach*.16),y:e.y-e.h*(.25-reach*.1)};p.support={x:p.grip.x+e.facing*8,y:p.grip.y+3};}
  c.save();
  if(e.role==='raider'){
@@ -124,7 +128,7 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
  const shoulderFire=e.type==='player'&&!['melee','drill','pistol'].includes(weapon.kind);
  if(!shoulderFire)body();
  if(e.planting)drawSprite(c,'enemy-reinforcements',18,p.grip.x+e.facing*6,p.grip.y+9,29,18);
- else drawHeldWeapon(c,e,weapon,p);
+ else if(!e.roll)drawHeldWeapon(c,e,weapon,p);
  if(shoulderFire)body();
  arm(c,row,shoulder,p.grip,e.h,e.facing,atlas);
  if(e.guard)drawSprite(c,'fortifications',7,e.x+e.facing*e.w*.47,e.y-3,e.h*.42,e.h*.75,e.facing<0);

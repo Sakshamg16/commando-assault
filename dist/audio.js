@@ -311,6 +311,15 @@ export class AudioEngine extends Synth {
    this.tone(770,.081,'triangle',.16,t+.074,this.fxBus,355);
   }
   else if(e.type==='empty'||e.type==='deny')this.tone(190,.04,'square',.1);
+  else if(e.type==='roll'){
+   this.hiss(.18,.19,840);this.hiss(.09,.12,2050,t+.18);
+   this.tone(130,.13,'triangle',.21,t+.25,this.fxBus,46);
+  }
+  else if(e.type==='perfectDodge'){
+   this.tone(185,.28,'sine',.21,t,this.fxBus,54);this.hiss(.32,.12,780,t);
+   this.tone(650,.36,'triangle',.15,t+.06,this.fxBus,1320);
+   this.tone(990,.26,'triangle',.1,t+.18,this.fxBus,1980);
+  }
   else if(e.type==='jump')this.hiss(.07,.07,1200);
   else if(e.type==='drill')this.tone(57,.08,'sawtooth',.15);
   else if(e.type==='melee')this.hiss(.12,.2,2600);

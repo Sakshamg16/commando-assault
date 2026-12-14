@@ -25,10 +25,16 @@ export function stridePose(e,lunge=0,dip=0){
  const rise=clamp(.5-(e.vy||0)/950,0,1);
  const load=Math.sin(Math.PI*(e.landing||0)/.16);
  const y=air?-.377:(e.melee?-.446:-.397)+.035*run*Math.cos((phase-.17)*4*Math.PI)+.047*load+dip;
- const lean=(air?.055:run*.105)*Math.sign(e.vx*e.facing||1)-(e.recoil||0)*.049;
+ const lean=(air?.055:run*(e.sprint?.24:.105))*Math.sign(e.vx*e.facing||1)-(e.recoil||0)*.049;
  const legs=[1,-1].map(side=>{
   const hip={x:side*.058+lunge,y};
   const ankle=foot((phase+(side===1?.5:0))%1,side,run,air,rise);
+  if(e.tuck){
+   const t=e.tuck;
+   hip.y+=.11*t;
+   ankle.x+=(side*.065+.045-ankle.x)*t;
+   ankle.y+=(-.145-ankle.y)*t;
+  }
   const dx=ankle.x-hip.x,dy=ankle.y-hip.y,d=Math.hypot(dx,dy);
   // Two equal bones with a forward-facing knee. Clamp at full extension.
   const length=e.melee?.215:.187;
@@ -36,7 +42,7 @@ export function stridePose(e,lunge=0,dip=0){
   const knee={x:hip.x+dx/2+dy*bend,y:y+dy/2-dx*bend};
   return {hip,knee,ankle,side};
  });
- return {legs,y,lean,lunge};
+ return {legs,y:y+(e.tuck||0)*.11,lean:lean+(e.tuck||0)*.53,lunge};
 }
 
 // Round the joints once, in atlas space. Adjacent pieces overlap beneath
