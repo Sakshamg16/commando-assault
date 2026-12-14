@@ -138,7 +138,7 @@ for(const e of document.querySelectorAll('[data-character]'))e.addEventListener(
 $('#practice').addEventListener('change',missions);
 for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';applySoundSettings();});}
 $('#shake').checked=renderer.shake;$('#shake').addEventListener('change',()=>{renderer.shake=$('#shake').checked;save();});
-const controlCodes=['KeyV','ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
+const controlCodes=['KeyX','KeyV','ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
  if(e.code==='KeyN'&&screen==='game'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFrontMusic();return;}
  if(e.code==='KeyM'&&!e.repeat){mute();return;}
@@ -150,7 +150,9 @@ window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(
   lastDirection=tap.last;if(tap.queued)rollQueued=tap.queued;
  }
  if(e.code==='KeyS'||e.code==='ArrowDown'){held.down=true;if(!e.repeat){const now=performance.now();if(lastDown>=0&&now-lastDown<280){game.dropDown();lastDown=-1;}else lastDown=now;}}
- if(e.repeat)return;if(e.code==='KeyV')meleeQueued=true;if(e.code==='KeyR')acceptSwap();if(e.code==='Space'){game.dispatch();updateHud();}if(e.code==='ControlLeft'||e.code==='ControlRight')game.switchWeapon(1);if(e.code==='KeyQ')game.switchWeapon(-1);if(e.code==='KeyE')game.switchWeapon(1);if(/^Digit[1-6]$/.test(e.code))game.selectWeapon(Number(e.code.slice(-1))-1);
+ if(e.repeat)return;if(e.code==='KeyV')meleeQueued=true;if(e.code==='KeyR'){if(displayedSwap)acceptSwap();else game.reload();}
+ if(e.code==='KeyX')game.airSupport(pointer.x+game.camera.x);
+ if(e.code==='Space'){game.dispatch();updateHud();}if(e.code==='ControlLeft'||e.code==='ControlRight')game.switchWeapon(1);if(e.code==='KeyQ')game.switchWeapon(-1);if(e.code==='KeyE')game.switchWeapon(1);if(/^Digit[1-6]$/.test(e.code))game.selectWeapon(Number(e.code.slice(-1))-1);
 });
 window.addEventListener('keyup',e=>{if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.sprint=e.shiftKey;if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=false;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=false;if(e.code==='KeyS'||e.code==='ArrowDown')held.down=false;});
 function movePointer(e){const r=canvas.getBoundingClientRect();pointer={x:(e.clientX-r.left)/r.width*1024,y:(e.clientY-r.top)/r.height*768};renderer.pointerMoved(pointer);}
@@ -175,6 +177,7 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
 }hudClock+=elapsed;if(hudClock>.12){hudClock=0;updateHud();audio.follow(game);}}
  if(screen==='game')for(const event of game.events){
   audio.event(event);
+  if(event.type==='radio')announce(event.line+' '+event.reward);
   if(event.type==='supplyCut')announce(event.service+' offline across all fronts.');
   if(event.type==='checkpoint')announce('Checkpoint saved · '+event.label);
   if(event.type==='strongholdFall'){

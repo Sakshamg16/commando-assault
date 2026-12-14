@@ -1,3 +1,4 @@
+import {prepareRadio,radioCall} from './radio.js';
 import {BOSSES} from './data.js';
 import {Synth} from './synth.js';
 import {stepSeconds,titleStep,missionStep,entranceStep,bossStep} from './score.js';
@@ -35,6 +36,7 @@ export class AudioEngine extends Synth {
    let ctx;
    try{ctx=new Context();}catch{return;}
    this.setup(ctx);
+   this.radioReady=prepareRadio(this);
   }
   if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')void this.ctx.resume().catch(()=>{});
  }
@@ -94,6 +96,7 @@ export class AudioEngine extends Synth {
  stop(){
   clearInterval(this.timer);
   this.timer=null;
+  this.accent=null;this.radioUntil=0;this.talk=null;
   this.closeMix();
  }
  schedule(){
@@ -150,6 +153,8 @@ export class AudioEngine extends Synth {
    return;
   }
   if(e.type==='lastStand'&&this.ctx){this.setScene('samurai');return;}
+  if(this.ctx&&!this.muted&&e.type==='radio'){radioCall(this,e.level);return;}
+  if(e.type==='death')this.accent=null;
   if(!this.ctx||this.muted||!this.sfxVolume)return;
   const t=this.ctx.currentTime,pan=position(e.offset);
   // Leave a pocket for each warning, including the quieter notes at the
@@ -157,7 +162,7 @@ export class AudioEngine extends Synth {
   if(e.type==='counterCue'||e.type==='bossWindup'){
    this.cueUntil=Math.max(this.cueUntil||0,t+e.duration);
   }
-  const warning=t<this.duckUntil||t<this.cueUntil;
+  const warning=t<this.duckUntil||t<this.cueUntil||t<this.radioUntil;
   const background=warning?.29:this.bossMix>0?.48:.68;
   if(e.type==='shot'){
    if(e.player){
@@ -354,6 +359,16 @@ export class AudioEngine extends Synth {
   }
   else if(e.type==='hurt'){this.hiss(.075,.24,550);this.tone(85,.08,'triangle',.2);}
 
+  else if(e.type==='wing'){
+   this.hiss(1.45,.4,315,t,this.fxBus,'bandpass',-.6,1450);
+   this.hiss(1.31,.47,1800,t+.58,this.fxBus,'lowpass',.6,181);
+   this.tone(88,1.8,'sine',.24,t,this.fxBus,43);
+  }else if(e.type==='reload'){
+   this.hiss(.105,.14,3800,t,this.fxBus,'bandpass');
+   this.tone(362,.081,'steel',.06,t+.055,this.fxBus,181);
+  }else if(e.type==='loaded'){
+   this.hiss(.056,.2,1720);this.tone(630,.075,'steel',.11,t,this.fxBus,360);
+  }
   else if(e.type==='switch'){
    this.hiss(.068,.32,5200);this.hiss(.091,.27,2400,t+.078);
    this.tone(770,.081,'triangle',.16,t+.074,this.fxBus,355);

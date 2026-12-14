@@ -213,10 +213,27 @@ export function entranceStep(a,s,t,d){
  }
 }
 
+// Streak replies follow the current chord, including while the boss takes
+// over the melody. A short, different rhythm answers each transmission.
+function commendation(a,root,s,t,d){
+ const accent=a.accent;
+ if(!accent||t<accent.start||t>=accent.until)return;
+ const rank=accent.level,bus=a.musicBus;
+ const strength=Math.min(1,(accent.until-t)/1.3);
+ const slots={5:[0,3,6],10:[0,2,6,7],20:[0,3,4,7],30:[0,1,3,4,6,7],50:[0,2,4,6,7]}[rank];
+ const n=slots.indexOf(s%8);
+ if(n<0)return;
+ const pitch=[0,7,12,7,15,19][n]+12;
+ a.tone(hz(root+pitch),d*(rank===30?1:1.48),rank===50?'bugle':rank===20?'horn':'pick',
+  .13*strength,t,bus,null,s<8?-.3:.3);
+ if(rank>=10&&s%2===0)snare(a,t,.14*strength,s<8);
+ if(rank===30&&s%4===0)drum(a,t,102,.26*strength,.3);
+}
 export function missionStep(a,step,t,d){
  const id=a.mission,m=missions[id],s=step%16,bar=Math.floor(step/16)%64;
  const phrase=bar%8,part=Math.floor(bar/8)%4,second=bar>=32;
  const root=m.key+m.roots[phrase],bus=a.musicBus,siege=a.siegeMix;
+ commendation(a,root,s,t,d);
  const quiet=part===2&&phrase<4&&siege<.5,climax=part===3;
  const hit=m.down[bar%2].includes(s),fill=phrase===7&&s>=10;
  const note=(n,len,voice,g,pan=0)=>a.tone(hz(n),d*len,voice,g,t,bus,null,pan);
@@ -346,6 +363,7 @@ const bosses={
 export function bossStep(a,step,t,d){
  const {hits,call,bass,voice}=bosses[a.scene];
  const s=step%16,bar=Math.floor(step/16)%16,root=missions[a.mission].key+bass[bar%8];
+ commendation(a,root,s,t,d);
  const g=a.bossMix,hot=a.intense;
  const note=(n,len,type,level,pan=0)=>a.tone(hz(n),d*len,type,level*g,t,a.musicBus,null,pan);
  const group=(n,len,voice,v)=>section(a,t,n,d*len,voice,v*g);

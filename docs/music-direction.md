@@ -4,6 +4,12 @@ The game synthesizes its score locally with Web Audio. A quiet bass march and ho
 
 The Samurai has a separate low-drum and descending brass motif that enters after its arrival alarm. Boss alarms and warnings for nearby incoming rocket salvos briefly lower the music. Music and effects retain separate volume controls.
 
+## Streak radio
+
+Each milestone sends an original radio line through the effects bus. The score answers in the current front’s key, including during boss encounters. The voices stay audible with front music muted, and captions remain visible with all audio off.
+
+The six calls in `dist/assets/radio/` were rendered offline with Kokoro-82M v1.0 voices am_michael and am_fenrir via kokoro-js 1.2.1. Only the filtered, 12 kHz mono calls ship. Decoding starts after the first user gesture. If a clip is unavailable, the radio tones and captions still work.
+
 ## Further recording ideas
 
 Recommended direction: instrumental arcade military action, with punchy drums, a driving bass line, rhythmic guitar/synth textures and short brass accents. Use longer arrangements with quieter traversal sections, additional combat layers, and a separate boss theme. Keep melodic parts out of the way of weapon and warning sounds. Give the five missions related but distinguishable themes.

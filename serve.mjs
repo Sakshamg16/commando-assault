@@ -12,7 +12,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
-  '.png': 'image/png', '.json': 'application/json',
+  '.wav': 'audio/wav', '.png': 'image/png', '.json': 'application/json',
 };
 
 const server = http.createServer(async (request, response) => {

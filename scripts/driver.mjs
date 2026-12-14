@@ -132,6 +132,8 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
    retained.sort((a,b)=>value(a.w)-value(b.w));g.selectWeapon(retained[0].i);
   }
   const input={roll,sprint:!enemy,right:p.x<desired-10,left:p.x>desired+18,down:(danger||Math.abs(p.x-desired)<25||evade&&(action?.kind==='pass'||['frost','pulse'].includes(active?.counter?.kind)))&&!jump&&!collecting,jump,fire:!!enemy&&Math.hypot(dx,aimY-(p.y-p.h*.68))<g.weapon.range+target.w*.42+25,aimX,aimY};
+  if(g.streak.support&&enemy&&!g.sortie&&Math.abs(dx)<680&&
+    (!enemy.air||g.entities.some(e=>e.team<0&&e.lane===p.lane&&e.hp>0&&!e.air&&Math.abs(e.x-aimX)<260)))input.support=true;
   return {input,incoming};
  };
 }

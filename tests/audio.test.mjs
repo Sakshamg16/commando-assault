@@ -333,3 +333,19 @@ test('a cluster of blasts leaves space for warnings and the next isolated impact
  audio.event({type:'pickup'});
  assert.equal(notes.length,6);
 });
+
+test('each milestone changes the score on every front and boss, independently of radio and FX',()=>{
+ for(const m of MISSIONS)for(const scene of ['march',BOSSES[m.bosses[0]].id]){
+  function phrase(level,muted=false){
+   const {audio:a,notes}=recorder();a.scene=scene;a.mission=m.id;a.sfxVolume=0;
+   a.frontMusicMuted=muted;
+   if(level)a.event({type:'radio',level});
+   for(let i=0;i<8;i++)a.musicStep(i,2+i*.15,.15);
+   assert.ok(notes.every(n=>n[5]===a.musicBus));
+   return notes.map(([f,,voice,,t])=>[f,voice,t]);
+  }
+  const phrases=[0,5,10,20,30,50].map(n=>JSON.stringify(phrase(n)));
+  assert.equal(new Set(phrases).size,6,scene);
+  assert.deepEqual(phrase(30,true),[]);
+ }
+});

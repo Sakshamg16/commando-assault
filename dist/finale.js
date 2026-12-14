@@ -1,3 +1,4 @@
+import {readyWeapons} from './handling.js';
 import {newBattlefield} from './battlefield.js';
 import {markCheckpoint,saveCheckpoint} from './checkpoints.js';
 import {WORLD_WIDTH,WEAPON_MAP} from './data.js';
@@ -10,7 +11,9 @@ const camp=WORLD_WIDTH-1410;
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 
 export function strongholdFalls(g){
- g.stage='entrance';
+ // Carry an unused call into the courtyard if the road changed before impact.
+ if(g.sortie&&g.sortie.next===0&&g.player.alive){g.streak.support=true;g.stats.airCalls--;}
+ g.stage='entrance';g.sortie=null;
  g.stageTime=0;
  g.banner=null;
  g.bullets=[];g.devices=[];
@@ -50,6 +53,7 @@ function courtyard(g){
   const capacity=WEAPON_MAP[id].ammo;
   if(Number.isFinite(capacity))g.ammo[id]=Math.max(g.ammo[id],Math.ceil(capacity*.5));
  }
+ readyWeapons(g);
  g.camera={x:x-115,y:p.y-480};
  const boss=g.spawnBoss(g.mission.bosses[0],0);
  g.banner=null;

@@ -1,3 +1,4 @@
+import {supportArt,streakHud,ammoDisplay} from './streak-art.js';
 import {clipPlatforms,frontTerrain,frontCue,linksOnMap} from './front-art.js';
 import {drawRuins,fallingRock,crashTrail} from './ruins.js';
 import {reaction} from './battlefield.js';
@@ -57,6 +58,7 @@ export class Renderer {
   const visible=(x,y,r)=>x>=left-r&&x<=left+1024+r&&y>=top-r&&y<=bottom+r;
   drawRuins(c,g,visible,this.reducedMotion);
   frontTerrain(this,g,visible);
+  supportArt(this,g);
   const entities=g.entities.filter(e=>{
    if(e.death?.recorded)return false;
    if(e.type==='boss'&&e.hp>0)return true;
@@ -519,9 +521,9 @@ export class Renderer {
   this.text(`${Math.ceil(Math.max(0,p.hp))} / ${p.maxHp}`,212,82,20,'#fff8d9','center',800);
   this.panel(341,12,323,86,'#263225');this.text(g.weapon.name.toUpperCase(),502,32,18,'#e3e5cc','center');
   const wi=cropSprite('weapons',g.weapon.sprite),gw=Math.min(150,60*wi.width/wi.height);drawSprite(c,'weapons',g.weapon.sprite,433,96,gw,60);
-  const ammo=g.ammo[g.weapon.id];this.text(Number.isFinite(ammo)?String(ammo):'∞',565,79,40,ammo===0?'#ff8b6b':'#f2de92','center',800);if(Number.isFinite(ammo))this.text('/ '+g.weapon.ammo,625,81,17,'#adbba4','center');
+  ammoDisplay(this,g);
   c.fillStyle='#cfbb7b';c.beginPath();c.moveTo(647,25);c.lineTo(657,25);c.lineTo(652,31);c.fill();this.minimap(g);
-  if(p.alive&&g.stage!=='entrance'){motionHud(this,g);counterNotice(this,g);}
+  if(p.alive&&g.stage!=='entrance'){motionHud(this,g);counterNotice(this,g);streakHud(this,g);}
   if(this.weaponMenu)this.weaponRack(g);
  }
  lowHealth(g){const c=this.ctx,p=g.player;if(!p.alive)return;const ratio=p.hp/p.maxHp;if(ratio>=.25&&p.hurt<=0)return;c.save();const pulse=this.reducedMotion?.75:.65+Math.sin(g.time*Math.PI*2)*.12;const alpha=ratio<.25?pulse*.45:Math.min(.25,p.hurt*2);const gradient=c.createRadialGradient(512,390,190,512,390,600);gradient.addColorStop(0,'#a61e1000');gradient.addColorStop(1,`rgba(189,38,25,${alpha})`);c.fillStyle=gradient;c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);if(ratio<.25){c.strokeStyle='#d7523d';c.lineWidth=3;c.globalAlpha=pulse;c.strokeRect(2,VIEW.top+2,1020,VIEW.bottom-VIEW.top-4);}c.restore();}

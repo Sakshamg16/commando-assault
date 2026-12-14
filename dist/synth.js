@@ -35,7 +35,7 @@ function noiseBuffer(ctx,channels,seconds,decay=false){
 }
 
 // All sources are short one-shots. Only the buses, impulse and wavetables
-// persist between notes. No audio asset downloads or simulation RNG calls.
+// persist between notes. The score uses no samples or simulation RNG calls.
 export class Synth {
  setup(ctx){
   this.ctx=ctx;
