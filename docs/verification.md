@@ -1,4 +1,67 @@
-# Standalone game verification
+# Game verification
+
+## Five-front campaign · 14 December 2026
+
+The campaign now has one three-phase encounter per mission. The final assault starts on three roads and ends in a single courtyard. Each boss changes tactics near 68% and 34% health. An attack that has already started can finish before the change.
+
+### Browser playthroughs
+
+Scripted runs in Chromium, Firefox and WebKit completed the campaign on Regular. They used the [campaign driver](../scripts/driver.mjs) at the game's fixed 60 Hz, advancing multiple steps between rendered frames. All three finished with one life and 12 of 15 stars. The fourth mission took a checkpoint retry. Reloading the page preserved the stars. A separate Recruit run earned all 15, then equipped Honor Guard, Aurora and Gold Crest after reloading.
+
+| Front | Winning mission clock | Active boss time | Commander share of boss damage | Stars |
+| --- | ---: | ---: | ---: | ---: |
+| Grassland Front | 162.1 s | 54.4 s | 84.5% | 3 |
+| Frozen Front | 184.0 s | 51.6 s | 69.8% | 3 |
+| Military Complex | 259.6 s | 53.8 s | 89.8% | 3 |
+| Volcanic Siege | 379.1 s | 84.3 s | 97.6% | 2 |
+| The Last Stronghold | 376.8 s | 63.6 s | 98.7% | 1 |
+
+The mission clock rewinds to the saved milestone on retry. Active boss time counts only periods when the commander is alive, nearby and on the same road. Damage share uses credited damage divided by the boss's maximum health. Squad composition, equipment and terrain affect individual encounters. The mission clock is independent of wall time.
+
+Separate keyboard and mouse tests exercised menus, both audio toggles, movement, weapon swaps, discards, pausing, retries and Practice. The armory and field manual were also checked without the simulation driver in all three engines. In Chromium, real-time samples of the title, five marches and five boss themes had no clipped samples. The highest peak was 67% of full scale in this capture. See the [soundtrack notes](music-direction.md).
+
+### Repeatable checks
+
+Run from the repository root with Node.js 20.11 or newer. The counts below describe scripted trials. They measure specific strategies and seeds, so human players may see different results.
+
+| Command | Result |
+| --- | --- |
+| `npm run check` | Validated 66 modules, 21 images and 274 atlas cells. |
+| `npm test` | 255 tests passed. |
+| [`npm run balance:check`](../scripts/verify-balance.mjs) | 40 runs. Supported clears were 10/10 on Recruit, 8/10 on Regular and 2/10 on Veteran. The five solo and five unattended Regular runs all lost. |
+| [`node scripts/regular-balance.mjs`](../scripts/regular-balance.mjs) | 40 runs on four paired seeds. With evasion, mean health lost rose from 2.10 to 3.17, 3.63, 4.61 and 6.00 health bars. This includes health restored by food and respawns. |
+| [`npm run balance:recovery`](../scripts/checkpoint-balance.mjs) | 55 clears including retries. Sampling controls every 133 ms with up to 18 pixels of aim error gave 15/15 first-attempt wins on Recruit and 13/15 on Regular. A separate, faster Veteran policy with precise tower aim won 8/25 on the first attempt. All other runs needed one or two checkpoint retries. |
+| [`npm run balance:stars`](../scripts/replay-balance.mjs) | Five Recruit victories without deaths or retries earned every challenge and unlocked 12 cosmetics. |
+
+### Boss comparisons
+
+[`npm run balance:bosses`](../scripts/boss-balance.mjs) uses 12 paired seeds per boss. Running `node scripts/boss-balance.mjs 48` expanded this to **480 encounters**. Each pair uses the same starting positions on Regular, once with evasive movement and once without. The driver has a full mission loadout and ammunition refills. There are no squads, patrols or terrain hazards in this comparison. The 45–90 second target applies to mean active combat with evasion.
+
+| Boss | Phase one → two → three | Mean time | HP lost with evasion | HP lost without evasion |
+| --- | --- | ---: | ---: | ---: |
+| Armored Helicopter | Strafing run → missile barrage → damaged low pass | 51.9 s | 188 | 460 |
+| Sling Raider | Stinger volley → burrow → deep freeze | 54.9 s | 253 | 797 |
+| Doomtraxx | Artillery → defensive drones → exposed core | 57.3 s | 414 | 746 |
+| Hell Bearer | Fire breath → aerial dive → eruptions | 71.7 s | 914 | 1,281 |
+| Warlord Samurai | Energy sweeps → twin swords → charges | 73.9 s | 977 | 1,041 |
+
+### What to check when changing combat
+
+1. [Squads](../tests/squads.test.mjs) send two to five units per road. Nearby allies receive a bonus. Bosses punish clusters and limit new squads to one or two per road every ten seconds.
+2. [Campaign progression](../tests/campaign.test.mjs) covers physical armor, varied defenses, enemy limits, supplies, checkpoints and restoring the Last Stand without duplicating the escort.
+3. [Movement](../tests/movement.test.mjs) covers double taps, roll recovery, secured ground and the slow-motion damage window.
+4. [Enemy counters](../tests/counters.test.mjs) cover the blue orb, lunge, second slash, hook, shield, heal, coolant chamber and explosive pack.
+5. [Boss phases](../tests/boss-phases.test.mjs) check warnings, openings, projectile origins and camera framing. [Sword tests](../tests/warlord.test.mjs) follow the hands and blade tips through phase changes.
+6. [Battlefield effects](../tests/battlefield.test.mjs) check collapsing towers, aircraft impacts, persistent damage, snow, reactions and reward text.
+7. [Terrain](../tests/terrain.test.mjs) covers trenches, ice, generators, vents, elite formations and all six orders for taking the linked HQs.
+8. [Streak tests](../tests/streaks.test.mjs) verify participation, all five milestones, radio, timing and air support.
+9. [Armory tests](../tests/arsenal.test.mjs) cover 24 weapon identities, reloads, seven impact materials, four rare abilities and discarded ammunition.
+10. [Campaign records](../tests/record.test.mjs) cover challenge stars, independent replays, older saves, Practice and cosmetic-only rewards.
+
+<details>
+<summary>Earlier builds and historical playtest results</summary>
+
+These notes describe previous versions. The old repeating boss timer, armor rules, starting formations and performance figures are retained here for comparison.
 
 ## The Stronghold and the Last Stand · 14 December 2026
 
@@ -312,3 +375,5 @@ The active Regular controller did not clear any mission in these fixtures. These
 Boss arrivals now wait 150 seconds from mission start and 150 seconds after each scheduled spawn, independently of mission and difficulty. The existing one-live-boss-per-front limit can defer an arrival further. The final Samurai occupies the first scheduled slot, replacing its former early time/HQ-damage trigger, and remains required even if its HQ has already fallen. Tower and HQ base damage is reduced by 10% before integer rounding; health, splash radius, salvo counts and progression are unchanged.
 
 All 64 gameplay tests and static validation pass. The cadence regression checks the first and subsequent arrivals across all 15 mission/difficulty combinations, including the unique Samurai slot; victory routing also covers an HQ destroyed before the final boss arrives. The balance campaign table above describes the prior revision and was not rerun for this focused adjustment.
+
+</details>
