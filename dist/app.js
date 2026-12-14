@@ -150,6 +150,9 @@ function result(){
  const allDone=win&&selectedMission===4;$('#result-label').textContent=win?'FRONT SECURED':'MISSION FAILED';$('#result-title').textContent=allDone?'ASSAULT COMPLETE':win?'MISSION COMPLETE':'REGROUP & RETURN';$('#result-message').textContent=allDone?'The Warlord Samurai is down. The last stronghold has fallen.':win?`${MISSIONS[selectedMission].setting} is secured. Your army is ready for the next front.`:game.reason||'Your assault has been repelled.';
  if(win&&practice)$('#result-label').textContent='PRACTICE  ·  FRONT SECURED';
  const duration=game.completionTime??game.time,mins=Math.floor(duration/60),secs=Math.floor(duration%60);$('#result-stats').innerHTML=`<div><strong>${mins}:${String(secs).padStart(2,'0')}</strong><small>TIME</small></div><div><strong>${game.stats.kills}</strong><small>KILLS + ASSISTS</small></div><div><strong>${game.stats.bestStreak}</strong><small>BEST STREAK</small></div><div><strong>${game.stats.deployments}</strong><small>SQUADS</small></div><div><strong>${game.score.toLocaleString()}</strong><small>SCORE</small></div>`;$('#result-primary').textContent=allDone?'RETURN TO OPERATIONS':win?'NEXT MISSION ▶':game.checkpoint?'RETRY · '+game.checkpoint.label.toUpperCase():'TRY AGAIN ▶';
+ const exit=$('#result-exit');
+ exit.dataset.action=allDone?'menu':'missions';
+ exit.textContent=allDone?'MAIN MENU':'MISSION SELECT';
  $('#result-retry').textContent=win?'REPLAY MISSION':'RESTART MISSION';
  $('#result-retry').classList.toggle('hidden',!win&&!game.checkpoint);
  show('result-screen');announce($('#result-title').textContent+' '+summary);

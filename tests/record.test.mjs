@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WEAPON_MAP} from '../dist/data.js';
 import {Game} from '../dist/simulation.js';
+import {survivalDetail} from '../dist/record-ui.js';
 import {CHALLENGES,REWARDS,canWear,objective,loadProgress,totalStars,earned,recordRun} from '../dist/record.js';
 import {perfectDodge} from '../dist/movement.js';
 import {parry} from '../dist/counters.js';
@@ -128,4 +129,14 @@ test('standing in a vent with respawn protection is not an escape',()=>{
  v.due=0;p.x=v.x;p.y=g.ground(v.x);p.invulnerable=4;
  for(let i=0;i<147;i++)updateFront(g,1/60);
  assert.equal(g.stats.ventDodges,0);
+});
+
+test('the result explains why a deathless star was missed on this attempt',()=>{
+ const g=game(4);
+ assert.equal(survivalDetail(g),'No deaths or retries');
+ g.stats.deaths++;assert.equal(survivalDetail(g),'1 life lost');
+ g.stats.deaths++;assert.equal(survivalDetail(g),'2 lives lost');
+ g.retries++;assert.equal(survivalDetail(g),'1 checkpoint retry');
+ g.stats.deaths=0;g.retries++;
+ assert.equal(survivalDetail(g),'2 checkpoint retries');
 });
