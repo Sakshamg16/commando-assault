@@ -27,7 +27,7 @@
    <div class="modal">
     <span class="eyebrow">FIELD MANUAL</span><h2>Take the front.</h2>
     <p class="tip">Destroy every enemy HQ and defeat the mission boss. Only your hits strip the <strong>gold armor</strong>. Allies can finish the fight once the gold is gone. A gold <strong>!</strong> marks an HQ waiting for you. <strong>B</strong> marks a boss.</p>
-    <dl class="controls"><dt>A / D or ← / →</dt><dd>Move</dd><dt>W or ↑</dt><dd>Jump · tap W twice quickly to climb one front</dd><dt>S / ↓</dt><dd>Crouch · tap twice to drop a floor</dd><dt>MOUSE + CLICK</dt><dd>Aim and fire</dd><dt>CTRL · Q / E · WHEEL · 1–6</dt><dd>Switch weapons · hover the large gun to choose</dd><dt>SPACE</dt><dd>Send the full highlighted wave to every front</dd><dt>ESC / P</dt><dd>Pause</dd><dt>M / F</dt><dd>Mute / full screen</dd></dl>
+    <dl class="controls"><dt>A / D or ← / →</dt><dd>Move</dd><dt>W or ↑</dt><dd>Jump · tap W twice quickly to climb one front</dd><dt>S / ↓</dt><dd>Crouch · tap twice to drop a floor</dd><dt>MOUSE + CLICK</dt><dd>Aim and fire</dd><dt>CTRL · Q / E · WHEEL · 1–6</dt><dd>Switch weapons · hover the large gun to choose</dd><dt>SPACE</dt><dd>Send the full highlighted wave to every front</dd><dt>ESC / P</dt><dd>Pause</dd><dt>N / M / F</dt><dd>Mute front music / mute all sound / full screen</dd></dl>
     <details>
      <summary>Reinforcements and rewards</summary>
      <p>Choose the highest tier in your wave or use AUTO to spend what you can afford. Space sends the full highlighted force to every front for one price. Each unit fights on its own front.</p>
@@ -52,7 +52,25 @@
   <section id="result-screen" class="screen modal-screen hidden" aria-label="Mission result"><div class="modal result"><span class="eyebrow" id="result-label"></span><h2 id="result-title"></h2><p id="result-message"></p><div class="result-stats" id="result-stats"></div><button class="military-button primary" id="result-primary" data-action="next"></button><button class="military-button" data-action="missions">MISSION SELECT</button></div></section>
   <div id="loading" class="screen loading-screen"><div class="loading-title">COMMANDO <strong>ASSAULT</strong></div><p id="loading-status">Preparing the front…</p><progress id="loading-progress" value="0" max="11"></progress></div>
  </div>
- <div id="hud-controls" class="hidden"><button data-action="pause" title="Pause (Esc)">Ⅱ</button><button data-action="help" title="Field manual">?</button><button data-action="mute" id="mute" title="Mute (M)">♪</button><button data-action="fullscreen" title="Full screen (F)">⛶</button></div>
+ <div id="hud-controls" class="hidden">
+  <button data-action="pause" title="Pause (Esc)">Ⅱ</button>
+  <button data-action="help" title="Field manual">?</button>
+  <button data-action="mute-music" id="mute-music" aria-label="Mute front music" aria-keyshortcuts="N" aria-pressed="false">
+   <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M8 18V6l12-3v13M8 9l12-3"/>
+    <g fill="currentColor"><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></g>
+    <path class="mute-slash" d="M3 2l18 20"/>
+   </svg>
+  </button>
+  <button data-action="mute" id="mute" aria-label="Mute all sound" aria-keyshortcuts="M" aria-pressed="false">
+   <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3z"/>
+    <path class="waves" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>
+    <path class="mute-slash" d="M16 9l6 6m0-6l-6 6"/>
+   </svg>
+  </button>
+  <button data-action="fullscreen" title="Full screen (F)">⛶</button>
+ </div>
  <div id="deployment" class="hidden"><div class="deployment-heading"><span id="deployment-label">REINFORCEMENTS</span><span id="deployment-hint">SPACE TO DISPATCH</span><button id="auto-deploy" class="active" title="Highlight every troop type in the strongest affordable wave">AUTO</button></div><div id="unit-bar"></div></div>
  <button type="button" id="swap-prompt" class="hidden"></button>
  <div id="unit-tooltip" role="tooltip" class="hidden"></div>

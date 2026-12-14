@@ -23,7 +23,7 @@ export function battleMusic(game,boss=featuredBoss(game)){
 export class AudioEngine extends Synth {
  constructor(){
   super();
-  this.musicVolume=.35;this.sfxVolume=.65;this.muted=false;
+  this.musicVolume=.35;this.sfxVolume=.65;this.muted=false;this.frontMusicMuted=false;
   this.mission=0;this.front=0;this.scene='march';this.step=0;this.bossStep=0;
   this.arrivalUntil=0;this.duckUntil=0;this.siegeMix=0;this.bossMix=0;
   this.cooldowns=new Map();
@@ -38,9 +38,15 @@ export class AudioEngine extends Synth {
   }
   if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')void this.ctx.resume().catch(()=>{});
  }
+ get musicGain(){
+  if(this.muted)return 0;
+  const level=this.musicVolume*.3525;
+  if(this.scene==='title')return level;
+  return this.frontMusicMuted?0:level*.85;
+ }
  setVolumes(){
   if(!this.musicBus)return;
-  const gain=this.musicBus.gain,now=this.ctx.currentTime,level=this.muted?0:this.musicVolume*.3525;
+  const gain=this.musicBus.gain,now=this.ctx.currentTime,level=this.musicGain;
   gain.cancelScheduledValues(now);
   gain.setTargetAtTime(now<this.duckUntil?level*.25:level,now,.016);
   if(now<this.duckUntil)gain.setTargetAtTime(level,this.duckUntil,.047);
@@ -60,11 +66,11 @@ export class AudioEngine extends Synth {
   this.cooldowns.clear();
   this.lastPlayerShot=this.lastBlast=-1;
   this.cueUntil=0;
-  this.setVolumes();
   if(!resume){
    this.mission=mission;this.front=0;this.scene=mission==='title'?'title':'march';this.intense=false;
    this.step=this.bossStep=this.siegeMix=this.bossMix=0;
   }
+  this.setVolumes();
   this.nextNote=this.ctx.currentTime+.045;
   this.timer=setInterval(()=>this.schedule(),30);
   this.schedule();
@@ -101,23 +107,23 @@ export class AudioEngine extends Synth {
  }
  musicStep(step,t,d){
   if(this.scene==='entrance'){
-   if(!this.muted&&this.musicVolume)entranceStep(this,this.bossStep,t,d);
+   if(this.musicGain)entranceStep(this,this.bossStep,t,d);
    this.bossStep++;
    return;
   }
   if(this.scene==='title'){
-   if(!this.muted&&this.musicVolume)titleStep(this,step,t,d);
+   if(this.musicGain)titleStep(this,step,t,d);
    return;
   }
   // Leave the end of the alarm clear for a clean downbeat in the new key.
   if(t<this.arrivalUntil)return;
   if(this.scene!=='march'&&this.scene!=='siege'){
    this.bossMix=Math.min(1,this.bossMix+.85);
-   if(!this.muted&&this.musicVolume)bossStep(this,this.bossStep,t,d);
+   if(this.musicGain)bossStep(this,this.bossStep,t,d);
    this.bossStep++;
   }else{
    this.siegeMix=Math.max(0,Math.min(1,this.siegeMix+(this.scene==='siege'?.16:-.12)));
-   if(!this.muted&&this.musicVolume)missionStep(this,step,t,d);
+   if(this.musicGain)missionStep(this,step,t,d);
   }
  }
  // Coalesce overlapping background events without stealing player or boss cues.
@@ -295,7 +301,7 @@ export class AudioEngine extends Synth {
  finish(win){
   clearInterval(this.timer);
   this.timer=null;
-  if(!this.musicBus||this.muted||!this.musicVolume)return;
+  if(!this.musicBus||!this.musicGain)return;
   const t=this.ctx.currentTime+.88;
   this.duckUntil=t-.1;this.setVolumes();
   const melody=win?[330,392,494,659]:[220,175,147,110];

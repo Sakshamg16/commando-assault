@@ -25,6 +25,8 @@ npm start
 
 Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy to the front**. Use **A/D** to move, **W** to jump and the **mouse** to aim and fire. Double-tap **W** or **S** to change fronts. Press **Space** to send the highlighted wave to every front for one price.
 
+During battle, click the **music note** or press **N** to toggle front music while keeping sound effects and boss warnings audible. The game remembers your choice across missions. The **speaker** or **M** toggles all sound.
+
 Destroy all enemy headquarters and defeat the mission boss to advance. Only your commando can strip the **gold armor** on their health bars. Your hits count from the start, so allies can finish a fight after you break the armor. A gold **!** on the map marks an HQ waiting for you.
 
 In Missions 1–4, beat the boss and hit an HQ with troops on that front to start **15 seconds of double HQ damage** for your commando. Listen for the bugle and watch the gold timer.

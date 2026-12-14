@@ -66,6 +66,55 @@ test('the title keeps a single scheduler until deployment and restarts after a b
  assert.equal(audio.timer,null);
 });
 
+test('all fronts start 15% quieter than the title at the same slider setting',()=>{
+ const {audio}=recorder();
+ audio.openMix=()=>{};
+ const music=[],effects=[];
+ audio.musicBus.gain.setTargetAtTime=value=>music.push(value);
+ audio.fxBus.gain.setTargetAtTime=value=>effects.push(value);
+ audio.musicVolume=.62;
+ const title=.62*.3525,front=title*.85;
+ try{
+  for(const {id} of MISSIONS){
+   audio.start('title');assert.equal(music.at(-1),title);
+   audio.start(id);assert.equal(music.at(-1),front);
+   audio.setScene('siege');audio.duckMusic(1);
+   assert.deepEqual(music.slice(-2),[front*.25,front]);
+   audio.frontMusicMuted=true;audio.setVolumes();
+   assert.deepEqual(music.slice(-2),[0,0]);
+   audio.stop();audio.start(id,true);assert.equal(music.at(-1),0);
+   audio.start('title');assert.equal(music.at(-1),title);
+   audio.frontMusicMuted=false;
+  }
+  assert.ok(effects.every(v=>v===audio.sfxVolume*.48));
+  assert.equal(audio.musicVolume,.62);
+ }finally{audio.stop();}
+});
+
+test('front music mute keeps the beat and boss warnings while master mute silences both',()=>{
+ const {audio,notes,noise}=recorder();
+ audio.mission=4;
+ audio.frontMusicMuted=true;
+ for(const scene of ['march','siege','entrance','samurai']){
+  audio.setScene(scene);
+  for(let i=0;i<16;i++)audio.musicStep(i,1+i*.12,.12);
+ }
+ assert.equal(audio.bossStep,16);
+ audio.finish(true);
+ assert.equal(notes.length+noise.length,0);
+ audio.event({type:'bossStrike',kind:'samurai',shot:0});
+ assert.ok(notes.some(n=>n[5]===audio.fxBus));
+ notes.length=noise.length=0;
+ audio.muted=true;audio.frontMusicMuted=false;
+ audio.event({type:'bossStrike',kind:'samurai',shot:1});
+ audio.musicStep(16,3,.12);
+ assert.equal(notes.length+noise.length,0);
+ audio.muted=false;
+ for(let i=17;i<32;i++)audio.musicStep(i,1+i*.12,.12);
+ assert.equal(audio.bossStep,32);
+ assert.ok(notes.some(n=>n[5]===audio.musicBus));
+});
+
 test('each mission has a distinct opening, an answer, a breakdown and a reprise',()=>{
  const intros=new Set();
  for(const m of MISSIONS){
