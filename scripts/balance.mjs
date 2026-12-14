@@ -8,8 +8,8 @@ export function playPassiveArmy(mission,{difficulty='regular',seed=91,maxTime=12
  return {difficulty,army:true,passive:true,remainingFunds,...g.snapshot(),mission:mission+1,lives:g.lives};
 }
 
-export function playMission(mission,{difficulty='regular',army=true,seed=91,maxTime=1200,onStep=null,interruptAim='body',evade=true}={}){
- const g=new Game(seed).start(mission,difficulty);const decide=createDriver({seed,army,interruptAim,evade});const dt=1/60;let samurai;
+export function playMission(mission,{difficulty='regular',army=true,seed=91,maxTime=1200,onStep=null,interruptAim='body',evade=true,upperFirst=false}={}){
+ const g=new Game(seed).start(mission,difficulty);const decide=createDriver({seed,army,interruptAim,evade,upperFirst});const dt=1/60;let samurai;
  const headquarters=g.entities.filter(e=>e.type==='base'&&e.team<0);
  let healthLost=0,lowHealthSeconds=0;
  for(let frame=0;frame<60*maxTime&&g.phase==='playing';frame++){

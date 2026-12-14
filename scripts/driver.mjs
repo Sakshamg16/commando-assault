@@ -4,7 +4,7 @@ import {weakPoint} from '../dist/armor.js';
 import {launcherOpen,launcherPort} from '../dist/fortification-rig.js';
 import {WEAPON_MAP,WORLD_WIDTH,FORT_LAYOUT} from '../dist/data.js';
 
-export function createDriver({seed=91,army=true,interruptAim='body',evade=true}={}){
+export function createDriver({seed=91,army=true,interruptAim='body',evade=true,upperFirst=false}={}){
  let lastDeploy=-10,lastJump=-10,lastFront=0,focusLane=0,lastSwap=-1;
  const dt=1/60;
  return function decide(g,frame){
@@ -15,7 +15,14 @@ export function createDriver({seed=91,army=true,interruptAim='body',evade=true}=
    const fronts=living.filter(e=>e.type==='base'&&e.team<0).map(base=>({lane:base.lane,advance:Math.max(0,...allies.filter(e=>e.lane===base.lane&&!e.air).map(e=>e.x))+allies.filter(e=>e.lane===base.lane).length*60}));
    fronts.sort((a,b)=>b.advance-a.advance);focusLane=fronts[0]?.lane||0;lastFront=g.time;
   }
-  const desiredLane=g.missionBoss?.hp>0?g.missionBoss.lane:!currentBase?(living.find(e=>e.type==='base'&&e.team<0)?.lane||0):army&&g.stage!=='stronghold'?focusLane:p.lane;
+  // The normal policy follows its escorts. For the last star, commit to
+  // the highest surviving HQ from the first jump, even if a lower one
+  // is less defended. The driver must still climb and reach it in play.
+  const prioritiseUpper=upperFirst&&g.stage==='stronghold';
+  const desiredLane=g.missionBoss?.hp>0?g.missionBoss.lane:
+   prioritiseUpper?Math.max(0,...living.filter(e=>e.type==='base'&&e.team<0).map(e=>e.lane)):
+   !currentBase?(living.find(e=>e.type==='base'&&e.team<0)?.lane||0):
+   army&&g.stage!=='stronghold'?focusLane:p.lane;
   let enemy=living.filter(e=>e.team<0&&e.lane===p.lane&&Math.abs((e.y-e.h*.5)-(p.y-35))<260).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
   if(army&&g.time-lastDeploy>3){
    let chosen=-1;

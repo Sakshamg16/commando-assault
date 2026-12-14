@@ -8,7 +8,8 @@
     "test": "node --test",
     "check": "node scripts/validate.mjs",
     "balance:check": "node scripts/verify-balance.mjs",
-    "balance:bosses": "node scripts/boss-balance.mjs"
+    "balance:bosses": "node scripts/boss-balance.mjs",
+    "balance:stars": "node scripts/replay-balance.mjs"
   },
   "description": "A standalone five-mission Canvas 2D arcade game",
   "engines": {
