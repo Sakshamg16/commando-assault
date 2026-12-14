@@ -298,3 +298,24 @@ test('fixed defenses can slow down a boss but are less effective than a mobile s
   assert.ok(strike('unit')>t*4,m.setting);
  }
 });
+
+test('the first respawn frame shows the new post even when changing roads under attack',()=>{
+ const g=new Game().start(2),p=g.player;
+ p.x=4500;p.lane=2;p.y=g.ground(p.x,2);p.invulnerable=0;
+ const base=g.entities.find(e=>e.type==='base'&&e.team===1&&e.lane===2);
+ base.hp=0;
+ const boss=g.spawnBoss(2,2);
+ boss.x=p.x-565;
+ for(let i=0;i<120;i++)g.updateCamera(dt);
+ assert.ok(g.camera.bossShift>300);
+ g.damage(p,p.hp,-1,'unit');
+ for(let i=0;i<160&&!p.alive;i++){
+  g.updatePlayer(dt,{});
+  if(!p.alive)g.updateCamera(dt);
+ }
+ assert.ok(p.alive&&p.lane!==2);
+ assert.ok(p.x-g.camera.x>=145&&p.x-g.camera.x<=405);
+ assert.equal(p.y-g.camera.y,450);
+ assert.equal(g.camera.bossShift,0);
+ assert.equal(p.invulnerable,3);
+});

@@ -249,13 +249,13 @@ export class Game {
   this.updateDeaths(dt);this.updateEffects(dt);
   return true;
  }
- updateCamera(dt){
+ updateCamera(dt,cut=false){
   const p=this.player,b=this.missionBoss,lead=this.arenaLeft?205:400;
   // Keep the normal look ahead until the edge would cut off the attacker.
   // Slide far enough to show a rear stinger, a wing or a charging blade,
   // leaving space for the commander to escape in either direction.
   let shift=0;
-  if(p.alive&&b?.hp>0&&b.lane===p.lane){
+  if(b?.hp>0&&b.lane===p.lane){
    const dx=b.x-p.x,pad=b.w*.5+36;
    const framed=clamp(lead,pad-dx,VIEW.w-pad-dx);
    const influence=clamp((1130-Math.abs(dx))/310,0,1);
@@ -263,7 +263,7 @@ export class Game {
   }
   // A burrow or a lane change must not jerk the sights across the screen.
   const last=this.camera.bossShift??0;
-  this.camera.bossShift=last+clamp(shift-last,-560*dt,560*dt);
+  this.camera.bossShift=cut?shift:last+clamp(shift-last,-560*dt,560*dt);
   const camX=clamp(p.x-lead-this.camera.bossShift,this.arenaLeft,WORLD_WIDTH-VIEW.w);
   // Ordinary jumps keep the ground in view. Only an intentional front change
   // moves the vertical camera, continuously between the two floor anchors.
@@ -273,6 +273,9 @@ export class Game {
    floor+=(destination-floor)*progress;
   }
   const anchor=floor-450;
+  // On respawn the road itself can change. Show the new position on the
+  // first controllable frame instead of scrolling across the entire map.
+  if(cut){this.camera.x=camX;this.camera.y=anchor;return;}
   this.camera.x+=(camX-this.camera.x)*Math.min(1,dt*7);
   this.camera.y+=(anchor-this.camera.y)*Math.min(1,dt*5);
   this.camera.y=clamp(this.camera.y,p.y-525,p.y-p.h-24);
@@ -525,7 +528,27 @@ export class Game {
  updatePlayer(dt,input){
   const p=this.player;p.cooldown-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.flash=Math.max(0,p.flash-dt);p.drop=Math.max(0,p.drop-dt);p.recoil=Math.max(0,(p.recoil||0)-dt/firingProfile(this.weapon).recovery);p.shotAge=(p.shotAge??10)+dt;p.hurt=Math.max(0,(p.hurt||0)-dt);if(p.hitReaction){p.hitReaction.age+=dt;if(p.hitReaction.age>=.24)p.hitReaction=null;}this.healthBeat-=dt;
   if(p.alive&&p.hp/p.maxHp<.25&&this.healthBeat<=0){this.emit('heartbeat');this.healthBeat=1;}
-  if(!p.alive){this.respawnTimer-=dt;if(this.respawnTimer<=0){if(this.lives<=0){this.phase='defeat';this.reason='Your commando is out of lives.';this.emit('defeat');}else{this.regroup();p.hp=p.maxHp;p.alive=true;p.grounded=true;p.frozenUntil=p.thawUntil=0;p.invulnerable=3;p.push=0;p.vx=p.vy=0;p.death=null;p.deadAt=null;p.flinch=null;p.crouch=false;p.running=p.stride=p.landing=0;p.jumpTargetLane=p.lane;p.climbing=false;p.drop=0;p.flash=p.recoil=p.hurt=0;p.hitReaction=null;p.shotAge=10;for(const id of this.loadout.filter(Boolean))this.ammo[id]=Number.isFinite(WEAPON_MAP[id].ammo)?Math.max(this.ammo[id]||0,Math.ceil(WEAPON_MAP[id].ammo*.35)):Infinity;readyWeapons(this);this.emit('respawn');}}return;}
+  if(!p.alive){
+   this.respawnTimer-=dt;
+   if(this.respawnTimer>0)return;
+   if(this.lives<=0){
+    this.phase='defeat';this.reason='Your commando is out of lives.';this.emit('defeat');
+    return;
+   }
+   this.regroup();
+   Object.assign(p,{hp:p.maxHp,alive:true,grounded:true,frozenUntil:0,thawUntil:0,
+    invulnerable:3,push:0,vx:0,vy:0,death:null,deadAt:null,flinch:null,crouch:false,
+    running:0,stride:0,landing:0,jumpTargetLane:p.lane,climbing:false,drop:0,
+    flash:0,recoil:0,hurt:0,hitReaction:null,shotAge:10});
+   for(const id of this.loadout.filter(Boolean)){
+    const reserve=WEAPON_MAP[id].ammo;
+    this.ammo[id]=Number.isFinite(reserve)?Math.max(this.ammo[id]||0,Math.ceil(reserve*.35)):Infinity;
+   }
+   readyWeapons(this);
+   this.updateCamera(0,true);
+   this.emit('respawn');
+   return;
+  }
   startMotion(this,p,input,dt);
   updateHandling(this,dt);updateDiscard(this,input.discard,dt);
   if(input.reload)this.reload();
