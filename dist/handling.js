@@ -18,7 +18,8 @@ export function chamber(g,w){
 }
 export function readyWeapons(g){
  g.rounds={};
- g.player.reload=g.player.draw=null;
+ g.player.reload=g.player.draw=g.player.discard=null;
+ g.player.lastWeapon=null;g.player.lens=0;g.player.perk=null;
  chamber(g,g.weapon);
 }
 export function beginReload(g,manual=true){
@@ -33,11 +34,11 @@ export function beginReload(g,manual=true){
 export function drawWeapon(g,slot){
  if(!g.loadout[slot]||slot===g.weaponSlot)return false;
  const p=g.player;
- p.reload=null;g.weaponSlot=slot;
+ p.reload=p.discard=null;p.lastWeapon=p.perk=null;p.lens=0;g.weaponSlot=slot;
  const w=g.weapon;
  const time=w.kind==='melee'?0:w.kind==='pistol'?.11:w.kind==='rifle'?.17:.22;
  p.draw=time?{id:w.id,duration:time/handlingSpeed(g),age:0}:null;
- p.recoil=p.flash=0;
+ p.recoil=p.flash=0;p.shotAge=10;
  g.emit('switch');return true;
 }
 export function updateHandling(g,dt){
@@ -63,4 +64,31 @@ export function spendRound(g,w){
  if(Number.isFinite(remaining))g.rounds[w.id]=remaining-1;
  if(Number.isFinite(g.ammo[w.id]))g.ammo[w.id]--;
  return true;
+}
+
+// Hold once to discard the specific gun equipped on key-down. Swapping,
+// pausing, releasing early or going down never drops a different gun.
+export const DISCARD_TIME=.48;
+export function updateDiscard(g,down,dt){
+ const p=g.player;
+ if(!down){p.discard=null;g.discardHeld=false;return;}
+ if(!g.discardHeld){
+  g.discardHeld=true;
+  if(g.weaponSlot<2){g.toast('STANDARD ISSUE');return;}
+  p.discard={id:g.weapon.id,age:0};
+ }
+ const a=p.discard;
+ if(!a)return;
+ if(a.id!==g.weapon.id||g.weaponSlot<2||!p.alive||g.stage==='entrance'){
+  p.discard=null;return;
+ }
+ a.age+=dt;
+ if(a.age<DISCARD_TIME)return;
+ const x=p.x+p.facing*28,id=a.id;
+ g.pickups.push({type:'weapon',weapon:id,x,y:g.ground(x,p.lane)-22,lane:p.lane,
+   discarded:true,ammo:g.ammo[id],rounds:loaded(g),life:40,delay:.4});
+ g.loadout[g.weaponSlot]=null;delete g.ammo[id];delete g.rounds[id];
+ const next=g.loadout.findIndex((w,i)=>i>=2&&w&&g.ammo[w]>0);
+ drawWeapon(g,next>=2?next:1);
+ g.discovery=null;g.stats.discards++;g.emit('discard');
 }

@@ -1,3 +1,4 @@
+import {STYLES} from './weapon-styles.js';
 import {light,puff,shard} from './element-art.js';
 import {drawDoorGrenade} from './helicopter-art.js';
 // Timing and silhouettes follow the observed Flash weapon families. These are
@@ -13,13 +14,12 @@ const profiles={
  hybrid:{flash:.04,recovery:.12,kick:.06,length:20,width:2.2},
 };
 const overrides={
- barreti:{length:9,kick:.10},cult:{length:11},defender:{length:15},desert:{length:19,kick:.16},
+ barreti:{length:9},cult:{length:11},defender:{length:15},desert:{length:19},
  sg200:{length:14},stingfire:{length:17},catcher:{length:21},mk150:{length:23},avenger:{length:24},
- lester:{length:20,width:2.4,kick:.08},precision:{length:35,width:1.2,kick:.06},
- poncho:{kick:.19},pa4514:{kick:.16},double:{flash:.075,kick:.25},
+ lester:{length:20,width:2.4},precision:{length:35,width:1.2},double:{flash:.075},
 };
 const cache=new Map();
-export function firingProfile(w){const key=w.id||w.kind;if(!cache.has(key))cache.set(key,{...(profiles[w.kind]||profiles.rifle),...overrides[w.id]});return cache.get(key);}
+export function firingProfile(w){const key=w.id||w.kind;if(!cache.has(key))cache.set(key,{...(profiles[w.kind]||profiles.rifle),...overrides[w.id],...STYLES[w.id]});return cache.get(key);}
 
 export function drawDischarge(c,b){
  const alpha=Math.max(0,1-b.age/.11),length=b.length;c.save();c.translate(b.x,b.y);c.rotate(b.angle);c.globalAlpha=alpha;
@@ -74,6 +74,16 @@ export function drawProjectile(c,b){
   c.restore();
  }
  const age=b.age||0,a=Math.atan2(b.vy,b.vx),friendly=b.team>0;c.save();c.translate(b.x,b.y);c.rotate(a);
+ if(b.perk==='empBurst'||b.perk==='focus'){
+  const color=b.perk==='focus'?'#7bfeff':'#de84ff';
+  light(c,-12,0,42,color,.82,.38);
+  c.strokeStyle=color;c.lineWidth=1.5;
+  for(const k of [-1,1]){
+   c.beginPath();c.moveTo(0,0);
+   for(let i=1;i<14;i++)c.lineTo(-i*6,k*(4+Math.sin(i*1.1+age*48)*4)*(1-i/14));
+   c.stroke();
+  }
+ }
  if(b.kind==='iceShard'||b.kind==='ember'){
   if(b.kind==='iceShard'){
    puff(c,'mist',-19,0,61,20,0,.66);
@@ -123,7 +133,11 @@ export function drawProjectile(c,b){
   c.restore();drawDischarge(c,{x:b.x-100*Math.cos(a),y:b.y-100*Math.sin(a),angle:a,length:100,age:age%.11,seed:3});return;
  }else{
   const heavy=b.kind==='heavy-bullet'||b.kind==='hybrid',p=firingProfile({id:b.weapon,kind:b.kind}),length=b.kind==='sniper'?56:p.length||17,width=b.kind==='sniper'?1.3:p.width||(heavy?2.5:1.5);
-  c.fillStyle=friendly?'#e8c35c':'#f6a158';c.beginPath();c.ellipse(-length*.4,0,length*.58,width,0,0,Math.PI*2);c.fill();c.fillStyle='#fff4c4';c.fillRect(-length*.65,-.55,length*.8,1.1);
+  const color=b.shooter==='player'?p.color:null;
+  if(b.perk==='hot'||b.perk==='last'||b.perk==='sting'||b.perk==='third'){
+   puff(c,'flame',-14,0,52,8,0,.8);light(c,-3,0,20,color||'#ffaf4e',.51,.48);
+  }
+  c.fillStyle=friendly?color||'#e8c35c':'#f6a158';c.beginPath();c.ellipse(-length*.4,0,length*.58,width,0,0,Math.PI*2);c.fill();c.fillStyle='#fff4c4';c.fillRect(-length*.65,-.55,length*.8,1.1);
  }c.restore();
 }
 

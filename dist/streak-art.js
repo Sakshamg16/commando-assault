@@ -2,7 +2,7 @@ import {drawSprite} from './assets.js';
 import {VIEW} from './data.js';
 import {puff} from './element-art.js';
 import {MILESTONES,CALLS,adrenaline,supportFlight,supportMark,payloadPosition} from './streaks.js';
-import {loaded} from './handling.js';
+import {loaded,DISCARD_TIME} from './handling.js';
 
 export function supportArt(r,g){
  const a=g.sortie;
@@ -38,15 +38,17 @@ export function supportArt(r,g){
 }
 
 export function ammoDisplay(r,g){
- const c=r.ctx,ammo=g.ammo[g.weapon.id],n=loaded(g),action=g.player.reload||g.player.draw;
+ const c=r.ctx,ammo=g.ammo[g.weapon.id],n=loaded(g),discard=g.player.discard,action=discard||g.player.reload||g.player.draw;
  const reserve=Number.isFinite(ammo)?ammo-n:'∞';
- if(!Number.isFinite(n)){r.text('∞',587,79,40,'#f2de92','center');return;}
+ if(!Number.isFinite(n)){r.text('∞',587,action?64:79,40,'#f2de92','center');}
+ else{
  r.text(String(n),556,action?69:79,39,n===0?'#ff936d':'#f2de92','center',800);
  r.text('/  '+reserve,612,action?67:77,19,'#c7d0be','center');
+ }
  if(!action)return;
- r.text(g.player.reload?'RELOADING':'SWITCHING',584,83,12,'#fae5b2','center',800);
+ r.text(discard?'HOLD G TO DROP':g.player.reload?'RELOADING':'SWITCHING',584,83,12,'#fae5b2','center',800);
  c.fillStyle='#131b16';c.fillRect(520,86,128,4);
- c.fillStyle='#efd480';c.fillRect(520,86,128*action.age/action.duration,4);
+ c.fillStyle=discard?'#ff9462':'#efd480';c.fillRect(520,86,128*action.age/(discard?DISCARD_TIME:action.duration),4);
 }
 
 export function streakHud(r,g){

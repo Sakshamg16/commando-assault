@@ -1,3 +1,5 @@
+import {PANELS} from './weapon-styles.js';
+import {light,puff} from './element-art.js';
 import {reaction} from './battlefield.js';
 import {sapperPack} from './counters.js';
 import {drawStride,stridePose} from './stride.js';
@@ -87,10 +89,55 @@ function followThrough(c,e,w,p){
  }
 }
 
+// Existing painted loot cells supply the spent and fresh props. Both hands
+// are jointed sprites. The prop travels with the free wrist until seated.
+function transferArt(c,e,w,p){
+ const patch=PANELS[w.id],{wrist,seat,heavy,t}=p.transfer,d=p.facing,h=e.h,cell=w.kind==='electric';
+ if(t<.18||t>=.752)return;
+ const part=(x,y,turn,alpha,empty)=>{
+  c.save();c.translate(x,y);c.scale(d,1);c.rotate(turn);c.globalAlpha*=alpha;
+  if(patch){
+   const img=cropSprite('weapons',w.sprite),[sx,sy,sw,sh]=patch;
+   const width=sw*p.width,height=sh*p.height;
+   c.drawImage(img,sx*img.width,sy*img.height,sw*img.width,sh*img.height,-width/2,-height/2,width,height);
+  }else if(heavy||w.kind==='shotgun')drawSprite(c,'siege-effects',0,0,h*.038,h*(heavy?.27:.16),h*(heavy?.092:.068));
+  else{
+   const image=cropSprite('loot',4);
+   c.drawImage(image,image.width*.525,0,image.width*.475,image.height,
+    -h*.055,-h*.094,h*.11,h*.188);
+   if(cell&&!empty)light(c,0,-h*.04,h*.14,'#59cbff',.83);
+  }
+  c.restore();
+ };
+ const fall=(t-.18)/.41;
+ if(fall<1&&!heavy)part(seat.x-d*h*.24*fall,seat.y+h*(.08*fall+.54*fall*fall),
+  -(1-fall)*.45+fall*4.6,Math.min(1,(1-fall)*2),true);
+ if(t>=.43){
+  const u=Math.min(1,(t-.43)/.32),shine=Math.sin(Math.PI*u);
+  part(wrist.x,wrist.y,heavy?-.85+.64*u:-.51*shine-.45*u,Math.min(1,u*5),false);
+ }
+ if(t>=.69)light(c,seat.x,seat.y,h*.13,cell?'#82daff':'#ffe6a3',.5*Math.sin(Math.PI*(t-.69)/.12));
+}
+
 export function drawHeldWeapon(c,e,weapon,p=weaponPose(e,weapon,undefined,true)){
  const v=weapon.visual,image=cropSprite('weapons',weapon.sprite);if(!image)return p;
  c.save();c.translate(p.grip.x,p.grip.y);c.rotate(p.angle);c.scale(1,p.facing);
+ const patch=PANELS[weapon.id];
+ if(patch&&p.transfer?.t>=.18&&p.transfer.t<.752){
+  const [x,y,w,h]=patch;
+  c.beginPath();c.rect(-p.width,-p.height,p.width*2,p.height*2);
+  c.rect((x-v.gx)*p.width,(y-v.gy)*p.height,w*p.width,h*p.height);
+  c.clip('evenodd');
+ }
  c.drawImage(image,-p.width*v.gx,-p.height*v.gy,p.width,p.height);c.restore();
+ if(p.transfer){transferArt(c,e,weapon,p);return p;}
+ if(e.draw)return p;
+ const signature=firingProfile(weapon);
+ if(e.type==='player'&&e.flash>0&&signature.color&&weapon.kind!=='melee'){
+  const hot=e.perk==='hot',energy=Math.min(1,e.flash/signature.flash);
+  light(c,p.muzzle.x,p.muzzle.y,e.h*(hot?.4:.27),signature.color,energy*(hot?.87:.59));
+  if(weapon.kind==='shell'||hot)puff(c,'flame',p.muzzle.x,p.muzzle.y,hot?55:81,hot?18:31,p.angle,energy);
+ }
  followThrough(c,e,weapon,p);
  if(!['melee','drill'].includes(weapon.kind))muzzleFlash(c,p.muzzle.x,p.muzzle.y,p.angle,e.role==='flamer'?'flame':weapon.kind,e.flash,1,e.type==='player'?firingProfile(weapon).flash:.09);
  if(weapon.kind==='rocket'&&e.flash>0){const rear=p.fromGrip(-p.width*.35);muzzleFlash(c,rear.x,rear.y,p.angle+Math.PI,'flame',e.flash*.55,.45);}
@@ -104,18 +151,22 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null,reduced=false)
  const meta=frameFor(atlas,row*6+index);if(!meta)return;
  const b=meta.bounds,scale=e.h/art[atlas+'Bounds'].rowReferenceHeight[row],w=(b[2]-b[0])*scale,h=(b[3]-b[1])*scale;
  const shoulder={x:e.x+e.facing*(meta.shoulder.x-(b[0]+b[2])/2)*scale,y:e.y+(meta.shoulder.y-b[3])*scale-bob};
+ const p=weaponPose(e,weapon,undefined,true);
  const k=reduced||e.roll?0:reaction(e,time);
  const pose=index===0&&!e.air&&(k||e.running>0||e.grounded===false||e.landing>0||e.type==='player')?
   stridePose(e,0,k*(e.flinch?.blast?.085:.045)):null;
  if(pose&&k)pose.lean+=k*e.flinch.dir*e.facing*.205;
- if(pose&&e.type==='player')pose.lean+=Math.min(0,Math.sin(e.aim||0))*.31;
+ if(pose&&e.type==='player'){
+  pose.lean+=Math.min(0,Math.sin(e.aim||0))*.31*(1-p.cradle)+p.cradle*.163;
+  if(!reduced&&!e.roll)pose.lean-=p.lift*(firingProfile(weapon).push||0)*.93;
+ }
  if(pose){
   const dx=(shoulder.x-e.x)*e.facing,dy=(meta.shoulder.y-b[1])*scale-.605*h;
   shoulder.x=e.x+e.facing*(dx*Math.cos(pose.lean)-dy*Math.sin(pose.lean));
   shoulder.y=e.y+pose.y*h+dx*Math.sin(pose.lean)+dy*Math.cos(pose.lean);
  }
  const body=()=>pose?drawStride(c,cropSprite(atlas,row*6),e,pose,w,h):drawSprite(c,atlas,row*6+index,e.x,e.y-bob,w,h,e.facing<0);
- const p=weaponPose(e,weapon,undefined,true);if(weapon.kind==='shotgun'&&(e.shotAge||0)>.1&&(e.shotAge||0)<.38){const pump=Math.sin((e.shotAge-.1)/.28*Math.PI)*e.h*.09;p.support.x-=p.axis.x*pump;p.support.y-=p.axis.y*pump;}const s2={x:shoulder.x+e.facing*e.h*.06,y:shoulder.y+2};
+ if(!p.transfer&&weapon.kind==='shotgun'&&(e.shotAge||0)>.1&&(e.shotAge||0)<.38){const pump=Math.sin((e.shotAge-.1)/.28*Math.PI)*e.h*.09;p.support.x-=p.axis.x*pump;p.support.y-=p.axis.y*pump;}const s2={x:shoulder.x+e.facing*e.h*.06,y:shoulder.y+2};
  if(e.roll){
   p.grip={x:e.x+e.facing*e.h*.19,y:e.y-e.h*.31};
   p.support={x:p.grip.x+e.facing*6,y:p.grip.y-7};

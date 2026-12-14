@@ -2,7 +2,7 @@ import {prepareRadio,radioCall} from './radio.js';
 import {BOSSES} from './data.js';
 import {Synth} from './synth.js';
 import {stepSeconds,titleStep,missionStep,entranceStep,bossStep} from './score.js';
-import {arrival,blast,phaseChange,position,shot,strike,windup} from './effects.js';
+import {arrival,blast,surfaceSound,phaseChange,position,shot,strike,windup} from './effects.js';
 
 function featuredBoss(game){
  // Follow the player's front first. Keep the objective audible while
@@ -318,6 +318,18 @@ export class AudioEngine extends Synth {
    this.hiss(.12,.36,3300,t,this.fxBus,'bandpass',pan);
   }
   else if(e.type==='heartbeat'){this.tone(57,.13,'sine',.32);this.tone(49,.17,'sine',.24,t+.19);}
+  else if(e.type==='surface'&&this.ready('surface',.086))surfaceSound(this,e,t,warning?.4:.92);
+  else if(e.type==='cache'&&this.ready('cache',1.4)){
+   this.tone(335,.35,'glass',.18,t,this.fxBus,640,pan);
+   this.tone(875,.25,'steel',.19,t+.1,this.fxBus,930,pan);
+  }else if(e.type==='rare'&&this.ready('rare',.6)){
+   for(const [i,hz] of [330,494,660,990].entries())
+    this.tone(hz,i===3?.6:.21,i===3?'glass':'pick',warning?.11:.22,t+i*.072);
+  }else if(e.type==='aftershock'){
+   this.hiss(.37,.53,758,t,this.fxBus,'lowpass',0,146);
+   this.tone(155,.51,'drive',.29,t,this.fxBus,41);
+  }else if(e.type==='focusReady')this.tone(710,.11,'glass',.11,t,this.fxBus,1090);
+  else if(e.type==='discard')this.hiss(.16,.31,370,t,this.fxBus,'bandpass',-.3);
   else if(e.type==='fortHit'){
    if(!this.ready('fort:'+e.feedback,.16))return;
    if(e.feedback==='deflect'){this.tone(1890,.06,'triangle',.22,t,this.fxBus,980);this.tone(2650,.035,'sine',.09,t,this.fxBus,1540);}
@@ -384,8 +396,14 @@ export class AudioEngine extends Synth {
    this.tone(990,.26,'triangle',.1,t+.18,this.fxBus,1980);
   }
   else if(e.type==='jump')this.hiss(.07,.07,1200);
-  else if(e.type==='drill')this.tone(57,.08,'sawtooth',.15);
-  else if(e.type==='melee')this.hiss(.12,.2,2600);
+  else if(e.type==='drill'){
+   this.tone(67,.093,'drive',.19,t,this.fxBus,128);
+   if(this.ready('drill',.14))this.hiss(.14,.14,1750,t,this.fxBus,'bandpass',0,3100);
+  }
+  else if(e.type==='melee'){
+   this.hiss(.155,.32,1280,t,this.fxBus,'bandpass',0,4750);
+   this.tone(750,.112,'steel',.1,t+.05,this.fxBus,267);
+  }
  }
  finish(win){
   clearInterval(this.timer);

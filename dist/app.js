@@ -1,3 +1,4 @@
+import {isRare,STYLES} from './weapon-styles.js';
 import {directionTap} from './movement.js';
 import {retryCheckpoint} from './checkpoints.js';
 import {ROLES} from './squads.js';
@@ -63,7 +64,18 @@ function menu(){game.phase='menu';show('main-menu');$('#continue-button').innerH
 function missions(){if(game.phase==='playing')game.setPause();$('#mission-list').replaceChildren();practice=$('#practice').checked;
  for(const m of MISSIONS){const b=document.createElement('button');b.className='mission-card';b.disabled=!practice&&m.id>progress.unlocked;b.innerHTML=`<div class="mission-image" style="background-image:url('assets/mission${m.id+1}.png')"></div><span class="number">0${m.id+1}</span><div><strong>${m.setting}</strong><small>${m.name.toUpperCase()} · ${m.id===4?'3 FRONTS → LAST STAND':m.lanes+(m.lanes===1?' FRONT':' FRONTS')}</small></div><span class="status">${progress.completed[m.id]?'COMPLETE ★':b.disabled?'LOCKED':'DEPLOY →'}</span>`;b.addEventListener('click',()=>briefing(m.id));$('#mission-list').append(b);}
  $('#campaign-status').textContent=`${progress.completed.filter(Boolean).length} / 5 missions completed`;show('mission-screen');}
-function weaponCard(w,stats=false,tag=null){const el=document.createElement('div');el.className='weapon-card';const img=document.createElement('img');img.src=spriteURL('weapons',w.sprite);img.alt='';img.className='weapon-image';const strong=document.createElement('strong');strong.textContent=w.name;const sub=document.createElement('small');sub.textContent=tag|| (stats?`${w.kind.toUpperCase()} · ${Number.isFinite(w.ammo)?w.ammo+' ROUNDS':'UNLIMITED'}`:Number.isFinite(w.ammo)?w.ammo+' rounds':'Unlimited');el.append(img,strong,sub);return el;}
+function weaponCard(w,stats=false,tag=null){const el=document.createElement('div');el.className='weapon-card';const img=document.createElement('img');img.src=spriteURL('weapons',w.sprite);img.alt='';img.className='weapon-image';const strong=document.createElement('strong');strong.textContent=w.name;const sub=document.createElement('small');sub.textContent=tag|| (stats?`${w.kind.toUpperCase()} · ${Number.isFinite(w.ammo)?w.ammo+' ROUNDS':'UNLIMITED'}`:Number.isFinite(w.ammo)?w.ammo+' rounds':'Unlimited');el.append(img,strong,sub);
+ if(stats){
+  const style=STYLES[w.id],rare=isRare(w.id);
+  const effect=document.createElement('b'),hint=document.createElement('span');
+  if(rare)el.classList.add('rare');
+  effect.textContent=(rare?'RARE   ·   ':'')+style.label.toUpperCase();
+  effect.style.color=style.color;
+  hint.textContent=style.hint;
+  el.append(effect,hint);
+ }
+ return el;
+}
 function briefing(id){selectedMission=id;const m=MISSIONS[id];$('#briefing-number').textContent=m.name.toUpperCase();$('#briefing-name').textContent=m.setting;$('#briefing-text').textContent=m.brief;$('#briefing-art').style.backgroundImage=`url('assets/mission${id+1}.png')`;$('#briefing-stats').innerHTML=`<span>${m.id===4?'3 FRONTS → LAST STAND':m.lanes+(m.lanes===1?' FRONT':' FRONTS')}</span><span>${formatMoney(m.money)} FUNDS</span>`;$('#briefing-loadout').replaceChildren(...m.loadout.map((id,i)=>weaponCard(WEAPON_MAP[id],false,i<2?'STARTING WEAPON':'EARN FROM KILLS')));updateCharacter();show('briefing-screen');}
 function updateCharacter(){for(const e of document.querySelectorAll('[data-character]'))e.classList.toggle('selected',Number(e.dataset.character)===character);}
 function start(id=selectedMission){if(!ready)return;unlockAudio();game.start(id,$('#difficulty').value,character);selectedMission=id;finished=false;accumulator=0;renderer.weaponMenu=false;audio.start(id);renderer.pointer=pointer;show('game');updateHud();announce(`${MISSIONS[id].name}. ${MISSIONS[id].brief}`);}
@@ -121,7 +133,11 @@ function updateSwap(){
  const slot=game.replacementSlot();
  button.classList.toggle('hidden',!item);
  if(item){
-  const label=`[R] Swap ${WEAPON_MAP[game.loadout[slot]].name} for ${WEAPON_MAP[item.weapon].name}`;
+  const style=STYLES[item.weapon],rare=isRare(item.weapon);
+  const action=item.discarded&&game.loadout.includes(null)?'Recover':'Swap '+WEAPON_MAP[game.loadout[slot]].name+' for';
+  const label='[R] '+action+' '+WEAPON_MAP[item.weapon].name+(rare?'   ·   '+style.label.toUpperCase():'');
+  button.classList.toggle('rare',rare);
+  button.title=style.hint;
   if(button.textContent!==label){button.textContent=label;announce(label);}
  }
  displayedSwap=item;displayedSlot=slot;
@@ -138,7 +154,7 @@ for(const e of document.querySelectorAll('[data-character]'))e.addEventListener(
 $('#practice').addEventListener('change',missions);
 for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';applySoundSettings();});}
 $('#shake').checked=renderer.shake;$('#shake').addEventListener('change',()=>{renderer.shake=$('#shake').checked;save();});
-const controlCodes=['KeyX','KeyV','ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
+const controlCodes=['KeyG','KeyX','KeyV','ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
  if(e.code==='KeyN'&&screen==='game'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFrontMusic();return;}
  if(e.code==='KeyM'&&!e.repeat){mute();return;}
@@ -151,10 +167,11 @@ window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(
  }
  if(e.code==='KeyS'||e.code==='ArrowDown'){held.down=true;if(!e.repeat){const now=performance.now();if(lastDown>=0&&now-lastDown<280){game.dropDown();lastDown=-1;}else lastDown=now;}}
  if(e.repeat)return;if(e.code==='KeyV')meleeQueued=true;if(e.code==='KeyR'){if(displayedSwap)acceptSwap();else game.reload();}
+ if(e.code==='KeyG'&&!e.metaKey&&!e.ctrlKey&&!e.altKey)held.discard=true;
  if(e.code==='KeyX')game.airSupport(pointer.x+game.camera.x);
  if(e.code==='Space'){game.dispatch();updateHud();}if(e.code==='ControlLeft'||e.code==='ControlRight')game.switchWeapon(1);if(e.code==='KeyQ')game.switchWeapon(-1);if(e.code==='KeyE')game.switchWeapon(1);if(/^Digit[1-6]$/.test(e.code))game.selectWeapon(Number(e.code.slice(-1))-1);
 });
-window.addEventListener('keyup',e=>{if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.sprint=e.shiftKey;if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=false;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=false;if(e.code==='KeyS'||e.code==='ArrowDown')held.down=false;});
+window.addEventListener('keyup',e=>{if(e.code==='KeyG')held.discard=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.sprint=e.shiftKey;if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=false;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=false;if(e.code==='KeyS'||e.code==='ArrowDown')held.down=false;});
 function movePointer(e){const r=canvas.getBoundingClientRect();pointer={x:(e.clientX-r.left)/r.width*1024,y:(e.clientY-r.top)/r.height*768};renderer.pointerMoved(pointer);}
 canvas.addEventListener('pointermove',movePointer);
 canvas.addEventListener('pointerdown',e=>{
@@ -177,6 +194,7 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
 }hudClock+=elapsed;if(hudClock>.12){hudClock=0;updateHud();audio.follow(game);}}
  if(screen==='game')for(const event of game.events){
   audio.event(event);
+  if(event.type==='rare')announce('Rare drop. '+WEAPON_MAP[event.id].name+'. '+event.hint);
   if(event.type==='radio')announce(event.line+' '+event.reward);
   if(event.type==='supplyCut')announce(event.service+' offline across all fronts.');
   if(event.type==='checkpoint')announce('Checkpoint saved · '+event.label);

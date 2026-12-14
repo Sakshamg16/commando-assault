@@ -1,3 +1,6 @@
+import {rareHud,rareBeacon} from './loot-art.js';
+import {isRare,POWER_COLOR,STYLES} from './weapon-styles.js';
+import {blackout,drawContact} from './contact-art.js';
 import {supportArt,streakHud,ammoDisplay} from './streak-art.js';
 import {clipPlatforms,frontTerrain,frontCue,linksOnMap} from './front-art.js';
 import {drawRuins,fallingRock,crashTrail} from './ruins.js';
@@ -65,12 +68,18 @@ export class Renderer {
    const p=e.death||e;
    return visible(p.x,p.y-e.h*.5,Math.max(e.w,e.h)*.75+95);
   }).sort((a,b)=>b.lane-a.lane||(a.air?1:0)-(b.air?1:0)||a.y-b.y||Number(a.role==='engineer')-Number(b.role==='engineer'));
-  for(const e of entities)this.entity(g,e,spotters.has(e.id));
+  for(const e of entities){
+   this.entity(g,e,spotters.has(e.id));
+   if(e.blackoutUntil)blackout(c,e,g,this.reducedMotion);
+  }
   for(const item of g.pickups)if(visible(item.x,item.y,70))this.pickup(g,item);
   for(const d of g.devices)if(d.kind!=='fire')drawDevice(c,g,d);
   for(const b of g.bullets)if(b.kind!=='spiritBall'&&b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
   for(const beam of g.discharges||[])drawDischarge(c,beam);
-  for(const impact of g.impacts||[])if(impact.kind!=='spiritBall')drawImpact(c,impact);
+  for(const impact of g.impacts||[]){
+   if(impact.material||impact.kind==='pulse')drawContact(c,impact,this.reducedMotion);
+   else if(impact.kind!=='spiritBall')drawImpact(c,impact);
+  }
   const busy=entities.length>13||g.particles.length>115;
   let particles=0;
   for(let i=g.particles.length-1;i>=0;i--){
@@ -454,14 +463,17 @@ export class Renderer {
  }
  bullet(b){if(!drawPatrolShot(this.ctx,b))drawProjectile(this.ctx,b);}
  pickup(g,item){
-  const c=this.ctx,y=item.y+Math.sin(g.time*3+item.x)*3,weapon=item.type==='weapon';c.save();
+  const c=this.ctx,y=item.y+(this.reducedMotion?0:Math.sin(g.time*3+item.x)*3),weapon=item.type==='weapon';
+  const rare=weapon&&!item.discarded&&isRare(item.weapon);
+  c.save();
+  if(rare)rareBeacon(this,g,item,y);
   c.fillStyle=weapon?'#ffe48635':item.type==='health'?'#99f09925':'#cbd99b22';c.beginPath();c.ellipse(item.x,item.y+20,weapon?29:21,5,0,0,Math.PI*2);c.fill();
-  c.shadowColor=weapon?'#ffdc6f':item.type==='health'?'#bee98f':'#edda93';c.shadowBlur=9;
+  c.shadowColor=rare?POWER_COLOR:weapon?'#ffdc6f':item.type==='health'?'#bee98f':'#edda93';c.shadowBlur=item.discarded?0:9;
   if(weapon){const w=WEAPON_MAP[item.weapon],r=rectFor('weapons',w.sprite),h=Math.min(34,60*(r[3]-r[1])/(r[2]-r[0]));drawSprite(c,'weapons',w.sprite,item.x,y+13,60,h);}
   else{const index=item.type==='health'?(item.variant||0)%4:4+(item.variant||0)%4,r=rectFor('loot',index),h=item.type==='health'?30:32;drawSprite(c,'loot',index,item.x,y+14,h*(r[2]-r[0])/(r[3]-r[1]),h);}
-  c.shadowBlur=0;if(weapon){c.fillStyle='#f9df85';c.beginPath();c.moveTo(item.x-4,y-27);c.lineTo(item.x+4,y-27);c.lineTo(item.x,y-21);c.fill();}
+  c.shadowBlur=0;if(weapon&&!item.discarded){c.fillStyle=rare?POWER_COLOR:'#f9df85';c.beginPath();c.moveTo(item.x-4,y-27);c.lineTo(item.x+4,y-27);c.lineTo(item.x,y-21);c.fill();}
   const mx=this.pointer.x+g.camera.x,my=this.pointer.y-VIEW.top+g.camera.y;
-  if(Math.hypot(mx-item.x,my-y)<36){const label=weapon?WEAPON_MAP[item.weapon].name:item.type==='health'?'HEALTH +'+healthPercent(g,item)+'%':'AMMUNITION';this.text(label.toUpperCase(),item.x,y-34,14,'#fff2c5','center');}c.restore();
+  if(Math.hypot(mx-item.x,my-y)<36){const label=weapon?(rare?STYLES[item.weapon].label+'  ·  ':'')+WEAPON_MAP[item.weapon].name:item.type==='health'?'HEALTH +'+healthPercent(g,item)+'%':'AMMUNITION';this.text(label.toUpperCase(),item.x,y-34,14,'#fff2c5','center');}c.restore();
  }
  mapIcon(name,index,color){
   const key=name+'/'+index+'/'+color;if(this.mapIcons.has(key))return this.mapIcons.get(key);
@@ -505,7 +517,7 @@ export class Renderer {
  weaponRack(g){
   const c=this.ctx,p=WEAPON_PANEL;this.panel(p.x,p.top,p.w,204,'#17271fed');
   for(let i=0;i<6;i++){const x=p.x+i%2*p.cellW,y=p.top+Math.floor(i/2)*p.cellH,id=g.loadout[i],selected=g.weaponSlot===i;
-   c.fillStyle=selected?'#6d5d2d':'#243127';c.fillRect(x+4,y+4,p.cellW-8,p.cellH-8);c.strokeStyle=selected?'#ead179':'#516044';c.strokeRect(x+4.5,y+4.5,p.cellW-9,p.cellH-9);
+   c.fillStyle=selected?'#6d5d2d':'#243127';c.fillRect(x+4,y+4,p.cellW-8,p.cellH-8);c.strokeStyle=selected?'#ead179':isRare(id)?POWER_COLOR:'#516044';c.strokeRect(x+4.5,y+4.5,p.cellW-9,p.cellH-9);
    if(id){const weapon=WEAPON_MAP[id],im=cropSprite('weapons',weapon.sprite),w=Math.min(92,30*im.width/im.height);drawSprite(c,'weapons',weapon.sprite,x+70,y+39,w,30);this.text(weapon.name,x+80,y+57,14,selected?'#fff1b4':'#d7dec7','center');const ammo=g.ammo[id];this.text(Number.isFinite(ammo)?String(ammo):'∞',x+145,y+26,16,'#ecd48e','right');}
    else this.text('EMPTY',x+80,y+41,14,'#81937c','center');
   }
@@ -521,7 +533,7 @@ export class Renderer {
   this.text(`${Math.ceil(Math.max(0,p.hp))} / ${p.maxHp}`,212,82,20,'#fff8d9','center',800);
   this.panel(341,12,323,86,'#263225');this.text(g.weapon.name.toUpperCase(),502,32,18,'#e3e5cc','center');
   const wi=cropSprite('weapons',g.weapon.sprite),gw=Math.min(150,60*wi.width/wi.height);drawSprite(c,'weapons',g.weapon.sprite,433,96,gw,60);
-  ammoDisplay(this,g);
+  ammoDisplay(this,g);rareHud(this,g);
   c.fillStyle='#cfbb7b';c.beginPath();c.moveTo(647,25);c.lineTo(657,25);c.lineTo(652,31);c.fill();this.minimap(g);
   if(p.alive&&g.stage!=='entrance'){motionHud(this,g);counterNotice(this,g);streakHud(this,g);}
   if(this.weaponMenu)this.weaponRack(g);
@@ -553,7 +565,12 @@ export class Renderer {
    const distance=Math.min(g.weapon.range,Math.hypot(x+g.camera.x-muzzle.x,y-VIEW.top+g.camera.y-muzzle.y));
    radius=4+distance*Math.tan(g.playerSpread()/2);
   }
-  c.save();c.strokeStyle='#fff4c3';c.lineWidth=1.5;c.beginPath();c.arc(x,y,radius,0,Math.PI*2);
+  c.save();
+  if(g.weapon.id==='precision'&&g.player.lens>0){
+   c.strokeStyle=STYLES.precision.color;c.lineWidth=2.5;
+   c.beginPath();c.arc(x,y,17,-Math.PI/2,2*Math.PI*g.player.lens-Math.PI/2);c.stroke();
+  }
+  c.strokeStyle='#fff4c3';c.lineWidth=1.5;c.beginPath();c.arc(x,y,radius,0,Math.PI*2);
   const outer=radius+6,inner=Math.max(2,radius-4);
   c.moveTo(x-outer,y);c.lineTo(x-inner,y);c.moveTo(x+inner,y);c.lineTo(x+outer,y);
   c.moveTo(x,y-outer);c.lineTo(x,y-inner);c.moveTo(x,y+inner);c.lineTo(x,y+outer);c.stroke();

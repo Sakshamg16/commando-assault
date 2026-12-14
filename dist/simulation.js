@@ -1,5 +1,8 @@
 import {newStreak,creditStreak,adrenaline,streakPower,callSupport,updateSupport} from './streaks.js';
-import {readyWeapons,beginReload,chamber,drawWeapon,updateHandling,spendRound} from './handling.js';
+import {contact} from './contacts.js';
+import {STYLES,isRare} from './weapon-styles.js';
+import {trigger,onContact,updateFocus,weaponReward,drillContact} from './abilities.js';
+import {updateDiscard,readyWeapons,beginReload,chamber,drawWeapon,updateHandling,spendRound} from './handling.js';
 import {setupFront,groundShift,inTrench,hole,footing,featureTarget,hitFeature,splashFeatures,dropUnit,updateFront} from './fronts.js';
 import {troopAllowed,variantAllowed,keepFormation,disableLink,updateOffline,SERVICES} from './stronghold.js';
 import {newBattlefield,blastField,flinch,storeWreck,updateBattlefield} from './battlefield.js';
@@ -82,6 +85,8 @@ export class Game {
  ground(x,lane=0){const y=800-lane*LANE_HEIGHT+groundShift(this,x,lane);if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
  start(index=0,difficulty='regular',character=0){
   this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=[76,86,92,98,null][this.mission.id];this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.breachReady=false;this.breachUntil=0;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
+  this.lastImpact={};this.triggers={};this.lootSeed=this.seed;this.discardHeld=false;this.discovery=null;
+  this.stats.rareDrops=0;this.stats.specialShots=0;this.stats.discards=0;
   this.streak=newStreak();this.sortie=null;this.stats.bestStreak=0;this.stats.airCalls=0;
   this.battlefield=newBattlefield();this.completionTime=null;
   this.stats.counters={};this.counterFlashes=[];this.counterCue=null;
@@ -190,7 +195,7 @@ export class Game {
  airSupport(aimX){return callSupport(this,aimX);}
  get weapon(){return WEAPON_MAP[this.loadout?.[this.weaponSlot]||'barreti'];}
  dropDown(){const p=this.player;if(p.grounded&&!p.roll&&p.lane>0){p.jumpOriginLane=p.lane;p.jumpTargetLane=p.lane-1;p.jumpStartY=p.y;p.airTime=Infinity;p.climbing=false;p.drop=.38;p.grounded=false;p.y+=5;p.vy=90;}}
- setPause(paused=true){if(this.phase==='playing'&&paused){this.phase='paused';this.player.airTime=Infinity;this.emit('pause');}else if(this.phase==='paused'&&!paused)this.phase='playing';}
+ setPause(paused=true){if(this.phase==='playing'&&paused){this.phase='paused';this.player.airTime=Infinity;this.player.discard=null;this.emit('pause');}else if(this.phase==='paused'&&!paused)this.phase='playing';}
  update(dt,input={}){
   if(this.phase!=='playing')return;dt=motionClock(this,Math.min(dt,1/30));this.time+=dt;this.deployCooldown=Math.max(0,this.deployCooldown-dt);this.screenShake=Math.max(0,this.screenShake-dt*18);this.events=this.events.slice(-100);
   if(this.stage==='entrance'){updateEntrance(this,dt);return;}
@@ -502,7 +507,7 @@ export class Game {
   if(p.alive&&p.hp/p.maxHp<.25&&this.healthBeat<=0){this.emit('heartbeat');this.healthBeat=1;}
   if(!p.alive){this.respawnTimer-=dt;if(this.respawnTimer<=0){if(this.lives<=0){this.phase='defeat';this.reason='Your commando is out of lives.';this.emit('defeat');}else{this.regroup();p.hp=p.maxHp;p.alive=true;p.grounded=true;p.frozenUntil=p.thawUntil=0;p.invulnerable=3;p.push=0;p.vx=p.vy=0;p.death=null;p.deadAt=null;p.flinch=null;p.crouch=false;p.running=p.stride=p.landing=0;p.jumpTargetLane=p.lane;p.climbing=false;p.drop=0;p.flash=p.recoil=p.hurt=0;p.hitReaction=null;p.shotAge=10;for(const id of this.loadout.filter(Boolean))this.ammo[id]=Number.isFinite(WEAPON_MAP[id].ammo)?Math.max(this.ammo[id]||0,Math.ceil(WEAPON_MAP[id].ammo*.35)):Infinity;readyWeapons(this);this.emit('respawn');}}return;}
   startMotion(this,p,input,dt);
-  updateHandling(this,dt);
+  updateHandling(this,dt);updateDiscard(this,input.discard,dt);
   if(input.reload)this.reload();
   if(input.support)this.airSupport(input.aimX);
   if(p.roll){p.parryUntil=0;p.quickUntil=0;}
@@ -543,9 +548,10 @@ export class Game {
     }
    }
   }else p.aim=p.facing>0?0:Math.PI;
+  updateFocus(this,dt);
   advanceStride(p,p.x-oldX,dt);
   if(input.melee&&!p.roll&&!(p.quickReady>this.time)){
-   const held=p.cooldown;
+   const held=p.cooldown;p.reload=null;
    p.quickUntil=this.time+.25;p.quickReady=this.time+.48;this.firePlayer(WEAPON_MAP.knife);
    p.cooldown=Math.max(p.cooldown,held);
   }else if(input.fire&&!p.roll&&!p.draw&&!p.reload&&p.cooldown<=0)this.firePlayer();
@@ -624,43 +630,54 @@ export class Game {
    this.stats.counterattacks++;
   }
  }
- nextWeaponReward(){
-  const rare=['lester','precision','driller','terminator'].slice(0,Math.min(4,this.mission.id+1));
-  const pool=[...this.mission.loadout.slice(2),...rare];
-  return pool.find(id=>!this.loadout.includes(id)&&!this.pickups.some(p=>p.type==='weapon'&&p.weapon===id))||pool[this.weaponDrops%pool.length];
- }
+ nextWeaponReward(){return weaponReward(this,false);}
  dropWeaponReward(e,special=false){
-  const weapon=special?['lester','precision','driller','terminator'][Math.min(3,this.mission.id)]:this.nextWeaponReward();
+  const weapon=weaponReward(this,special);
   this.weaponDrops++;
-  this.pickups.push({x:e.x,y:this.ground(e.x,e.lane)-22,lane:e.lane,type:'weapon',weapon,life:90,delay:.35});
-  this.toast('WEAPON DROP',e.x,e.y-e.h-35,'#ffe790');
+  const rare=isRare(weapon);
+  if(rare){this.stats.rareDrops++;this.soundAt('cache',e);}
+  this.pickups.push({x:e.x,y:this.ground(e.x,e.lane)-22,lane:e.lane,type:'weapon',weapon,life:rare?115:90,delay:.35});
  }
  replacementSlot(){return this.weaponSlot>=2?this.weaponSlot:this.loadout.length-1;}
  weaponSwapOffer(){
-  if(this.phase!=='playing'||!this.player.alive||this.loadout.includes(null))return null;
+  if(this.phase!=='playing'||!this.player.alive)return null;
   const p=this.player;
   let nearest=null,best=Infinity;
   for(const item of this.pickups){
-   if(item.type!=='weapon'||item.life<=0||item.delay>0||this.loadout.includes(item.weapon)||
+   if(item.type!=='weapon'||(!item.discarded&&this.loadout.includes(null))||item.life<=0||item.delay>0||this.loadout.includes(item.weapon)||
     (item.lane!=null && item.lane!==p.lane))continue;
    const d=Math.hypot(p.x-item.x,p.y-24-item.y);
-   if(d<=57 && d<best){nearest=item;best=d;}
+   const priority=d+(item.discarded?65:0);
+   if(d<=57 && priority<best){nearest=item;best=priority;}
   }
   return nearest;
  }
  acceptWeaponSwap(item=this.weaponSwapOffer()){
   if(!item||this.weaponSwapOffer()!==item)return false;
-  this.collectWeapon(item.weapon);
+  this.collectWeapon(item.weapon,item);
   this.pickups.splice(this.pickups.indexOf(item),1);
-  this.emit('pickup');return true;
+  if(!isRare(item.weapon)||item.discarded)this.emit('pickup');
+  return true;
  }
- collectWeapon(id){
+ collectWeapon(id,item=null){
   if(!WEAPON_MAP[id])return;
   let slot=this.loadout.indexOf(id);
   if(slot<0){slot=this.loadout.findIndex((value,i)=>i>=2&&!value);if(slot<0)slot=this.replacementSlot();this.loadout[slot]=id;}
-  this.player.draw=this.player.reload=null;
-  this.weaponSlot=slot;this.ammo[id]=WEAPON_MAP[id].ammo;chamber(this,WEAPON_MAP[id]);this.stats.weaponsCollected++;
-  this.toast(WEAPON_MAP[id].name.toUpperCase());this.emit('switch');
+  const p=this.player;
+  p.draw=p.reload=p.discard=null;p.lens=0;p.lastWeapon=p.perk=null;
+  p.flash=p.recoil=0;p.shotAge=10;
+  this.weaponSlot=slot;
+  if(item?.discarded){
+   this.ammo[id]=item.ammo;this.rounds[id]=item.rounds;
+  }else{
+   this.stats.weaponsCollected++;
+   this.ammo[id]=WEAPON_MAP[id].ammo;chamber(this,WEAPON_MAP[id]);
+  }
+  if(isRare(id)&&!item?.discarded){
+   this.discovery={id,until:this.time+3.4};
+   this.emit('rare',{id,hint:STYLES[id].hint});
+  }else this.toast(WEAPON_MAP[id].name.toUpperCase());
+  this.emit('switch');
  }
  // Load is measured in rounds. A short pause cools a holstered rifle too.
  rifleLoad(weapon){
@@ -672,18 +689,24 @@ export class Game {
  playerSpread(weapon=this.weapon){
   if(!weapon.sustainedSpread)return weapon.spread;
   const bloom=clamp((this.rifleLoad(weapon)-2)/6,0,1);
-  return weapon.spread+(weapon.sustainedSpread-weapon.spread)*bloom;
+  return weapon.spread+(weapon.sustainedSpread-weapon.spread)*bloom*(weapon.id==='mk150'&&this.player.crouch?.37:1);
  }
  firePlayer(w=this.weapon){
   const p=this.player;if(this.ammo[w.id]<=0){p.cooldown=.25;this.emit('empty');return;}
   if(!spendRound(this,w))return;
   p.cooldown=w.rate*(adrenaline(this)?.78:1);
+  const fx=trigger(this,w);
   const profile=firingProfile(w);p.recoil=1;p.flash=profile.flash;p.shotAge=0;p.shotSerial=(p.shotSerial||0)+1;
   const {x,y}=weaponPose(p,w,p.aim).muzzle;
+  if(profile.push>.09)this.screenShake=Math.max(this.screenShake,profile.push*11);
   if(['pistol','rifle','shotgun','hybrid'].includes(w.kind))this.casing(p,w.kind==='shotgun');
   if(w.kind==='melee'||w.kind==='drill'){
+   let touched=false;
    if(w.kind==='melee'){p.parryUntil=this.time+.115;p.parryDir=p.facing;}
-   for(const e of this.entities)if(e.hp>0&&e.team<0&&e.lane===p.lane&&Math.abs(e.x-p.x)<w.range+e.w*.35&&Math.abs((e.y-e.h*.4)-(p.y-30))<100&&(e.x-p.x)*p.facing>-15){this.hit(e,w.damage,{team:1,kind:w.kind,structure:w.structure,shooter:'player'});this.spark(e.x,e.y-e.h*.45,'#f1d875',7);}
+   for(const e of this.entities)if(e.hp>0&&e.team<0&&e.lane===p.lane&&Math.abs(e.x-p.x)<w.range+e.w*.35&&Math.abs((e.y-e.h*.4)-(p.y-30))<100&&(e.x-p.x)*p.facing>-15){
+    const contact=this.hit(e,w.damage,{team:1,kind:w.kind,weapon:w.id,structure:w.structure,shooter:'player'});
+    if(contact>0)touched=true;
+   }
    for(const s of this.front.features)if(featureTarget(s,1)&&s.lane===p.lane&&
     (s.x-p.x)*p.facing>=-15&&Math.abs(s.x-p.x)<w.range+s.w*.42&&Math.abs(s.y-p.y)<56)
     hitFeature(this,s,w.damage,1,'player');
@@ -692,14 +715,20 @@ export class Game {
     if(Math.abs(d.x-p.x)<w.range+d.w*.35&&Math.abs(d.y-d.h*.5-p.y+30)<65)
      deviceImpact(this,d,w.damage,{team:1,kind:w.kind,shooter:'player',x:d.x,y:d.y});
    }
+   if(w.kind==='drill')drillContact(this,p,touched);
    if(w.kind==='drill'&&!p.grounded&&(p.drillBoosts||0)<2){p.vy-=100;p.drillBoosts=(p.drillBoosts||0)+1;}this.emit(w.kind);return;
   }
   if(w.discharge){this.fireDischarge(x,y,p.aim,w);this.emit('shot',{kind:w.kind,weapon:w.id,player:true});return;}
-  const spread=this.playerSpread(w);
+  const {spread}=fx;
   if(w.sustainedSpread)this.rifleBursts[w.id]={lastShot:this.time,load:Math.min(8,this.rifleLoad(w)+1)};
-  for(let i=0;i<w.pellets;i++){const off=w.pellets>1?(i/(w.pellets-1)-.5)*spread:this.random()*spread-spread*.5;const a=p.aim+off;this.addBullet({x,y,angle:a,speed:w.speed,team:1,damage:w.damage,kind:w.kind,weapon:w.id,splash:w.splash||0,gravity:w.gravity||0,range:w.range,pierce:w.pierce||0,homing:w.homing||false,structure:w.structure,shooter:'player'});}
-  if(w.kind==='hybrid'&&this.ammo[w.id]%9===0)this.addBullet({x,y,angle:p.aim,speed:640,team:1,damage:170,kind:'rocket',weapon:'terminator',splash:85,range:540,structure:1,shooter:'player'});
-  this.emit('shot',{kind:w.kind,weapon:w.id,player:true});
+  for(let i=0;i<w.pellets;i++){
+   const off=w.pellets>1?(i/(w.pellets-1)-.5)*spread:(this.random()-.5)*spread;
+   this.addBullet({x,y,angle:p.aim+off,speed:w.speed,team:1,kind:w.kind,weapon:w.id,
+    gravity:w.gravity||0,homing:w.homing||false,shooter:'player',...fx});
+  }
+  if(fx.perk==='emp')this.addBullet({x,y,angle:p.aim,speed:680,team:1,damage:185,kind:'rocket',
+    weapon:'terminator',perk:'empBurst',splash:94,range:548,structure:1,shooter:'player'});
+  this.emit('shot',{kind:w.kind,weapon:w.id,player:true,perk:fx.perk,sequence:p.runLength});
  }
  fireDischarge(x,y,angle,w){
   // ALX is a short, instantaneous multi-strand discharge, not a travelling bolt.
@@ -710,9 +739,11 @@ export class Game {
   let length=w.range;
   for(const {e,t} of hits){const ix=x+(ex-x)*t,iy=y+(ey-y)*t;
    if(e.type==='feature'){
+    contact(this,e,{shooter:'player',vx:Math.cos(angle)},ix,iy);
     hitFeature(this,e,w.damage,1,'player');length=w.range*t;break;
    }
    if(e.type==='device'){
+    contact(this,e,{shooter:'player',vx:Math.cos(angle)},ix,iy);
     deviceImpact(this,e,w.damage,{team:1,shooter:'player',kind:'electric',x:ix,y:iy});
     length=w.range*t;break;
    }
@@ -788,7 +819,10 @@ export class Game {
  hit(e,amount,shot){
   if(amount<=0)return 0;
   if(shot.lane!=null&&e.lane!==shot.lane||e.hp<=0||shot.team===e.team||e.submerged)return 0;
-  if(shot.shooter==='player')amount*=focusDamage(this)*streakPower(this);
+  if(shot.shooter==='player'){
+   amount*=focusDamage(this)*streakPower(this);
+   contact(this,e,shot,shot.x??e.x,shot.y??e.y-e.h*.52);
+  }
   if(shot.formationStrike&&e.type==='unit'&&e.team>0){
    // Infantry scatter on contact. A vehicle can survive a glancing hit.
    amount+=e.maxHp*(e.sprite<0?.96:.57);
@@ -867,7 +901,9 @@ export class Game {
   amount=plateDamage(this,e,amount,shot);
   if(e.encounter)amount=bossImpact(this,e,amount,shot);
   interruptRider(this,e,amount,shot);
-  return this.damage(e,amount,shot.team,shot.shooter,shot);
+  const taken=this.damage(e,amount,shot.team,shot.shooter,shot);
+  if(taken>0)onContact(this,e,shot);
+  return taken;
  }
  updateBullets(dt){
   const targets=this.entities.filter(e=>e.hp>0);if(this.player.alive)targets.push(this.player);
@@ -909,12 +945,14 @@ export class Game {
     const x=b.px+(b.x-b.px)*t,y=b.py+(b.y-b.py)*t;
     if(e.type==='feature'){
      if(!featureTarget(e,b.team))continue;
+     contact(this,e,b,x,y);
      if(b.splash)this.explode(x,y,b.splash,b.damage,b.team,b.kind==='flame',b);
      else hitFeature(this,e,b.damage,b.team,b.shooter);
      b.x=x;b.y=y;b.life=0;break;
     }
     if(e.type==='device'){
      if(!activeDevice(e))continue;
+     contact(this,e,b,x,y);
      deviceImpact(this,e,b.damage,{...b,x,y});b.x=x;b.y=y;b.life=0;break;
     }
     const stop=isFort(e)||!b.pierce||b.hitIds.length+1>=b.pierce;
@@ -924,7 +962,7 @@ export class Game {
      const dealt=this.hit(e,b.damage,{...b,x,y});
      if(dealt>0&&b.reflected&&e.hp>0){e.stunUntil=this.time+.9;e.attack=null;e.exposedUntil=this.time+1.35;}
      if(dealt>0&&b.patrol&&e.hp>0&&!isFort(e))patrolContact(this,e,b.kind);
-     if(!isFort(e)||b.shooter!=='player'){
+     if(b.shooter!=='player'){
       const tint=b.kind==='spiritBall'?'#64e4ff':e.sprite>=2||isFort(e)?'#e7eef6':b.team>0?'#ffd866':'#e59053';
       this.spark(x,y,tint,isFort(e)?9:4);
      }
@@ -932,11 +970,14 @@ export class Game {
     b.hitIds.push(e.id);
     if(stop){b.x=x;b.y=y;b.life=0;break;}
    }
+   if(b.life>0&&b.shooter==='player'&&!b.splash&&b.py<=this.ground(b.px,0)&&b.y>=this.ground(b.x,0)){
+    contact(this,null,b,b.x,this.ground(b.x,0));b.life=0;
+   }
    if(b.life>0)nearMiss(this,b);
    if(b.life>0&&b.patrol)patrolTerrain(this,b);
    if(b.life>0&&b.trail){b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift();}
    if(b.life>0&&['rocket','shell','flame','bomb','cannon'].includes(b.kind)){const life=b.kind==='rocket'?.52:.2;this.particles.push({x:b.x,y:b.y,vx:(this.cosmeticRandom()-.5)*18,vy:-16,life,max:life,r:b.kind==='flame'?8:b.kind==='rocket'?5:3,color:b.kind==='rocket'?'#9b9c9299':'#eda258',smoke:b.kind==='rocket'});}
-   if(['grenade','bomb','satchel','rocket','cannon','shell'].includes(b.kind)&&b.life>0){for(let lane=this.mission.lanes-1;lane>=0;lane--){if(b.lane!=null&&lane!==b.lane||hole(this,b.x,lane))continue;const start=this.ground(b.px,lane),end=this.ground(b.x,lane);if(b.py<=start&&b.y>=end){const t=clamp((start-b.py)/Math.max(.001,b.y-b.py-(end-start)),0,1),x=b.px+(b.x-b.px)*t,y=this.ground(x,lane);b.x=x;b.y=y;this.explode(x,y-4,b.splash||80,b.damage,b.team,false,b);b.life=0;break;}}}
+   if(['grenade','bomb','satchel','rocket','cannon','shell'].includes(b.kind)&&b.life>0){for(let lane=this.mission.lanes-1;lane>=0;lane--){if(b.lane!=null&&lane!==b.lane||hole(this,b.x,lane))continue;const start=this.ground(b.px,lane),end=this.ground(b.x,lane);if(b.py<=start&&b.y>=end){const t=clamp((start-b.py)/Math.max(.001,b.y-b.py-(end-start)),0,1),x=b.px+(b.x-b.px)*t,y=this.ground(x,lane);b.x=x;b.y=y;contact(this,null,b,x,y);this.explode(x,y-4,b.splash||80,b.damage,b.team,false,b);b.life=0;break;}}}
    if(b.life>0&&b.splash&&b.travel>=(b.range??1000)){this.explode(b.x,b.y,b.splash,b.damage,b.team,b.kind==='flame',b);b.life=0;}
    if(b.travel>=(b.range??1000)||b.x<-100||b.x>WORLD_WIDTH+100||b.y>1100||b.y<this.ground(b.x,this.mission.lanes-1)-600)b.life=0;
    if(b.kind==='spiritBall'&&b.life<=0)breakEnergy(this,b);
@@ -992,7 +1033,7 @@ export class Game {
    if(e.role==='sapper')this.debris(e.x,e.y-e.h*.5,e.lane,'enemy-reinforcements',22,27,23,e.death.dir*70);
    disableLink(this,e);
    objectiveFell(this,e);
-   if(e.type==='player'){this.streak=newStreak();e.draw=e.reload=null;e.sprint=false;e.roll=null;e.focusUntil=0;e.rollCooldown=0;this.slowRemaining=0;this.stats.deaths++;this.emit('death');e.alive=false;this.lives--;this.respawnTimer=2.5;return dealt;}
+   if(e.type==='player'){this.discovery=null;this.streak=newStreak();e.draw=e.reload=e.discard=null;e.sprint=false;e.roll=null;e.focusUntil=0;e.rollCooldown=0;this.slowRemaining=0;this.stats.deaths++;this.emit('death');e.alive=false;this.lives--;this.respawnTimer=2.5;return dealt;}
    this.screenShake=Math.max(this.screenShake,e.type==='base'||e.type==='boss'?8:2);
    creditStreak(this,e);
    if(e.team<0&&e.playerContribution>0){this.stats.kills++;const bounty=(e.type==='boss'?12000:e.type==='base'?8500:e.type==='turret'?1800:Math.round(e.maxHp*.35))+Math.round(e.maxHp*.5*this.difficulty.income);this.money+=bounty;this.score+=bounty;this.stats.earned+=bounty;this.toast('+'+bounty,e.x,e.y-e.h);
@@ -1016,15 +1057,15 @@ export class Game {
   this.particles.push({x,y,vx:0,vy:0,life:small?.15:.62,max:small?.15:.62,r:r*.68,color:small?'#ff9f32':'#ffd57e',blast:true,paintedBlast:!small});if(!small){this.spark(x,y,'#f29b3e',10);if(Math.abs(x-this.player.x)<750){this.screenShake=Math.max(this.screenShake,2.5);this.soundAt('explosion',shot,{large:r>=100},x);}}
  }
  spark(x,y,color,count){for(let i=0;i<count;i++){const life=.2+this.cosmeticRandom()*.5;this.particles.push({x,y,vx:(this.cosmeticRandom()-.5)*180,vy:-this.cosmeticRandom()*140,life,max:life,r:2+this.cosmeticRandom()*4,color});}}
- updatePickups(dt){for(const item of this.pickups){item.life-=dt;item.delay=Math.max(0,(item.delay||0)-dt);if(!this.player.alive||item.life<=0||item.delay>0)continue;const p=this.player;if(item.lane!=null&&item.lane!==p.lane||Math.hypot(p.x-item.x,p.y-24-item.y)>57)continue;
+ updatePickups(dt){for(const item of this.pickups){item.life-=dt;item.delay=Math.max(0,(item.delay||0)-dt);if(!this.player.alive||item.life<=0||item.delay>0||item.discarded)continue;const p=this.player;if(item.lane!=null&&item.lane!==p.lane||Math.hypot(p.x-item.x,p.y-24-item.y)>57)continue;
    if(item.type==='health'){if(p.hp>=p.maxHp)continue;const percent=healthPercent(this,item);p.hp=Math.min(p.maxHp,p.hp+p.maxHp*percent/100);this.toast('HEALTH +'+percent+'%',p.x,p.y-75,'#afea9b');}
    else if(item.type==='ammo'){let id=this.weapon.id;if(!Number.isFinite(WEAPON_MAP[id].ammo)||this.ammo[id]>=WEAPON_MAP[id].ammo)id=this.loadout.filter(Boolean).find(w=>Number.isFinite(WEAPON_MAP[w].ammo)&&this.ammo[w]<WEAPON_MAP[w].ammo)||this.weapon.id;if(this.ammo[id]>=WEAPON_MAP[id].ammo)continue;this.ammo[id]=WEAPON_MAP[id].ammo;this.toast('AMMO REPLENISHED');}
    else if(this.loadout.includes(item.weapon)){
     this.ammo[item.weapon]=WEAPON_MAP[item.weapon].ammo;
     this.toast(WEAPON_MAP[item.weapon].name.toUpperCase()+' AMMO');
-   }else if(this.loadout.includes(null))this.collectWeapon(item.weapon);
+   }else if(this.loadout.includes(null))this.collectWeapon(item.weapon,item);
    else continue;
-   item.life=0;this.emit('pickup');
+   item.life=0;if(!isRare(item.weapon))this.emit('pickup');
   }this.pickups=this.pickups.filter(i=>i.life>0);}
  casing(e,shotgun=false){const life=.75;this.particles.push({x:e.x,y:e.y-e.h*.6,vx:-e.facing*(45+this.cosmeticRandom()*50),vy:-90-this.cosmeticRandom()*70,life,max:life,r:shotgun?4:2.4,color:shotgun?'#dc744b':'#e9c674',casing:true,angle:0,spin:12,lane:e.lane});}
  debris(x,y,lane,name,index,w,h,vx){this.particles.push({x,y,lane,vx,vy:-170,life:2.2,max:2.2,spriteName:name,spriteIndex:index,w,h,angle:0,spin:vx*.07});}
@@ -1045,7 +1086,7 @@ export class Game {
  }
  updateEffects(dt){
   this.counterFlashes=this.counterFlashes.filter(e=>this.time-e.time<.48);
-  for(const impact of this.impacts)impact.age+=dt;this.impacts=this.impacts.filter(impact=>impact.age<(impact.feedback==='breach'?.36:.18)).slice(-100);
+  for(const impact of this.impacts)impact.age+=dt;this.impacts=this.impacts.filter(impact=>impact.age<(impact.life??(impact.feedback==='breach'?.36:.18))).slice(-100);
   for(const beam of this.discharges){beam.age+=dt;beam.life-=dt;}this.discharges=this.discharges.filter(beam=>beam.life>0);
   for(const blast of this.delayed||[])if(blast.at<=this.time&&!blast.done){blast.done=true;this.explode(blast.x,blast.y,blast.r,blast.damage,blast.team??0,false,{team:blast.team??0,lane:blast.lane,kind:'flame',structure:.4,shooter:'hazard'});}
   this.delayed=(this.delayed||[]).filter(b=>!b.done);

@@ -17,3 +17,8 @@
 #help-screen details p{margin:.4em 0 .9em}
 #help-screen .controls{margin:1.5cqw 0;grid-template-columns:38% 62%}
 @media(max-aspect-ratio:1/1){#help-screen .modal{width:92%}#help-screen details{font-size:2.2cqw}}
+
+#swap-prompt.rare,.armory-grid .weapon-card.rare{border-color:#bc92e1;background:linear-gradient(#30253b,#211a2b);color:#f2d8ff}
+.armory-grid .weapon-card{display:flex;align-items:center;flex-direction:column;padding:1.2cqw;gap:.35cqw}
+.armory-grid .weapon-card b{font-size:1.12cqw;margin-top:.45cqw;letter-spacing:.065em}
+.armory-grid .weapon-card span{font-size:1.24cqw;line-height:1.35;color:#dfdfcc}

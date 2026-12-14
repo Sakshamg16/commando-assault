@@ -1,3 +1,4 @@
+import {STYLES} from './weapon-styles.js';
 // Effects stay independent of the musical clock so cues land on the frame
 // of the corresponding movement, strike or opening.
 export function position(offset=0){
@@ -5,18 +6,70 @@ export function position(offset=0){
 }
 function distanceGain(offset=0){return 1-Math.min(.72,Math.abs(offset)/1100);}
 
-const shotPitch={
- barreti:270,cult:239,defender:211,desert:172,
- sg200:218,stingfire:250,catcher:194,mk150:168,avenger:157,lester:180,precision:262,
- poncho:133,pa4514:155,double:112,terminator:141,
-};
+// The attack and decay of each shot are timed to its animation. Signature
+// layers belong only to the commander so nearby squads cannot mask them.
+function signature(a,e,t,g,pan){
+ const bus=a.fxBus;
+ const ring=(hz,len,v,vol,at,to,p=pan)=>a.tone(hz,len,v,vol*g,t+at,bus,to,p);
+ switch(e.weapon){
+  case 'sg200':ring(470,.047,'steel',.1,.041,186);break;
+  case 'stingfire':ring(935,.061,'triangle',.12,.018,1410);break;
+  case 'catcher':ring(292,.089,'pluck',.16,.024,104);break;
+  case 'mk150':ring(106,.155,'sine',.25,.013,49);break;
+  case 'avenger':ring(118+Math.min(e.sequence||0,8)*18,.06,'drive',.12,.006,385);break;
+  case 'double':ring(117,.165,'bass',.32,.039,39);a.hiss(.15,.36*g,1160,t+.036,bus);break;
+  case 'pa4514':ring(342,.08,'steel',.24,.115,116);break;
+  case 'desert':ring(84,.21,'triangle',.31,.011,41);break;
+  case 'cult':ring(691,.046,'steel',.15,.05,497);break;
+  case 'defender':ring(393,.08,'sine',.13,.042,811);break;
+  case 'dragon':
+   ring(93,.55,'drive',.26,.017,31);
+   a.hiss(.71,.46*g,320,t+.03,bus,'bandpass',pan,2450);break;
+  case 'marrugo':
+   for(const side of [-.6,.6])ring(540+110*side,.27,'triangle',.17,.047+side*.06,1190,side);
+   break;
+  case 'dominator':
+   for(const side of [-.6,0,.6])ring(97+25*side,.17,'bass',.23,.086+.097*side,51,side);
+   break;
+  case 'maisto':ring(68,.48,'sine',.32,.018,35);break;
+  case 'moonshadow':ring(239,.19,'pluck',.31,.011,72);break;
+  case 'lester':
+   ring(e.perk==='hot'?237:161,.095,'drive',.24,.028,73,e.sequence%2?.3:-.3);break;
+  case 'precision':
+   ring(1480,e.perk==='focus'?.48:.125,'glass',.16,.021,e.perk==='focus'?93:458);break;
+  case 'terminator':
+   ring(330,.11,'drive',.135,.017,910);
+   if(e.perk==='emp'){
+    ring(822,.37,'lead',.33,.057,82);ring(151,.51,'bass',.42,.045,45);
+   }
+ }
+ if(e.perk==='last'||e.perk==='third'||e.perk==='sting')ring(708,.119,'steel',.14,.018,910);
+}
+
+export function surfaceSound(a,e,t,gain){
+ const pan=position(e.offset),bus=a.fxBus,g=gain*distanceGain(e.offset);
+ const tap=(hz,voice,len,f,amount,offset=0)=>a.tone(hz,len,voice,amount*g,t+offset,bus,f,pan);
+ if(e.material==='steel'){
+  tap(1780,'steel',.091,1020,.165);tap(837,'sine',.08,677,.09,.016);
+ }else if(e.material==='shield'){
+  tap(550,'lead',.177,1590,.155);tap(425,'triangle',.155,307,.14);
+ }else if(e.material==='ice'){
+  for(const [i,f] of [1750,2420,1370].entries())tap(f,'glass',.062,f*.87,.114,i*.024);
+ }else{
+  const [hz,f,d]=({soil:[530,114,.14],stone:[1450,181,.108],cloth:[395,96,.069],basalt:[2800,75,.203]})[e.material];
+  a.hiss(d,.25*g,hz,t,bus,'bandpass',pan,hz*.35);
+  tap(f,'triangle',d,f*.57,.137);
+ }
+}
 export function shot(a,e,t,gain){
  const bus=a.fxBus,pan=position(e.offset);
  const g=e.player?gain:gain*.43*distanceGain(e.offset);
- const pitch=(shotPitch[e.weapon]??182)*(.96+Math.random()*.08);
+ const style=STYLES[e.weapon];
+ const pitch=(style?.pitch??182)*(.96+Math.random()*.08);
+ if(e.player&&style)signature(a,e,t,g,pan);
  if(['rocket','cannon','grenade','shell','bomb'].includes(e.kind)){
   a.hiss(.25,.96*g,1700,t,bus,'lowpass',pan,390);
-  a.tone(137,.36,'triangle',.56*g,t,bus,42,pan);
+  a.tone(e.player?pitch:137,e.player&&style?style.tail:.36,'triangle',.56*g,t,bus,42,pan);
   if(e.kind==='rocket')a.hiss(.68,.58*g,790,t+.06,bus,'bandpass',pan,4100);
   else a.tone(74,.38,'sine',.36*g,t+.015,bus,41,pan);
  }else if(['electric','plasma','orb'].includes(e.kind)){
@@ -30,7 +83,7 @@ export function shot(a,e,t,gain){
   const sidearm=e.kind==='pistol';
   // A short crack, a lower pitched body, then a quieter mechanical return.
   a.hiss(long?.24:.09,(wide?.84:.56)*g,sidearm?4700:3350,t,bus,'lowpass',pan,840);
-  a.tone(pitch,long?.29:sidearm?.18:.125,'triangle',.41*g,t,bus,pitch*.29,pan);
+  a.tone(pitch,style?.tail??(long?.29:sidearm?.18:.125),'triangle',.41*g,t,bus,pitch*.29,pan);
   a.hiss(long?.37:.145,.51*g,wide?850:1250,t+.007,bus,'bandpass',pan,430);
   if(!e.player)return;
   const r=t+(wide?.19:.036);

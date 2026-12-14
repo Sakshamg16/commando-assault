@@ -27,6 +27,8 @@ Open [the game](http://127.0.0.1:4173/) in a desktop browser and select **Deploy
 
 Keep a streak going on one life. Kills and assists earn **funds at 5**, faster weapon swaps and reloads at **10**, bonus damage at **20** and adrenaline at **30**. Reach **50**, aim and press **X** for a flyby. The green rings mark where your allies will strike. Press **R** to reload early or accept a swap when the offer appears.
 
+Hold **G** to discard a gun. Press **R** nearby to recover it with the ammo you left. Watch for violet beams. Hold fire with **Big Lester** to pierce a crowd, crouch with **TI Precision** to charge a shot, keep the **Metal Driller** in contact for a shockwave or use the **Terminator** to stall machines every ninth shot. The armory lists each weapon’s specialty.
+
 During battle, click the **music note** or press **N** to toggle front music while keeping sound effects and boss warnings audible. The game remembers your choice across missions. The **speaker** or **M** toggles all sound.
 
 Destroy all enemy headquarters and defeat the mission boss to advance. Aim for the **amber bolt** to shatter the armor. Hits to the exposed blue core deal extra damage. Each boss changes tactics twice. The two ticks on its health bar mark the next attack changes. You can resume from the latest checkpoint in the pause menu or after a defeat, until you leave the mission.
