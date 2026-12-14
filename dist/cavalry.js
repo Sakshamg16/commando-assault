@@ -102,14 +102,28 @@ function hinged(c,name,x,y,angle){
 export function drawCavalry(c,e,image,time,reduced){
  pieces??=split(image);
  const {legs,bounce,beat,run,lean}=horsePose(e,time);
+ const age=e.hp<=0?Math.max(0,time-e.deadAt):0;
+ const bend=Math.min(1,age*2.8),fold=bend*bend*(3-2*bend);
+ const fall=Math.min(1,age*1.8);
+ for(const l of legs)if(fold){
+  const sign=l.front?1:-1;
+  l.hip.y+=fold*57;
+  l.knee.y+=(209-l.knee.y)*fold;
+  l.knee.x+=(l.hip.x+sign*29-l.knee.x)*fold;
+  l.ankle.x+=(l.hip.x-sign*15-l.ankle.x)*fold;
+  l.ankle.y+=(218-l.ankle.y)*fold;
+  l.tilt+=sign*fold*.85;
+ }
  c.save();c.scale(e.w/260,e.h/228);c.translate(-130,-228);
  for(const l of legs)if(l.far)leg(c,l);
- c.save();c.translate(0,bounce);
+ c.save();c.translate(0,bounce+fold*57);
  const sway=reduced?0:Math.sin(time*3.2+e.id)*.08+Math.sin(beat)*.12*run;
  hinged(c,'tail',65,103,sway);
  const body=pieces.body;c.drawImage(body.canvas,body.x,body.y);
- hinged(c,'neck',178,100,reduced?0:.052*run*Math.sin(beat*2)+.018*Math.sin(time*3));
- hinged(c,'rider',127,87,lean);
+ hinged(c,'neck',178,100,fold*.52+(reduced||fold?0:.052*run*Math.sin(beat*2)+.018*Math.sin(time*3)));
+ c.save();c.translate(-104*fall,fall*fall*39-66*fall*(1-fall));
+ hinged(c,'rider',127,87,lean-1.36*fall);
+ c.restore();
  c.restore();
  for(const l of legs)if(!l.far)leg(c,l);
  c.restore();

@@ -1,3 +1,4 @@
+import {reaction} from './battlefield.js';
 import {sapperPack} from './counters.js';
 import {drawStride,stridePose} from './stride.js';
 import {art,cropSprite,frameFor,drawSprite} from './assets.js';
@@ -96,14 +97,17 @@ export function drawHeldWeapon(c,e,weapon,p=weaponPose(e,weapon,undefined,true))
  if(weapon.kind==='drill'&&e.flash>0){c.save();c.translate(p.muzzle.x,p.muzzle.y);c.rotate(p.angle);c.strokeStyle='#c9d0bc';c.lineWidth=1.5;for(let j=0;j<3;j++){c.beginPath();for(let i=0;i<15;i++){const x=i-15,y=Math.sin(i*.7+(e.shotAge||0)*95+j*2.1)*(15-i)*.38;i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();}c.restore();}
  return p;
 }
-export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
+export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null,reduced=false){
  if(deadAge!==null){drawInfantryDeath(c,e,row,time);return;}
  const bob=Math.sin(time*2+e.id)*.5;
  const atlas=e.rigAtlas||'infantry-rig',index=e.crouch||e.role==='raider'&&!e.boostTime?3:0;
  const meta=frameFor(atlas,row*6+index);if(!meta)return;
  const b=meta.bounds,scale=e.h/art[atlas+'Bounds'].rowReferenceHeight[row],w=(b[2]-b[0])*scale,h=(b[3]-b[1])*scale;
  const shoulder={x:e.x+e.facing*(meta.shoulder.x-(b[0]+b[2])/2)*scale,y:e.y+(meta.shoulder.y-b[3])*scale-bob};
- const pose=index===0&&!e.air&&(e.running>0||e.grounded===false||e.landing>0||e.type==='player')?stridePose(e):null;
+ const k=reduced||e.roll?0:reaction(e,time);
+ const pose=index===0&&!e.air&&(k||e.running>0||e.grounded===false||e.landing>0||e.type==='player')?
+  stridePose(e,0,k*(e.flinch?.blast?.085:.045)):null;
+ if(pose&&k)pose.lean+=k*e.flinch.dir*e.facing*.205;
  if(pose&&e.type==='player')pose.lean+=Math.min(0,Math.sin(e.aim||0))*.31;
  if(pose){
   const dx=(shoulder.x-e.x)*e.facing,dy=(meta.shoulder.y-b[1])*scale-.605*h;
@@ -142,6 +146,15 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
 export function drawInfantryDeath(c,e,row,time){
  const d=e.death;if(!d)return;
  const age=time-e.deadAt,frame=deathFrame(e,time);
+ const impact=d.landedAt!=null?Math.min(.46,time-d.landedAt):0;
+ if(impact){
+  const dust=Math.sin(impact/.46*Math.PI);
+  c.save();c.globalAlpha*=.22*dust;c.fillStyle='#c9bc9d';
+  for(const side of [-1,1]){
+   c.beginPath();c.ellipse(d.x+side*impact*80,d.y-3-impact*9,7+impact*34,4+impact*8,side*-.26,0,Math.PI*2);c.fill();
+  }
+  c.restore();
+ }
  // The generated sheet has six complete identities. Keep the original rig for the
  // hooded grenadier and medic so a death never changes the character's uniform.
  const atlasRow=e.rigAtlas?null:row===7?6:row<5?row:null;
@@ -150,7 +163,10 @@ export function drawInfantryDeath(c,e,row,time){
  if(atlasRow!==null&&art['infantry-deaths']){
   const index=atlasRow*5+frame,b=frameFor('infantry-deaths',index).bounds;
   const scale=e.h/art['infantry-deathsBounds'].rowReferenceHeight[atlasRow];
-  c.save();c.translate(d.x,d.y);c.rotate(d.angle);drawSprite(c,'infantry-deaths',index,0,0,(b[2]-b[0])*scale,(b[3]-b[1])*scale,e.facing<0);c.restore();
+  c.save();c.translate(d.x,d.y);
+  const settle=Math.sin(impact*28)*Math.exp(-impact*9);
+  c.rotate(d.angle+d.dir*settle*.15);
+  drawSprite(c,'infantry-deaths',index,0,0,(b[2]-b[0])*scale,(b[3]-b[1])*scale,e.facing<0);c.restore();
  }else drawArticulatedDeath(c,e,row,time);
  if(d.kind==='electric'&&age<.4){
   c.strokeStyle='#b4f1ff';c.lineWidth=1.7;c.shadowColor='#43b8ff';c.shadowBlur=8;c.beginPath();
@@ -165,7 +181,7 @@ export function drawArticulatedDeath(c,e,row,time,legacy=false){
  const d=e.death;if(!d)return;const age=time-e.deadAt,t=cap((age-.08)/.48,0,1),fall=t*t*(3-2*t);
  const atlas=e.rigAtlas||'infantry-rig',image=legacy?cropSprite('enemies',e.enemyRow*4):cropSprite(atlas,row*6);
  if(!image)return;
- const h=e.h,w=h*image.width/image.height,cut=image.height*.59,hipY=-h*(.41*(1-fall)+.13*fall),angle=d.dir*fall*1.49;
+ const h=e.h,w=h*image.width/image.height,cut=image.height*.59,hipY=-h*(.41*(1-fall)+.13*fall),angle=d.dir*fall*1.49+d.angle;
  c.save();c.translate(d.x,d.y);c.scale(e.facing<0?-1:1,1);
  const localDir=d.dir*e.facing,tilt=angle*e.facing;
  for(let leg=0;leg<2;leg++){

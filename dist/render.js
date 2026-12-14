@@ -1,3 +1,5 @@
+import {drawRuins,fallingRock,crashTrail} from './ruins.js';
+import {reaction} from './battlefield.js';
 import {drawEncounter,encounterLabel,showEncounter} from './encounter-art.js';
 import {counterHint} from './counters.js';
 import {vulnerability,counterEffects,counterNotice} from './counter-feedback.js';
@@ -27,6 +29,7 @@ export class Renderer {
  text(s,x,y,size=16,color='#e9e4c9',align='left',weight=700){const c=this.ctx;c.font=`${weight} ${size}px "Barlow Condensed",Arial,sans-serif`;c.textAlign=align;c.fillStyle=color;c.fillText(s,x,y);}
  panel(x,y,w,h,fill='#263124'){const c=this.ctx;c.fillStyle='#111b15';c.fillRect(x-3,y-3,w+6,h+6);c.fillStyle=fill;c.fillRect(x,y,w,h);c.strokeStyle='#9ba38c';c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1);c.strokeStyle='#485940';c.strokeRect(x+3.5,y+3.5,w-7,h-7);for(const dx of [6,w-6])for(const dy of [6,h-6]){c.fillStyle='#a7ad91';c.fillRect(x+dx,y+dy,2,2);}}
  render(g,dt=1/60){const c=this.ctx;this.elapsed+=dt;if(!g.player){drawMenu(c,this.elapsed);return;}c.clearRect(0,0,1024,768);this.background(g);if(g.arenaLeft)courtyardArt(c,g,this.reducedMotion);c.save();c.beginPath();c.rect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.clip();
+  fallingRock(c,g,this.reducedMotion);
   const shake=this.shake?g.screenShake:0;c.translate(-g.camera.x+(Math.random()-.5)*shake,VIEW.top-g.camera.y+(Math.random()-.5)*shake);
   this.terrain(g);
   for(const d of g.devices)if(d.kind==='fire')drawDevice(c,g,d);
@@ -51,7 +54,9 @@ export class Renderer {
   // so its warning must still render when the boss is just off screen.
   const {x:left,y:top}=g.camera,bottom=top+VIEW.bottom-VIEW.top;
   const visible=(x,y,r)=>x>=left-r&&x<=left+1024+r&&y>=top-r&&y<=bottom+r;
+  drawRuins(c,g,visible,this.reducedMotion);
   const entities=g.entities.filter(e=>{
+   if(e.death?.recorded)return false;
    if(e.type==='boss'&&e.hp>0)return true;
    const p=e.death||e;
    return visible(p.x,p.y-e.h*.5,Math.max(e.w,e.h)*.75+95);
@@ -62,9 +67,15 @@ export class Renderer {
   for(const b of g.bullets)if(b.kind!=='spiritBall'&&b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
   for(const beam of g.discharges||[])drawDischarge(c,beam);
   for(const impact of g.impacts||[])if(impact.kind!=='spiritBall')drawImpact(c,impact);
-  for(const p of g.particles){
+  const busy=entities.length>13||g.particles.length>115;
+  let particles=0;
+  for(let i=g.particles.length-1;i>=0;i--){
+   const p=g.particles[i];
+   if(!p.blast&&!p.spriteName&&particles>(this.reducedMotion?44:busy?98:172))continue;
    if(!visible(p.x,p.y,Math.max(32,p.w||0,p.h||0,(p.r||0)*2)))continue;
+   particles++;
    c.save();c.globalAlpha=clamp(p.life/p.max,0,1);
+   if(busy)c.globalAlpha*=p.blast?.58:.76;
    if(p.blast&&g.player.alive){
     const distance=Math.hypot(p.x-g.player.x,p.y-g.player.y+42);
     c.globalAlpha*=clamp((distance-24)/Math.max(1,p.r),.24,1);
@@ -102,7 +113,7 @@ export class Renderer {
   for(const b of g.bullets)if(b.shooter==='boss'&&visible(b.x,b.y,150))this.bullet(b);
   if(g.player.alive)this.playerMarker(g.player);
   c.restore();this.atmosphere(g);this.lowHealth(g);this.hud(g);
-  if(g.phase==='playing'&&(g.breachReady||g.breachUntil>g.time))this.breach(g);
+  if(g.phase==='playing'&&(g.breachReady||g.breachUntil>g.time)&&!(g.checkpointNotice?.until>g.time))this.breach(g);
   if(g.checkpointNotice?.until>g.time){
    c.save();c.globalAlpha=clamp((g.checkpointNotice.until-g.time)*2,0,1);
    c.fillStyle='#162a23ee';c.fillRect(16,VIEW.top+9,250,38);
@@ -118,6 +129,13 @@ export class Renderer {
   }else if(g.banner?.bossCountdown){
    c.fillStyle='#152017dc';c.fillRect(306,VIEW.top+8,412,29);
    this.text(g.banner.detail,512,VIEW.top+28,15,'#f4d579','center');
+  }else if(g.banner&&g.time>3){
+   const blocked=g.missionBoss?.hp>0&&showEncounter(g,g.missionBoss);
+   if(!blocked){
+    c.save();c.globalAlpha=clamp(g.banner.t*2,0,1);
+    c.fillStyle='#152017e8';c.fillRect(292,VIEW.top+7,440,33);
+    this.text(g.banner.text+'   ·   '+g.banner.detail,512,VIEW.top+29,14,'#e9e5cb','center');c.restore();
+   }
   }else if(g.banner){const a=clamp(g.banner.t,0,1);c.save();c.globalAlpha=a;c.fillStyle='#152017bb';c.fillRect(182,175,660,92);c.fillStyle='#e1c268';c.fillRect(182,175,660,2);this.text(g.banner.text,512,216,31,'#f4d579','center',800);this.text(g.banner.detail,512,243,15,'#e5e5d1','center');c.restore();}
   if(!g.player.alive&&g.phase==='playing'&&g.time-g.player.deadAt>1.25){c.save();c.globalAlpha=clamp((g.time-g.player.deadAt-1.25)*2,0,1);c.fillStyle='#101a1544';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);this.text(g.lives>0?'REGROUPING…':'COMMANDO DOWN',512,330,32,'#ffe8b4','center',800);this.text(`${g.lives} ${g.lives===1?'LIFE':'LIVES'} REMAINING`,512,358,18,'#dddfc6','center');c.restore();}
   if(g.stage)finaleOverlay(this,g);
@@ -139,13 +157,17 @@ export class Renderer {
   const c=this.ctx,dead=e.hp<=0,age=dead?g.time-(e.deadAt??g.time):0,stationary=e.type==='base'||e.type==='turret';
   if(e.role==='mine'){this.mine(g,e);return;}
   c.save();
+  if(dead)crashTrail(c,g,e,this.reducedMotion);
+  else if(!this.reducedMotion&&(e.melee||e.specialist||e.crouch)){
+   const k=reaction(e,g.time);
+   if(k){
+    c.translate(e.x,e.y);c.rotate(e.flinch.dir*k*.148);c.translate(-e.x,-e.y);
+   }
+  }
   if(e.sink&&!dead){c.beginPath();c.rect(e.x-e.w,g.ground(e.x,e.lane)-e.h*2,e.w*2,e.h*2);c.clip();}
   if(stationary){
    const p=towerPose(e),{base,gun}=fortificationPieces(p.index,cropSprite);
-   if(dead){
-    const t=clamp(age/.7,0,1);c.globalAlpha=clamp(6-age,0,1);c.filter='grayscale(.8) brightness(.5)';
-    drawSprite(c,'fortifications',p.index,e.x,e.y,p.w*(1+t*.12),p.h*(1-t*.66),p.face<0);
-   }else{
+   {
     const integrity=clamp(e.hp/e.maxHp,0,1);
     c.save();c.filter=`brightness(${.58+.42*integrity}) saturate(${.5+.5*integrity})`;
     c.save();c.translate(e.x,e.y);c.scale(p.face,1);c.drawImage(base,-p.w/2,-p.h,p.w,p.h);c.restore();
@@ -169,18 +191,18 @@ export class Renderer {
   }else if(e.specialist){
    drawSpecialist(c,g,e,this.reducedMotion);
   }else if(e.sprite<0&&!e.melee){
-   const row=e.rigRow??(e.team>0?2:e.enemyRow===0?0:3);drawInfantry(c,e,WEAPON_MAP[e.weapon]||WEAPON_MAP.sg200,row,g.time,dead?age:null);
+   const row=e.rigRow??(e.team>0?2:e.enemyRow===0?0:3);drawInfantry(c,e,WEAPON_MAP[e.weapon]||WEAPON_MAP.sg200,row,g.time,dead?age:null,this.reducedMotion);
   }else if(e.melee){
    if(dead){c.globalAlpha=clamp(6-age,0,1);if(age>1)c.filter='saturate(.55) brightness(.72)';drawArticulatedDeath(c,e,3,g.time,true);c.restore();return;}
    drawFighter(c,e,cropSprite('enemies',e.enemyRow*4),this.reducedMotion);
   }else{
    const braced=e.duel && ['brace','sweep'].includes(e.duel.stage);
    const bob=e.unitIndex===3?0:braced?4:e.vx?Math.sin(e.frame*2)*1.2:0;
-   let height=e.h;if(dead){height*=1-clamp(age/.8,0,1)*.30;c.filter='grayscale(.8) brightness(.48)';c.globalAlpha=clamp(6-age,0,1);}
+   let height=e.h;if(dead){if(!e.air)height*=1-clamp(age/.8,0,1)*.30;c.filter='grayscale(.8) brightness(.48)';c.globalAlpha=clamp(6-age,0,1);}
    if(braced&&!dead)height*=.96;
    const rigged=!dead&&e.role!=='repair'&&vehiclePose(e);
    c.save();c.translate(dead&&e.death?e.death.x:e.x,dead&&e.death?e.death.y:e.y+bob);if(dead&&e.death)c.rotate(e.death.angle);if(e.facing<0)c.scale(-1,1);
-   if(!dead&&e.unitIndex===3){
+   if(e.unitIndex===3){
     drawCavalry(c,e,cropSprite('vehicles',0),g.time,this.reducedMotion);
    }else if(e.role==='repair'){
     const {base}=vehiclePieces(e.sprite,cropSprite);
@@ -369,14 +391,14 @@ export class Renderer {
   if(p.alive&&!this.reducedMotion&&p.invulnerable>.3&&Math.floor(g.time*10)%2===0)c.globalAlpha=.62;
   if(p.alive&&p.hitReaction&&!this.reducedMotion){const kick=Math.sin(Math.PI*Math.min(1,p.hitReaction.age/.24));c.translate(p.x,p.y);c.rotate(p.hitReaction.dir*.045*kick);c.translate(-p.x,-p.y);}
   const pose=p.alive?drawRoll(c,p,this.reducedMotion):p;
-  drawInfantry(c,pose,p.quickUntil>g.time?WEAPON_MAP.knife:g.weapon,g.character,g.time,p.alive?null:g.time-p.deadAt);c.restore();
+  drawInfantry(c,pose,p.quickUntil>g.time?WEAPON_MAP.knife:g.weapon,g.character,g.time,p.alive?null:g.time-p.deadAt,this.reducedMotion);c.restore();
   if(p.alive && p.frozenUntil>g.time)drawDevice(c,g,{kind:'ice',owner:p,x:p.x,y:p.y,w:p.w*.77,h:17});
   if(p.alive)drawImpact(c,p.hitReaction);
  }
  playerMarker(p){
   const c=this.ctx;
   c.save();c.translate(p.x,p.y-p.h*(p.roll?.75:p.crouch?.74:1)-12);
-  c.lineJoin='round';c.strokeStyle='#172016';c.lineWidth=3;
+  c.lineJoin='round';c.strokeStyle='#10190f';c.lineWidth=3;c.shadowBlur=6;c.shadowColor='#101410';
   c.fillStyle='#ffe085';
   c.beginPath();c.moveTo(-8,-6);c.lineTo(0,-3);c.lineTo(8,-6);c.lineTo(0,4);c.closePath();
   c.stroke();c.fill();c.restore();
@@ -385,10 +407,11 @@ export class Renderer {
   const c=this.ctx,rows=[],p=g.player;
   c.save();c.strokeStyle='#172319';c.lineWidth=3;
   c.font='700 16px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';
-  // Show the latest pickup once when several crates overlap. Keep money
-  // amounts separate so the player can still see individual rewards.
-  for(let i=g.texts.length-1;i>=0;i--){
-   const t=g.texts[i];
+  // Readable cues win over cash in crowded battles.
+  const pending=g.texts.slice().reverse().sort((a,b)=>Number(!!a.amount)-Number(!!b.amount));
+  for(const t of pending){
+   if(rows.length===3)break;
+   if(t.amount&&g.missionBoss?.encounter?.action)continue;
    if(!visible(t.x,t.y,65))continue;
    const w=c.measureText(t.text).width/2+6;
    const x=clamp(t.x,g.camera.x+w,g.camera.x+1024-w);
@@ -396,7 +419,7 @@ export class Renderer {
    if(!t.text.startsWith('+')&&nearby.some(r=>r.text===t.text))continue;
    let y=Math.abs(x-p.x)<w+32?Math.min(t.y,p.y-p.h-32):t.y;
    while(nearby.some(r=>Math.abs(y-r.y)<20))y-=20;
-   if(y<g.camera.y+21||y<t.y-145)continue;
+   if(y<g.camera.y+57||y<t.y-94)continue;
    rows.push({x,y,w,text:t.text});
    c.globalAlpha=Math.min(1,t.life);c.strokeText(t.text,x,y);
    this.text(t.text,x,y,16,t.color,'center');
@@ -499,7 +522,7 @@ export class Renderer {
    Math.abs(b.x-cx)<b.w*.5+100&&y0<b.y+25&&y0+45>b.y-b.h-52);
   if(covered){
    cx=g.camera.x+108;
-   y0=g.camera.y+((g.stage||g.breachReady||g.breachUntil>g.time)?56:15);
+   y0=g.camera.y+((g.stage||g.checkpointNotice?.until>g.time||g.breachReady||g.breachUntil>g.time)?58:15);
   }
   this.panel(cx-90,y0,180,45,'#1b2721df');
   this.text(e.name.toUpperCase(),cx,y0+20,15,e.team>0?'#cde7a7':'#f2b092','center');

@@ -1,3 +1,4 @@
+import {newBattlefield} from './battlefield.js';
 import {markCheckpoint,saveCheckpoint} from './checkpoints.js';
 import {WORLD_WIDTH,WEAPON_MAP} from './data.js';
 import {sendPatrol} from './patrol.js';
@@ -36,10 +37,11 @@ function courtyard(g){
   const x=camp+285-i*98;
   Object.assign(e,{x,y:g.ground(x),lane:0,facing:1,attack:null,flash:0,recoil:0,aim:0,vx:0,stalledUntil:0});
  }
+ g.battlefield=newBattlefield();
  g.particles=[];g.texts=[];g.impacts=[];g.discharges=[];g.delayed=[];g.pickups=[];
  g.slowRemaining=0;g.rifleBursts={};g.healthBeat=0;g.deployCooldown=0;
  const p=g.player,x=camp+405;
- Object.assign(p,{lane:0,roll:null,rollCooldown:0,sprint:false,focusUntil:0,x,y:g.ground(x),vx:0,vy:0,grounded:true,climbing:false,jumpOriginLane:0,jumpTargetLane:0,
+ Object.assign(p,{lane:0,flinch:null,roll:null,rollCooldown:0,sprint:false,focusUntil:0,x,y:g.ground(x),vx:0,vy:0,grounded:true,climbing:false,jumpOriginLane:0,jumpTargetLane:0,
   drop:0,push:0,crouch:false,airTime:0,landing:0,running:0,facing:1,aim:0,flash:0,recoil:0,cooldown:0,
   invulnerable:1.5,frozenUntil:0,thawUntil:0,hurt:0,hitReaction:null,shotAge:10});
  // A field resupply replaces the drops at the destroyed HQ. Keep earned
@@ -67,7 +69,7 @@ function courtyard(g){
 export function updateEntrance(g,dt){
  const before=g.stageTime;
  g.stageTime+=dt;
- if(g.stageTime<REVEAL){g.updateEffects(dt);return;}
+ if(g.stageTime<REVEAL){g.updateDeaths(dt);g.updateEffects(dt);return;}
  if(before<REVEAL)courtyard(g);
  const t=g.stageTime-REVEAL;
  const boss=g.missionBoss;

@@ -218,6 +218,16 @@ export class AudioEngine extends Synth {
    if(this.ready('grunt',.18))this.grunt(e.variant);
   }else if(e.type==='death'){
    this.grunt(2);this.tone(92,.64,'sine',.49,t,this.fxBus,27);
+  }else if(e.type==='crash'||e.type==='collapse'){
+   if(!this.ready('wreck',.26))return;
+   const steel=e.type==='crash';
+   this.tone(steel?258:107,.44,steel?'steel':'sine',.29,t,this.fxBus,42,pan);
+   this.hiss(.7,.26,1230,t,this.fxBus,'lowpass',pan,144);
+   for(let i=0;i<5;i++){
+    const at=t+i*.071+i*i*.014;
+    this.hiss(.114,.22-i*.032,steel?3150:790,at,this.fxBus,'bandpass',pan,412);
+    this.tone(steel?410-i*29:138-i*11,.132,steel?'steel':'sine',.089,at,this.fxBus,68,pan);
+   }
   }else if(e.type==='bodyImpact'){
    if(!this.ready('bodyImpact',.09))return;
    const g=e.distant?.22:1;
