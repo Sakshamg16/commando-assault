@@ -168,6 +168,11 @@ export class AudioEngine extends Synth {
     const gain=e.kind==='electric'?.64:1;
     shot(this,e,t,gain*this.burstGain*(warning?.62:1));
    }else if(this.ready('backgroundShot',.085))shot(this,e,t,background);
+  }else if(e.type==='counterSuccess'){
+   const base=e.kind==='reflect'?780:e.kind==='freeze'?1030:510;
+   this.tone(base,.093,'triangle',.17,t,this.fxBus,base*1.51,pan);
+   this.tone(base*1.5,.19,'sine',.15,t+.08,this.fxBus,base*2,pan);
+   this.hiss(.14,.21,2450,t,this.fxBus,'bandpass',pan,6200);
   }else if(e.type==='energyGather'){
    this.tone(105,e.duration*.82,'sine',.31,t,this.fxBus,430,pan);
    this.tone(172,e.duration*.63,'triangle',.14,t+.16,this.fxBus,830,pan);

@@ -75,6 +75,10 @@ export function drawEnergyBall(c,b,reduced){
   c.globalAlpha=1;
  }
  sphere(c,0,0,r,t,reduced);
+ if(b.reflected){
+  light(c,0,0,r*2.5,'#32ffff',.76);c.lineWidth=2;c.strokeStyle='#afffee';
+  for(let i=0;i<3;i++){c.beginPath();c.arc(0,0,r+5,t*9+i*2.094,t*9+i*2.094+1.5);c.stroke();}
+ }
  c.restore();
 }
 

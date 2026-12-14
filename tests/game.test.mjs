@@ -216,8 +216,8 @@ test('tower order differs by mission with a recovery window after each volley',(
 test('shield troopers can be flanked, exposed while shooting, and have breakable guards',()=>{
  const g=new Game().start();const e=g.spawnEnemyVariant(8,0,600);e.guard=true;e.shieldCharge=150;
  const hp=e.hp;g.hit(e,100,{team:1,kind:'rifle',vx:500,shooter:'player'});assert.equal(hp-e.hp,18);
- const before=e.hp;g.hit(e,100,{team:1,kind:'rifle',vx:-500,shooter:'player'});assert.equal(before-e.hp,100);
- g.hit(e,100,{team:1,kind:'rifle',vx:500,shooter:'player'});assert.equal(e.guard,false);assert.ok(e.shieldBroken>0);
+ const before=e.hp;g.hit(e,100,{team:1,kind:'rifle',vx:-500,shooter:'player'});assert.equal(before-e.hp,160);assert.equal(g.stats.counters.flank,1);
+ assert.equal(e.guard,false);assert.ok(e.shieldBroken>0);
  e.shieldBroken=0;e.attack={timer:.8,remaining:1,shot:0,target:g.player,angle:Math.PI};g.updateEntity(e,[g.player],1/60);assert.equal(e.guard,false);
 });
 

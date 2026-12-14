@@ -1,4 +1,5 @@
 // Signature units share the battlefield's damage, front and projectile rules.
+import {counter} from './counters.js';
 import {WORLD_WIDTH} from './data.js';
 
 export const SPECIALISTS={
@@ -77,8 +78,8 @@ function spray(g,e,targets){
   const dx=(t.x-n.x)*e.facing;
   if(dx < -t.w*.4 || dx>reach+t.w*.4 || t.y<g.ground(t.x,t.lane)-40 || e.contacts.has(t.id))continue;
   e.contacts.add(t.id);
-  if((t.type==='unit'||t.type==='player') && !(t.invulnerable>0))freeze(g,t);
-  g.hit(t,e.damage,{team:-1,lane:e.lane,kind:'frost',shooter:'unit',knockX:e.facing});
+  const dealt=g.hit(t,e.damage,{team:-1,lane:e.lane,kind:'frost',shooter:'unit',knockX:e.facing});
+  if(dealt&&(t.type==='unit'||t.type==='player'))freeze(g,t);
  }
 }
 
@@ -176,7 +177,7 @@ export function updateSpecialist(g,e,targets,dt){
 export function interruptRider(g,e,amount,shot){
  if(e.role!=='outrider'||e.stage!=='rev'||shot.shooter!=='player')return;
  e.revDamage+=amount;
- if(e.revDamage>=35){stage(e,'skid',1.05);g.spark(e.x,e.y-3,'#ffc684',9);sound(g,e,'outriderSkid');}
+ if(e.revDamage>=35){counter(g,e,'rider');stage(e,'skid',1.05);g.spark(e.x,e.y-3,'#ffc684',9);sound(g,e,'outriderSkid');}
 }
 function scatter(g,d,intercepted){
  d.hp=0;
@@ -193,10 +194,21 @@ export function hitDevice(g,d,amount,shot){
  if(d.kind==='field')g.spark(d.x,shot.y??d.y-43,'#8ff9e8',4);
  if(d.hp>0)return;
  const e=d.owner;
- if(d.kind==='slag')scatter(g,d,true);
+ if(d.kind==='slag'){if(shot.shooter==='player')counter(g,d,'slag');scatter(g,d,true);}
  if(d.kind==='ice'){e.frozenUntil=g.time;g.spark(d.x,d.y-10,'#c5faff',9);}
- if(d.kind==='projector'||d.kind==='field'){destroyField(e);sound(g,e,'shieldDown');}
+ if(d.kind==='projector'||d.kind==='field'){if(shot.shooter==='player')counter(g,d,'field');destroyField(e);sound(g,e,'shieldDown');}
  if(d.kind==='coolant'){
+  if(shot.shooter==='player'){
+   counter(g,d,'freeze');
+   for(const other of g.entities){
+    if(other.team>0||other.type!=='unit'||other.lane!==d.lane||other.hp<=0||
+       Math.hypot(other.x-d.x,other.y-other.h*.5-d.y)>222)continue;
+    other.cryoLock=g.time+2.4;other.frozenUntil=other.cryoLock;
+    other.attack=null;other.healing=null;other.planting=null;
+    other.cooldown=Math.max(.35,other.cooldown||0);
+    g.spark(other.x,other.y-other.h*.48,'#a8eaff',9);
+   }
+  }
   stage(e,'vent',1.45);g.spark(d.x,d.y-12,'#bef5ff',16);
   g.damage(e,Math.min(180,e.maxHp*.18),shot.team,shot.shooter,shot);sound(g,e,'frostBreak');
  }

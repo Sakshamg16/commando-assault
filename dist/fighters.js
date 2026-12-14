@@ -1,3 +1,4 @@
+import {avoidFinisher} from './counters.js';
 // Contact times drive the pose, collision and sound together. Only the
 // unarmed master can switch from a palm strike to a ranged charge.
 export const moves={
@@ -30,7 +31,7 @@ function energyAim(e,p){
 function release(g,e){
  const a=e.attack,origin=energyFocus(e,moves.energy.beats[0]);
  g.addBullet({...origin,angle:a.angle,speed:405,range:690,team:e.team,lane:e.lane,
-  kind:'spiritBall',shooter:'unit',r:12,damage:e.damage*1.32*g.difficulty.damage});
+  kind:'spiritBall',casterId:e.id,shooter:'unit',r:12,damage:e.damage*1.32*g.difficulty.damage});
  g.soundAt('energyLaunch',e);
  e.chargeCooldown=3.5;
 }
@@ -43,6 +44,7 @@ function strike(g,e,move){
  const {target,beat,kind}=e.attack;
  const finish=beat===move.beats.length-1;
  g.soundAt('fighterStrike',e,{kind,finish});
+ if(finish&&avoidFinisher(g,e,target,kind))return;
  if(!g.canEngage(e,target)||(target.x-e.x)*e.facing<-target.w*.3)return;
  const dealt=g.hit(target,e.damage*g.difficulty.damage*move.scale[beat],
   {team:e.team,shooter:'unit',kind:'melee',vx:e.facing,lane:e.lane});

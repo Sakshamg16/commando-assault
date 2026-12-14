@@ -58,7 +58,7 @@ function wakeTitle(e){
 }
 window.addEventListener('pointerdown',wakeTitle);
 window.addEventListener('keydown',wakeTitle);
-function show(id){lastDirection=null;rollQueued=0;screen=id;syncTitle();$('#swap-prompt').classList.add('hidden');for(const e of document.querySelectorAll('.screen'))e.classList.toggle('hidden',e.id!==id);const playing=id==='game';$('#deployment').classList.toggle('hidden',!playing);$('#hud-controls').classList.toggle('hidden',!playing);$('#unit-tooltip').classList.add('hidden');held={left:false,right:false,down:false};fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;if(playing){canvas.focus({preventScroll:true});}else{const focus=id==='main-menu'?$('#continue-button'):$('#'+id)?.querySelector('button');focus?.focus({preventScroll:true});}}
+function show(id){lastDirection=null;rollQueued=0;meleeQueued=false;screen=id;syncTitle();$('#swap-prompt').classList.add('hidden');for(const e of document.querySelectorAll('.screen'))e.classList.toggle('hidden',e.id!==id);const playing=id==='game';$('#deployment').classList.toggle('hidden',!playing);$('#hud-controls').classList.toggle('hidden',!playing);$('#unit-tooltip').classList.add('hidden');held={left:false,right:false,down:false};fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;if(playing){canvas.focus({preventScroll:true});}else{const focus=id==='main-menu'?$('#continue-button'):$('#'+id)?.querySelector('button');focus?.focus({preventScroll:true});}}
 function menu(){game.phase='menu';show('main-menu');$('#continue-button').innerHTML=(progress.unlocked>0?'CONTINUE CAMPAIGN':'DEPLOY TO THE FRONT')+' <span>▶</span>';}
 function missions(){if(game.phase==='playing')game.setPause();$('#mission-list').replaceChildren();practice=$('#practice').checked;
  for(const m of MISSIONS){const b=document.createElement('button');b.className='mission-card';b.disabled=!practice&&m.id>progress.unlocked;b.innerHTML=`<div class="mission-image" style="background-image:url('assets/mission${m.id+1}.png')"></div><span class="number">0${m.id+1}</span><div><strong>${m.setting}</strong><small>${m.name.toUpperCase()} · ${m.id===4?'3 FRONTS → LAST STAND':m.lanes+(m.lanes===1?' FRONT':' FRONTS')}</small></div><span class="status">${progress.completed[m.id]?'COMPLETE ★':b.disabled?'LOCKED':'DEPLOY →'}</span>`;b.addEventListener('click',()=>briefing(m.id));$('#mission-list').append(b);}
@@ -115,7 +115,7 @@ function initArmy(){const bar=$('#unit-bar');for(let i=0;i<UNITS.length;i++){con
   };b.addEventListener('pointerenter',tip);b.addEventListener('focus',tip);b.addEventListener('pointerleave',()=>$('#unit-tooltip').classList.add('hidden'));b.addEventListener('blur',()=>$('#unit-tooltip').classList.add('hidden'));bar.append(b);}
  $('#auto-deploy').addEventListener('click',()=>{game.selectedUnit=-1;updateHud();});$('#deployment-hint').addEventListener('click',()=>{game.dispatch();updateHud();});
 }
-let displayedSwap=null,displayedSlot=-1,lastDirection=null,rollQueued=0;
+let displayedSwap=null,displayedSlot=-1,lastDirection=null,rollQueued=0,meleeQueued=false;
 function updateSwap(){
  const item=game.stage==='entrance'?null:game.weaponSwapOffer(),button=$('#swap-prompt');
  const slot=game.replacementSlot();
@@ -138,7 +138,7 @@ for(const e of document.querySelectorAll('[data-character]'))e.addEventListener(
 $('#practice').addEventListener('change',missions);
 for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';applySoundSettings();});}
 $('#shake').checked=renderer.shake;$('#shake').addEventListener('change',()=>{renderer.shake=$('#shake').checked;save();});
-const controlCodes=['ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
+const controlCodes=['KeyV','ShiftLeft','ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
  if(e.code==='KeyN'&&screen==='game'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFrontMusic();return;}
  if(e.code==='KeyM'&&!e.repeat){mute();return;}
@@ -150,7 +150,7 @@ window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(
   lastDirection=tap.last;if(tap.queued)rollQueued=tap.queued;
  }
  if(e.code==='KeyS'||e.code==='ArrowDown'){held.down=true;if(!e.repeat){const now=performance.now();if(lastDown>=0&&now-lastDown<280){game.dropDown();lastDown=-1;}else lastDown=now;}}
- if(e.repeat)return;if(e.code==='KeyR')acceptSwap();if(e.code==='Space'){game.dispatch();updateHud();}if(e.code==='ControlLeft'||e.code==='ControlRight')game.switchWeapon(1);if(e.code==='KeyQ')game.switchWeapon(-1);if(e.code==='KeyE')game.switchWeapon(1);if(/^Digit[1-6]$/.test(e.code))game.selectWeapon(Number(e.code.slice(-1))-1);
+ if(e.repeat)return;if(e.code==='KeyV')meleeQueued=true;if(e.code==='KeyR')acceptSwap();if(e.code==='Space'){game.dispatch();updateHud();}if(e.code==='ControlLeft'||e.code==='ControlRight')game.switchWeapon(1);if(e.code==='KeyQ')game.switchWeapon(-1);if(e.code==='KeyE')game.switchWeapon(1);if(/^Digit[1-6]$/.test(e.code))game.selectWeapon(Number(e.code.slice(-1))-1);
 });
 window.addEventListener('keyup',e=>{if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.sprint=e.shiftKey;if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=false;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=false;if(e.code==='KeyS'||e.code==='ArrowDown')held.down=false;});
 function movePointer(e){const r=canvas.getBoundingClientRect();pointer={x:(e.clientX-r.left)/r.width*1024,y:(e.clientY-r.top)/r.height*768};renderer.pointerMoved(pointer);}
@@ -169,8 +169,8 @@ window.addEventListener('blur',()=>{held={left:false,right:false,down:false};fir
 function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTime=time;if(game.phase==='playing'&&screen==='game'){accumulator+=elapsed;let steps=0;while(accumulator>=1/60&&steps++<6){
  const aim=tap||pointer;
  const firing=!!tap||fire&&!renderer.weaponMenu&&pointer.y>=VIEW.top&&pointer.y<=VIEW.bottom;
- game.update(1/60,{...held,roll:rollQueued,jump:jumpQueued>0,fire:firing,aimX:aim.x+game.camera.x,aimY:aim.y-VIEW.top+game.camera.y});
- rollQueued=0;tap=null;if(jumpQueued>0)jumpQueued--;
+ game.update(1/60,{...held,roll:rollQueued,melee:meleeQueued,jump:jumpQueued>0,fire:firing,aimX:aim.x+game.camera.x,aimY:aim.y-VIEW.top+game.camera.y});
+ rollQueued=0;meleeQueued=false;tap=null;if(jumpQueued>0)jumpQueued--;
  accumulator-=1/60;
 }hudClock+=elapsed;if(hudClock>.12){hudClock=0;updateHud();audio.follow(game);}}
  if(screen==='game')for(const event of game.events){

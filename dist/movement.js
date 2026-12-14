@@ -4,7 +4,7 @@ export const ROLL_TIME=.42,ROLL_RECOVERY=1.6;
 export const BONUS_TIME=2.15,SLOW_TIME=.43;
 export const focusDamage=g=>g.player.focusUntil>g.time?1.36:1;
 export const evading=p=>!!p.roll&&p.roll.age>=.03&&p.roll.age<=.32;
-const danger=new Set(['spiritBall','iceShard','melee','sniper','rocket','grenade','bomb','cannon','mine','satchel','ember','flame','charge','orb','plasma']);
+const danger=new Set(['spiritBall','frost','ram','iceShard','melee','sniper','rocket','grenade','bomb','cannon','mine','satchel','ember','flame','charge','orb','plasma']);
 const threatening=shot=>shot.shooter==='boss'||shot.shooter==='hazard'||shot.splash>0||danger.has(shot.kind);
 
 export function directionTap(last,dir,now){

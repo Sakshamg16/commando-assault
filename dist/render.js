@@ -1,3 +1,5 @@
+import {counterHint} from './counters.js';
+import {vulnerability,counterEffects,counterNotice} from './counter-feedback.js';
 import {drawRoll,motionHud} from './movement.js';
 import {drawPlate} from './armor.js';
 import {inCommand} from './squads.js';
@@ -71,7 +73,7 @@ export class Renderer {
   }
   // Keep the committed strike, its source and the escape route readable
   // through friendly explosions, aircraft and floating reward text.
-  this.rewards(g,visible);
+  this.rewards(g,visible);counterEffects(this,g);
   if(g.stage!=='entrance')this.hover(g);
   for(const b of g.bullets){
    if(b.impactX!=null&&visible(b.impactX,b.impactY,b.splash+12))
@@ -253,6 +255,7 @@ export class Renderer {
   }
   if(e.planting)this.targetRing(g,e.planting.x,g.ground(e.planting.x,e.lane),24,e.team);
   if(g.stage==='entrance')return;
+  if(e.type==='unit'&&e.team<0)vulnerability(this,g,e);
   if(e.plating)drawPlate(c,g,e,this.reducedMotion);
   if(inCommand(g,e)){
    c.save();c.translate(e.x,e.y-e.h-16);c.strokeStyle='#173629';c.lineWidth=4;
@@ -357,7 +360,7 @@ export class Renderer {
   if(p.alive&&!this.reducedMotion&&p.invulnerable>.3&&Math.floor(g.time*10)%2===0)c.globalAlpha=.62;
   if(p.alive&&p.hitReaction&&!this.reducedMotion){const kick=Math.sin(Math.PI*Math.min(1,p.hitReaction.age/.24));c.translate(p.x,p.y);c.rotate(p.hitReaction.dir*.045*kick);c.translate(-p.x,-p.y);}
   const pose=p.alive?drawRoll(c,p,this.reducedMotion):p;
-  drawInfantry(c,pose,g.weapon,g.character,g.time,p.alive?null:g.time-p.deadAt);c.restore();
+  drawInfantry(c,pose,p.quickUntil>g.time?WEAPON_MAP.knife:g.weapon,g.character,g.time,p.alive?null:g.time-p.deadAt);c.restore();
   if(p.alive && p.frozenUntil>g.time)drawDevice(c,g,{kind:'ice',owner:p,x:p.x,y:p.y,w:p.w*.77,h:17});
   if(p.alive)drawImpact(c,p.hitReaction);
  }
@@ -472,14 +475,14 @@ export class Renderer {
   const wi=cropSprite('weapons',g.weapon.sprite),gw=Math.min(150,60*wi.width/wi.height);drawSprite(c,'weapons',g.weapon.sprite,433,96,gw,60);
   const ammo=g.ammo[g.weapon.id];this.text(Number.isFinite(ammo)?String(ammo):'∞',565,79,40,ammo===0?'#ff8b6b':'#f2de92','center',800);if(Number.isFinite(ammo))this.text('/ '+g.weapon.ammo,625,81,17,'#adbba4','center');
   c.fillStyle='#cfbb7b';c.beginPath();c.moveTo(647,25);c.lineTo(657,25);c.lineTo(652,31);c.fill();this.minimap(g);
-  if(p.alive&&g.stage!=='entrance')motionHud(this,g);
+  if(p.alive&&g.stage!=='entrance'){motionHud(this,g);counterNotice(this,g);}
   if(this.weaponMenu)this.weaponRack(g);
  }
  lowHealth(g){const c=this.ctx,p=g.player;if(!p.alive)return;const ratio=p.hp/p.maxHp;if(ratio>=.25&&p.hurt<=0)return;c.save();const pulse=this.reducedMotion?.75:.65+Math.sin(g.time*Math.PI*2)*.12;const alpha=ratio<.25?pulse*.45:Math.min(.25,p.hurt*2);const gradient=c.createRadialGradient(512,390,190,512,390,600);gradient.addColorStop(0,'#a61e1000');gradient.addColorStop(1,`rgba(189,38,25,${alpha})`);c.fillStyle=gradient;c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);if(ratio<.25){c.strokeStyle='#d7523d';c.lineWidth=3;c.globalAlpha=pulse;c.strokeRect(2,VIEW.top+2,1020,VIEW.bottom-VIEW.top-4);}c.restore();}
  hover(g){
   const x=this.pointer.x+g.camera.x,y=this.pointer.y-VIEW.top+g.camera.y;
   const e=g.entities.find(e=>e.hp>0&&e.type!=='boss'&&Math.abs(x-e.x)<e.w*.5&&y>e.y-e.h&&y<e.y);
-  if(!e)return;
+  if(!e||counterHint(e)||e.exposedUntil>g.time)return;
   let cx=clamp(e.x,g.camera.x+96,g.camera.x+928),y0=e.y-e.h-72;
   // A fort or vehicle can stand directly under a flying boss. Keep
   // inspection details clear of the jaw, core and active warning.

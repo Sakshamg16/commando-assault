@@ -1,3 +1,4 @@
+import {sapperPack} from './counters.js';
 import {drawStride,stridePose} from './stride.js';
 import {art,cropSprite,frameFor,drawSprite} from './assets.js';
 import {firingProfile} from './weapon-effects.js';
@@ -127,7 +128,9 @@ export function drawInfantry(c,e,weapon,row=0,time=0,deadAge=null){
  // the commando tracks a target overhead. The trigger arm stays in front.
  const shoulderFire=e.type==='player'&&!['melee','drill','pistol'].includes(weapon.kind);
  if(!shoulderFire)body();
- if(e.planting)drawSprite(c,'enemy-reinforcements',18,p.grip.x+e.facing*6,p.grip.y+9,29,18);
+ if(e.planting){
+  const pack=sapperPack(e);if(pack)drawSprite(c,'enemy-reinforcements',18,pack.x,pack.y+9,29,18);
+ }
  else if(!e.roll)drawHeldWeapon(c,e,weapon,p);
  if(shoulderFire)body();
  arm(c,row,shoulder,p.grip,e.h,e.facing,atlas);
