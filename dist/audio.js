@@ -168,6 +168,23 @@ export class AudioEngine extends Synth {
     const gain=e.kind==='electric'?.64:1;
     shot(this,e,t,gain*this.burstGain*(warning?.62:1));
    }else if(this.ready('backgroundShot',.085))shot(this,e,t,background);
+  }else if(e.type==='energyGather'){
+   this.tone(105,e.duration*.82,'sine',.31,t,this.fxBus,430,pan);
+   this.tone(172,e.duration*.63,'triangle',.14,t+.16,this.fxBus,830,pan);
+   this.hiss(e.duration*.9,.28,480,t,this.fxBus,'bandpass',pan,3900);
+  }else if(e.type==='energyLaunch'){
+   this.tone(670,.29,'triangle',.23,t,this.fxBus,122,pan);
+   this.tone(143,.39,'sine',.66,t,this.fxBus,49,pan);
+   this.hiss(.37,.6,5100,t,this.fxBus,'lowpass',pan,520);
+  }else if(e.type==='energyBreak'){
+   this.tone(190,.26,'sine',.45,t,this.fxBus,38,pan);
+   this.hiss(.18,.44,3800,t,this.fxBus,'lowpass',pan,730);
+   this.tone(865,.1,'glass',.18,t,this.fxBus,420,pan);
+  }else if(e.type==='fighterStrike'){
+   const cut=e.kind==='lunge'||e.kind==='crosscut';
+   this.hiss(cut?.17:.09,.34,cut?3800:1300,t,this.fxBus,'bandpass',pan,420);
+   if(cut)this.tone(1130,.07,'steel',.08,t,this.fxBus,550,pan);
+   else this.tone(125,.13,'sine',e.finish?.48:.25,t,this.fxBus,46,pan);
   }else if(e.type==='explosion'||e.type==='vehicleDeath'||e.type==='bossDeath'){
    if(e.type==='bossDeath')blast(this,e,t);
    else if(this.ready(e.large?'largeBlast':e.type,.12)){

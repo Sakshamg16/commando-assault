@@ -1,4 +1,5 @@
 import {strongholdFalls,updateEntrance} from './finale.js';
+import {updateFighter,breakEnergy} from './fighters.js';
 import {dragonMouth,heatShield,maskFocus,tailPose} from './boss-motion.js';
 import {cavalryMuzzle} from './cavalry.js';
 import {updateCounter} from './countermoves.js';
@@ -45,8 +46,11 @@ export function hitBox(e){
  const halfWidth=isFort(e)?fortificationWidth(e)*.46:e.w*.42;
  return [e.x-halfWidth,e.y-e.h*(e.crouch?.74:1),e.x+halfWidth,e.y];
 }
-function targetContact(e,x,y,endX,endY,playerShot=false){
+function targetContact(e,x,y,endX,endY,playerShot=false,radius=0){
  const box=hitBox(e);
+ if(radius){
+  box[0]-=radius;box[1]-=radius;box[2]+=radius;box[3]+=radius;
+ }
  // The exposed glass sits above the low chassis and can be shot from either side.
  if(playerShot && e.role==='cryo' && e.canister?.hp>0)box[1]=e.y-e.h*.66;
  const body=segmentHit(x,y,endX,endY,...box);
@@ -86,6 +90,7 @@ export class Game {
   const enemyFront=WORLD_WIDTH-FORT_LAYOUT.towerInset-(FORT_LAYOUT.towerCount-1)*FORT_LAYOUT.towerSpacing;
   for(let i=0;i<this.mission.lanes;i++){this.spawnUnit(0,-1,i,enemyFront-140-i*35);this.spawnUnit(this.mission.id>1?6:4,-1,i,enemyFront+230);}
   this.spawnEnemyVariant([12,14,13,14,13][this.mission.id],0,enemyFront+95);
+  if(this.mission.id===1)this.spawnEnemyVariant(4,0,enemyFront-810);
   for(let lane=0;lane<(this.stage==='stronghold'?this.mission.lanes:1);lane++)specialistFormation(this,lane,enemyFront-490);
   for(let lane=0;lane<this.mission.lanes;lane++)sendPatrol(this,lane,enemyFront-330+lane*90);
   this.emit('mission');return this;
@@ -190,12 +195,12 @@ export class Game {
   this.camera.y+=(anchor-this.camera.y)*Math.min(1,dt*5);
   this.camera.y=clamp(this.camera.y,p.y-525,p.y-p.h-24);
  }
- canEngage(e,t){
+ canEngage(e,t,advance=0){
   if(!t||t.hp<=0||t.team===e.team||t.lane!==e.lane)return false;
   // A commando firing at the edge of a large hull can stand outside the
   // normal acquisition radius. Return fire briefly along that same front.
   const retaliate=e.type==='boss'&&t===this.player&&e.returnFireUntil>this.time;
-  const reach=retaliate?Math.max(e.range,700+e.w*.42):e.range;
+  const reach=retaliate?Math.max(e.range,700+e.w*.42):e.range+advance;
   if(Math.abs(t.x-e.x)>reach+t.w*.4)return false;
   const dx=Math.max(0,Math.abs(t.x-e.x)-t.w*.4),dy=(t.y-t.h*.5)-(e.y-e.h*.5);
   const stationary=e.type==='base'||e.type==='turret';
@@ -209,6 +214,7 @@ export class Game {
   if(e.counter)updateCounter(this,e,targets,dt);
   if(e.flight){updateHelicopter(this,e,targets,dt);return;}
   if(e.specialist){updateSpecialist(this,e,targets,dt);return;}
+  if(e.melee){updateFighter(this,e,targets,dt);return;}
   if(e.role==='repair'){moveRepairTruck(this,e,dt);return;}
   if(e.role==='mine'){this.updateMine(e,targets,dt);return;}
   e.boostTime=Math.max(0,(e.boostTime||0)-dt);e.retreatTime=Math.max(0,(e.retreatTime||0)-dt);e.mineCooldown=Math.max(0,(e.mineCooldown||0)-dt);
@@ -288,16 +294,14 @@ export class Game {
    e.facing=target.x>=e.x?1:-1;
    if(stationary){const desired=this.stationaryAim(e,target);const delta=Math.atan2(Math.sin(desired-(e.aim??desired)),Math.cos(desired-(e.aim??desired)));e.aim=(e.aim??desired)+clamp(delta,-dt*2.4,dt*2.4);}
    if(e.cooldown<=0){
-    if(e.melee){e.attack={target,angle:e.facing>0?0:Math.PI,remaining:1,shot:0,timer:.24,totalWindup:.24};}
-    else{const m=this.muzzle(e),snapshot=tracking?this.trackingTarget(e,target):{x:target.x,y:target.y,w:target.w,h:target.h,lane:target.lane,type:target.type,crouch:target.crouch};const angle=tracking?this.entityAim(e,snapshot):Math.atan2(this.aimHeight(target)-m.y,target.x-m.x);
-     if(e.team<0 && e.lane===this.player.lane && e.attackKind==='rocket' &&
-        (target===this.player || Math.abs(target.x-this.player.x)<(e.splash||0)))this.emit('missileWarning');
-     const windup=e.windupTime||(e.type==='boss'?.65:.3);
-     e.attack={angle,target:snapshot,targetId:target.id,remaining:e.burstCount||(e.type==='boss'?5:e.splash?1:3),shot:0,timer:windup,totalWindup:windup};
-     if(stationary)e.attack.marks=rocketBrackets(this,e,snapshot);
-     if(sighting)snapshot.spotterId=sighting.spotter.id;
-     if(!tracking)e.aim=angle;
-    }
+    const m=this.muzzle(e),snapshot=tracking?this.trackingTarget(e,target):{x:target.x,y:target.y,w:target.w,h:target.h,lane:target.lane,type:target.type,crouch:target.crouch};const angle=tracking?this.entityAim(e,snapshot):Math.atan2(this.aimHeight(target)-m.y,target.x-m.x);
+    if(e.team<0 && e.lane===this.player.lane && e.attackKind==='rocket' &&
+       (target===this.player || Math.abs(target.x-this.player.x)<(e.splash||0)))this.emit('missileWarning');
+    const windup=e.windupTime||(e.type==='boss'?.65:.3);
+    e.attack={angle,target:snapshot,targetId:target.id,remaining:e.burstCount||(e.type==='boss'?5:e.splash?1:3),shot:0,timer:windup,totalWindup:windup};
+    if(stationary)e.attack.marks=rocketBrackets(this,e,snapshot);
+    if(sighting)snapshot.spotterId=sighting.spotter.id;
+    if(!tracking)e.aim=angle;
    }
   }else if(!stationary && !(e.frozenUntil>this.time)){e.vx=e.speed*e.team;e.x+=e.vx*dt;}
   if(!stationary){
@@ -662,7 +666,6 @@ export class Game {
  }
  fireEntity(e,target,lockedAngle=null,shot=0){
   if(e.flight){fireDoorGrenade(this,e,target,shot);return;}
-  if(e.melee){if(this.canEngage(e,target)){e.flash=.16;this.hit(target,e.damage*this.difficulty.damage,{team:e.team,kind:'melee',shooter:e.type});this.spark(target.x,target.y-target.h*.55,'#f0d8b0',5);if(Math.abs(e.x-this.player.x)<500)this.emit('melee');}return;}
   e.recoil=e.splash||e.type==='turret'?1:.7;e.shotAge=0;e.shotSerial=(e.shotSerial||0)+1;
   let {x,y}=this.muzzle(e);
   let a=lockedAngle??Math.atan2(this.aimHeight(target)-y,target.x-x);
@@ -804,13 +807,15 @@ export class Game {
    b.vy+=(b.gravity||0)*dt;
    const distance=Math.hypot(b.vx,b.vy)*dt,remaining=(b.range??1000)-(b.travel||0),fraction=distance>0?Math.min(1,Math.max(0,remaining)/distance):0;
    b.x+=b.vx*dt*fraction;b.y+=b.vy*dt*fraction;b.travel=(b.travel||0)+distance*fraction;
-   const hits=[],left=Math.min(b.px,b.x),right=Math.max(b.px,b.x);
+   const radius=b.kind==='spiritBall'?b.r:0;
+   const hits=[],left=Math.min(b.px,b.x)-radius,right=Math.max(b.px,b.x)+radius;
    for(const e of b.lane==null?targets:fronts[b.lane]??[]){
     if(e.team===b.team||e.hp<=0)continue;
+    if(b.kind==='spiritBall'&&e.type!=='player')continue;
     if(b.spirit&&e.type==='unit')continue;
     // Conservative broad phase includes the protruding siege and boss ports.
     if(e.x+e.w<left||e.x-e.w>right||b.hitIds.includes(e.id))continue;
-    const t=targetContact(e,b.px,b.py,b.x,b.y,b.shooter==='player');
+    const t=targetContact(e,b.px,b.py,b.x,b.y,b.shooter==='player',radius);
     if(t!==false)hits.push({e,t});
    }
    if(b.team===1)for(const e of this.devices){
@@ -831,7 +836,11 @@ export class Game {
     else{
      const dealt=this.hit(e,b.damage,{...b,x,y});
      if(dealt>0&&b.patrol&&e.hp>0&&!isFort(e))patrolContact(this,e,b.kind);
-     if(!isFort(e)||b.shooter!=='player')this.spark(x,y,e.sprite>=2||isFort(e)?'#e7eef6':b.team>0?'#ffd866':'#e59053',isFort(e)?9:4);}
+     if(!isFort(e)||b.shooter!=='player'){
+      const tint=b.kind==='spiritBall'?'#64e4ff':e.sprite>=2||isFort(e)?'#e7eef6':b.team>0?'#ffd866':'#e59053';
+      this.spark(x,y,tint,isFort(e)?9:4);
+     }
+    }
     b.hitIds.push(e.id);
     if(stop){b.x=x;b.y=y;b.life=0;break;}
    }
@@ -841,6 +850,7 @@ export class Game {
    if(['grenade','bomb','satchel','rocket','cannon','shell'].includes(b.kind)&&b.life>0){for(let lane=this.mission.lanes-1;lane>=0;lane--){if(b.lane!=null&&lane!==b.lane)continue;const start=this.ground(b.px,lane),end=this.ground(b.x,lane);if(b.py<=start&&b.y>=end){const t=clamp((start-b.py)/Math.max(.001,b.y-b.py-(end-start)),0,1),x=b.px+(b.x-b.px)*t,y=this.ground(x,lane);b.x=x;b.y=y;this.explode(x,y-4,b.splash||80,b.damage,b.team,false,b);b.life=0;break;}}}
    if(b.life>0&&b.splash&&b.travel>=(b.range??1000)){this.explode(b.x,b.y,b.splash,b.damage,b.team,b.kind==='flame',b);b.life=0;}
    if(b.travel>=(b.range??1000)||b.x<-100||b.x>WORLD_WIDTH+100||b.y>1100||b.y<this.ground(b.x,this.mission.lanes-1)-600)b.life=0;
+   if(b.kind==='spiritBall'&&b.life<=0)breakEnergy(this,b);
   }
   this.bullets=this.bullets.filter(b=>b.life>0).slice(-700);
  }

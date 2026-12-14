@@ -1,7 +1,8 @@
 import {courtyardArt,guardCrest,finaleOverlay} from './last-stand-art.js';
 import {drawCavalry} from './cavalry.js';
 import {drawCounter} from './counter-art.js';
-import {drawStride,stridePose} from './stride.js';
+import {drawFighter} from './fighter-art.js';
+import {drawGather,drawEnergyBall,drawEnergyBreak} from './energy-art.js';
 import {drawPatrol,drawPatrolShot,drawHornetPod} from './patrol-art.js';
 import {drawBossPattern,drawBossHinge,drawMaskCharge} from './boss-art.js';
 import {drawHelicopter} from './helicopter-art.js';
@@ -53,9 +54,9 @@ export class Renderer {
   for(const item of g.pickups)if(visible(item.x,item.y,70))this.pickup(g,item);
   this.player(g);
   for(const d of g.devices)if(d.kind!=='fire')drawDevice(c,g,d);
-  for(const b of g.bullets)if(b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
+  for(const b of g.bullets)if(b.kind!=='spiritBall'&&b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
   for(const beam of g.discharges||[])drawDischarge(c,beam);
-  for(const impact of g.impacts||[])drawImpact(c,impact);
+  for(const impact of g.impacts||[])if(impact.kind!=='spiritBall')drawImpact(c,impact);
   for(const p of g.particles){
    if(!visible(p.x,p.y,Math.max(32,p.w||0,p.h||0,(p.r||0)*2)))continue;
    c.save();c.globalAlpha=clamp(p.life/p.max,0,1);
@@ -74,11 +75,14 @@ export class Renderer {
     this.targetRing(g,b.impactX,b.impactY,b.splash,b.team,b.mortarLocked||b.doorGrenade?'locked':null);
   }
   for(const e of entities){
+   if(e.attack?.kind==='energy'&&e.hp>0)drawGather(c,e,this.reducedMotion);
    if(e.type!=='boss'||e.hp<=0||!visible(e.x,e.y-e.h*.5,950))continue;
    if(e.duel){this.samuraiArmor(g,e);drawMaskCharge(c,e,this.reducedMotion);}
    if(e.patternFight)drawBossPattern(c,g,e,this.reducedMotion);
    if(e.counter)drawCounter(c,g,e,this.reducedMotion);
   }
+  for(const b of g.bullets)if(b.kind==='spiritBall'&&visible(b.x,b.y,150))drawEnergyBall(c,b,this.reducedMotion);
+  for(const hit of g.impacts)if(hit.kind==='spiritBall')drawEnergyBreak(c,hit,this.reducedMotion);
   for(const b of g.bullets)if(b.shooter==='boss'&&visible(b.x,b.y,150))this.bullet(b);
   if(g.player.alive)this.playerMarker(g.player);
   c.restore();this.atmosphere(g);this.lowHealth(g);this.hud(g);
@@ -144,23 +148,7 @@ export class Renderer {
    const row=e.rigRow??(e.team>0?2:e.enemyRow===0?0:3);drawInfantry(c,e,WEAPON_MAP[e.weapon]||WEAPON_MAP.sg200,row,g.time,dead?age:null);
   }else if(e.melee){
    if(dead){c.globalAlpha=clamp(6-age,0,1);if(age>1)c.filter='saturate(.55) brightness(.72)';drawArticulatedDeath(c,e,3,g.time,true);c.restore();return;}
-   const wind=e.attack?clamp(1-e.attack.timer/e.attack.totalWindup,0,1)**2:0;
-   const contact=clamp(e.flash/.16,0,1),swing=Math.sin(contact*Math.PI*.72);
-   const image=cropSprite('enemies',e.enemyRow*4);
-   const pose=stridePose(e);
-   pose.lunge=.036*swing-.02*wind;
-   pose.lean+=.27*swing-.2*wind;
-   pose.y+=.03*wind;
-   drawStride(c,image,e,pose,e.h*image.width/image.height,e.h);
-   if(contact>0){
-    c.translate(e.x+e.facing*e.h*.13,e.y-e.h*.55);c.scale(e.facing,1);
-    const tip=1.14-contact*1.35;
-    c.lineCap='round';c.strokeStyle='#fff1bd';
-    for(let i=0;i<7;i++){
-     c.globalAlpha=contact*(1-i/8);c.lineWidth=6-i*.7;
-     c.beginPath();c.arc(0,0,e.range*.87,tip-.2*i-.21,tip-.2*i);c.stroke();
-    }
-   }
+   drawFighter(c,e,cropSprite('enemies',e.enemyRow*4),this.reducedMotion);
   }else{
    const braced=e.duel && ['brace','sweep'].includes(e.duel.stage);
    const bob=e.unitIndex===3?0:braced?4:e.vx?Math.sin(e.frame*2)*1.2:0;
@@ -238,7 +226,7 @@ export class Renderer {
    }
   }
   if(e.healing){const target=g.entities.find(t=>t.id===e.healing.targetId&&t.hp>0);if(target){c.save();c.strokeStyle='#92dfaacc';c.lineWidth=3;c.setLineDash([5,6]);c.lineDashOffset=-g.time*35;c.beginPath();c.moveTo(e.x,e.y-e.h*.6);c.lineTo(target.x,target.y-target.h*.5);c.stroke();c.restore();}}
-  if(e.attack&&!e.flight&&e.attack.shot===0&&!launcherOpen(e)){const m=g.muzzle(e),charge=1-e.attack.timer/e.attack.totalWindup;
+  if(e.attack&&!e.melee&&!e.flight&&e.attack.shot===0&&!launcherOpen(e)){const m=g.muzzle(e),charge=1-e.attack.timer/e.attack.totalWindup;
    if(e.role==='marksman'){
     const ex=m.x+Math.cos(e.attack.angle)*e.range,ey=m.y+Math.sin(e.attack.angle)*e.range;
     let fraction=1;for(const target of [...g.entities,g.player]){if(target.hp<=0||target.team===e.team||target.lane!==e.lane)continue;const hit=segmentHit(m.x,m.y,ex,ey,...hitBox(target));if(hit!==false)fraction=Math.min(fraction,hit);}

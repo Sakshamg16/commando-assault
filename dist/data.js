@@ -81,7 +81,7 @@ export function fortificationStats(mission,tier,hq=false){
 const mission=(id,name,setting,lanes,money,loadout,bosses,color,brief)=>({id,name,setting,lanes,money,loadout,bosses,color,brief});
 export const MISSIONS=[
  mission(0,'Mission 1','Grassland Front',1,20000,['barreti','sg200','poncho','nayberg','alx'],[0],'#b4a163','Deploy a wave, then strip the gold armor on the HQ and boss yourself. Dodge the helicopter’s grenade marks and jump over the rotor wash. Shoot the Hornet’s pods before they arm.'),
- mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Break the gold armor on both HQs. Jump the Sling Raider’s ground spikes, duck under its beam and slip between falling icicles. The Rime Owl can freeze your troops.'),
+ mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Jump the Karato Master’s blue energy ball. It passes through troops. Watch for the Rime Owl’s freeze. Jump the Sling Raider’s spikes and duck under its beam.'),
  mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Intercept repair trucks and break shield projectors. The Vault Eye can stall your armor. Jump Doomtraxx’s ground wave, then duck the pulse or jump the returning shock.'),
  mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Dodge the Ash Drake’s bouncing embers and jump the fire waves. Hell Bearer resists blasts while breathing fire. Aim explosives at its glowing jaw or wait for the flames to fade.'),
  mission(4,'Final Battle','The Last Stronghold',3,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Destroy three HQs to face the Warlord Samurai and its elite guard. Blue crescents pass through troops. Dodge, then hit the glowing core to stop the falling blades.'),
@@ -116,10 +116,10 @@ export const formatMoney=n=>'$'+Math.floor(n).toLocaleString('en-US');
 export const ENEMIES=[
  {name:'Traitor',enemyRow:0,hp:310,speed:88,range:345,damage:30,rate:.3,weapon:'cult',w:35,h:62},
  {name:'Officer',enemyRow:1,hp:360,speed:70,range:430,damage:39,rate:.42,weapon:'desert',w:34,h:65},
- {name:'Swordsman',enemyRow:2,hp:420,speed:113,range:63,damage:77,rate:.62,melee:true,w:40,h:66},
- {name:'Sword Master',enemyRow:2,hp:730,speed:122,range:73,damage:100,rate:.48,melee:true,w:44,h:73},
- {name:'Karato Master',enemyRow:3,hp:990,speed:119,range:65,damage:100,rate:.55,melee:true,w:47,h:81},
- {name:'Boxer',enemyRow:4,hp:710,speed:125,range:59,damage:76,rate:.37,melee:true,w:42,h:72},
+ {name:'Swordsman',enemyRow:2,hp:420,speed:113,range:63,damage:77,rate:.62,melee:'lunge',w:40,h:66},
+ {name:'Sword Master',enemyRow:2,hp:730,speed:122,range:73,damage:100,rate:.48,melee:'crosscut',w:44,h:73},
+ {name:'Karato Master',enemyRow:3,hp:990,speed:119,range:65,damage:100,rate:.55,melee:'palm',w:47,h:81},
+ {name:'Boxer',enemyRow:4,hp:710,speed:125,range:59,damage:76,rate:.37,melee:'flurry',w:42,h:72},
  {name:'Patrolman',enemyRow:5,hp:240,speed:79,range:390,damage:25,rate:.27,weapon:'sg200',w:34,h:59},
  {name:'Rifleman',enemyRow:5,hp:195,speed:68,range:345,damage:20,rate:.4,weapon:'stingfire',w:34,h:58},
  {name:'Shield trooper',rigRow:4,role:'shield',hp:470,speed:60,range:290,damage:26,rate:2.1,burstCount:4,windupTime:.45,weapon:'catcher',w:45,h:85},
