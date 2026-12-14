@@ -1,6 +1,6 @@
 import {BOSSES} from './data.js';
 import {Synth} from './synth.js';
-import {stepSeconds,missionStep,bossStep} from './score.js';
+import {stepSeconds,titleStep,missionStep,bossStep} from './score.js';
 import {arrival,blast,phaseChange,position,shot,strike,windup} from './effects.js';
 
 function featuredBoss(game){
@@ -27,13 +27,15 @@ export class AudioEngine extends Synth {
   this.arrivalUntil=0;this.duckUntil=0;this.siegeMix=0;this.bossMix=0;
   this.cooldowns=new Map();
  }
- async unlock(){
+ unlock(){
   if(!this.ctx){
    const Context=window.AudioContext||window.webkitAudioContext;
    if(!Context)return;
-   this.setup(new Context());
+   let ctx;
+   try{ctx=new Context();}catch{return;}
+   this.setup(ctx);
   }
-  if(this.ctx.state==='suspended')void this.ctx.resume().catch(()=>{});
+  if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')void this.ctx.resume().catch(()=>{});
  }
  setVolumes(){
   if(!this.musicBus)return;
@@ -50,6 +52,7 @@ export class AudioEngine extends Synth {
  }
  start(mission=0,resume=false){
   if(!this.ctx)return;
+  if(mission==='title'&&this.scene==='title'&&this.timer!=null)return;
   this.stop();
   this.openMix();
   this.arrivalUntil=this.duckUntil=this.siegeHoldUntil=0;
@@ -58,7 +61,7 @@ export class AudioEngine extends Synth {
   this.cueUntil=0;
   this.setVolumes();
   if(!resume){
-   this.mission=mission;this.front=0;this.scene='march';this.intense=false;
+   this.mission=mission;this.front=0;this.scene=mission==='title'?'title':'march';this.intense=false;
    this.step=this.bossStep=this.siegeMix=this.bossMix=0;
   }
   this.nextNote=this.ctx.currentTime+.045;
@@ -96,6 +99,10 @@ export class AudioEngine extends Synth {
   }
  }
  musicStep(step,t,d){
+  if(this.scene==='title'){
+   if(!this.muted&&this.musicVolume)titleStep(this,step,t,d);
+   return;
+  }
   // Leave the end of the alarm clear for a clean downbeat in the new key.
   if(t<this.arrivalUntil)return;
   if(this.scene!=='march'&&this.scene!=='siege'){

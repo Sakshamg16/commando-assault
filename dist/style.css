@@ -2,6 +2,8 @@
 
 #swap-prompt{position:absolute;left:50%;bottom:17.5%;transform:translateX(-50%);max-width:92%;padding:.55cqw 1.4cqw;background:#1d291ff2;color:#ffe8a6;border:1px solid #c0a45b;border-radius:3px;font:700 1.65cqw Arial,sans-serif;cursor:pointer}
 
+#title-audio{margin:0 1cqw 0 auto;color:var(--gold);min-width:14cqw}
+#title-audio:hover{color:var(--cream);border-color:var(--gold)}
 #help-screen .modal{width:76%;padding:2.2% 3.5%}
 #help-screen strong{color:var(--gold)}
 #help-screen details{border-top:1px solid var(--line);font-size:1.55cqw}

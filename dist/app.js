@@ -13,19 +13,56 @@ renderer.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').mat
 renderer.shake=saved.shake!==false&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function save(){try{localStorage.setItem(SAVE,JSON.stringify({...progress,character,audio:{music:audio.musicVolume,sfx:audio.sfxVolume,muted:audio.muted},shake:renderer.shake}));}catch{/* Private browsing may disallow persistence; the campaign remains playable. */}}
 function announce(text){$('#announcer').textContent=text;}
-function show(id){screen=id;$('#swap-prompt').classList.add('hidden');for(const e of document.querySelectorAll('.screen'))e.classList.toggle('hidden',e.id!==id);const playing=id==='game';$('#deployment').classList.toggle('hidden',!playing);$('#hud-controls').classList.toggle('hidden',!playing);$('#unit-tooltip').classList.add('hidden');held={left:false,right:false,down:false};fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;if(playing){canvas.focus({preventScroll:true});}else{const focus=$('#'+id)?.querySelector('button');focus?.focus({preventScroll:true});}}
-function menu(){game.phase='menu';audio.stop();show('main-menu');$('#continue-button').innerHTML=(progress.unlocked>0?'CONTINUE CAMPAIGN':'DEPLOY TO THE FRONT')+' <span>▶</span>';}
-function missions(){if(game.phase==='playing')game.setPause();audio.stop();$('#mission-list').replaceChildren();practice=$('#practice').checked;
+// A briefing is still part of the title sequence. Options opened from
+// pause must leave the mission clock and its score alone.
+function onTitle(){
+ return ['main-menu','mission-screen','armory-screen','briefing-screen'].includes(screen)||
+  (screen==='settings-screen'||screen==='help-screen')&&returnScreen==='main-menu';
+}
+function unlockAudio(){
+ const first=!audio.ctx;
+ audio.unlock();
+ if(first&&audio.ctx)audio.ctx.addEventListener('statechange',syncTitle);
+}
+function syncTitle(){
+ if(!ready||!onTitle())return;
+ const enabled=!document.hidden&&!audio.muted&&audio.musicVolume>0;
+ if(enabled&&!audio.ctx)unlockAudio();
+ const playing=enabled&&audio.ctx?.state==='running';
+ if(playing)audio.start('title');
+ else if(audio.musicBus)audio.stop();
+ titleAudio.hidden=!window.AudioContext&&!window.webkitAudioContext;
+ titleAudio.textContent=audio.muted?'♪ UNMUTE':!audio.musicVolume?'♪ MUSIC 0%':playing?'♪ MUTE SOUND':'▶ PLAY THEME';
+}
+// A fresh browser profile may suspend Web Audio until a user gesture.
+// Leave the explicit button to its own click so it cannot immediately mute.
+const titleAudio=$('#title-audio');
+titleAudio.addEventListener('click',()=>{
+ if(audio.muted||audio.scene==='title'&&audio.timer!=null)mute();
+ else if(!audio.musicVolume)modal('settings-screen');
+ else{unlockAudio();syncTitle();}
+});
+function wakeTitle(e){
+ if(!ready||!onTitle()||audio.muted||!audio.musicVolume||audio.ctx?.state==='running')return;
+ if(e.target===titleAudio&&(e.type==='pointerdown'||e.key==='Enter'||e.key===' '))return;
+ unlockAudio();
+ syncTitle();
+}
+window.addEventListener('pointerdown',wakeTitle);
+window.addEventListener('keydown',wakeTitle);
+function show(id){screen=id;syncTitle();$('#swap-prompt').classList.add('hidden');for(const e of document.querySelectorAll('.screen'))e.classList.toggle('hidden',e.id!==id);const playing=id==='game';$('#deployment').classList.toggle('hidden',!playing);$('#hud-controls').classList.toggle('hidden',!playing);$('#unit-tooltip').classList.add('hidden');held={left:false,right:false,down:false};fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;if(playing){canvas.focus({preventScroll:true});}else{const focus=id==='main-menu'?$('#continue-button'):$('#'+id)?.querySelector('button');focus?.focus({preventScroll:true});}}
+function menu(){game.phase='menu';show('main-menu');$('#continue-button').innerHTML=(progress.unlocked>0?'CONTINUE CAMPAIGN':'DEPLOY TO THE FRONT')+' <span>▶</span>';}
+function missions(){if(game.phase==='playing')game.setPause();$('#mission-list').replaceChildren();practice=$('#practice').checked;
  for(const m of MISSIONS){const b=document.createElement('button');b.className='mission-card';b.disabled=!practice&&m.id>progress.unlocked;b.innerHTML=`<div class="mission-image" style="background-image:url('assets/mission${m.id+1}.png')"></div><span class="number">0${m.id+1}</span><div><strong>${m.setting}</strong><small>${m.name.toUpperCase()} · ${m.lanes} ${m.lanes===1?'FRONT':'FRONTS'}</small></div><span class="status">${progress.completed[m.id]?'COMPLETE ★':b.disabled?'LOCKED':'DEPLOY →'}</span>`;b.addEventListener('click',()=>briefing(m.id));$('#mission-list').append(b);}
  $('#campaign-status').textContent=`${progress.completed.filter(Boolean).length} / 5 missions completed`;show('mission-screen');}
 function weaponCard(w,stats=false,tag=null){const el=document.createElement('div');el.className='weapon-card';const img=document.createElement('img');img.src=spriteURL('weapons',w.sprite);img.alt='';img.className='weapon-image';const strong=document.createElement('strong');strong.textContent=w.name;const sub=document.createElement('small');sub.textContent=tag|| (stats?`${w.kind.toUpperCase()} · ${Number.isFinite(w.ammo)?w.ammo+' ROUNDS':'UNLIMITED'}`:Number.isFinite(w.ammo)?w.ammo+' rounds':'Unlimited');el.append(img,strong,sub);return el;}
-function briefing(id){audio.stop();selectedMission=id;const m=MISSIONS[id];$('#briefing-number').textContent=m.name.toUpperCase();$('#briefing-name').textContent=m.setting;$('#briefing-text').textContent=m.brief;$('#briefing-art').style.backgroundImage=`url('assets/mission${id+1}.png')`;$('#briefing-stats').innerHTML=`<span>${m.lanes} ${m.lanes===1?'FRONT':'FRONTS'}</span><span>${formatMoney(m.money)} FUNDS</span>`;$('#briefing-loadout').replaceChildren(...m.loadout.map((id,i)=>weaponCard(WEAPON_MAP[id],false,i<2?'STARTING WEAPON':'EARN FROM KILLS')));updateCharacter();show('briefing-screen');}
+function briefing(id){selectedMission=id;const m=MISSIONS[id];$('#briefing-number').textContent=m.name.toUpperCase();$('#briefing-name').textContent=m.setting;$('#briefing-text').textContent=m.brief;$('#briefing-art').style.backgroundImage=`url('assets/mission${id+1}.png')`;$('#briefing-stats').innerHTML=`<span>${m.lanes} ${m.lanes===1?'FRONT':'FRONTS'}</span><span>${formatMoney(m.money)} FUNDS</span>`;$('#briefing-loadout').replaceChildren(...m.loadout.map((id,i)=>weaponCard(WEAPON_MAP[id],false,i<2?'STARTING WEAPON':'EARN FROM KILLS')));updateCharacter();show('briefing-screen');}
 function updateCharacter(){for(const e of document.querySelectorAll('[data-character]'))e.classList.toggle('selected',Number(e.dataset.character)===character);}
-async function start(id=selectedMission){if(!ready)return;await audio.unlock();game.start(id,$('#difficulty').value,character);selectedMission=id;finished=false;accumulator=0;renderer.weaponMenu=false;audio.start(id);renderer.pointer=pointer;show('game');updateHud();announce(`${MISSIONS[id].name}. ${MISSIONS[id].brief}`);}
+function start(id=selectedMission){if(!ready)return;unlockAudio();game.start(id,$('#difficulty').value,character);selectedMission=id;finished=false;accumulator=0;renderer.weaponMenu=false;audio.start(id);renderer.pointer=pointer;show('game');updateHud();announce(`${MISSIONS[id].name}. ${MISSIONS[id].brief}`);}
 function pause(){if(game.phase==='playing'){game.setPause();audio.stop();show('pause-screen');}}
 function resume(){if(game.phase==='paused'){game.setPause(false);audio.start(game.mission.id,true);show('game');}}
 function modal(id){if(game.phase==='playing'){pause();returnScreen='pause-screen';}else returnScreen=screen;show(id);}
-function mute(){audio.muted=!audio.muted;audio.setVolumes();$('#mute').textContent=audio.muted?'×♪':'♪';save();}
+function mute(){audio.muted=!audio.muted;if(!audio.muted)unlockAudio();audio.setVolumes();syncTitle();$('#mute').textContent=audio.muted?'×♪':'♪';save();}
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $('#game-shell').requestFullscreen();}catch{announce('Full screen is unavailable in this browser.');}}
 function result(){finished=true;const win=game.phase==='victory';audio.finish(win);if(win&&!practice){progress.completed[selectedMission]=true;progress.unlocked=Math.max(progress.unlocked,Math.min(4,selectedMission+1));progress.scores[selectedMission]=Math.max(progress.scores[selectedMission]||0,game.score);save();}
  const allDone=win&&selectedMission===4;$('#result-label').textContent=win?'FRONT SECURED':'MISSION FAILED';$('#result-title').textContent=allDone?'ASSAULT COMPLETE':win?'MISSION COMPLETE':'REGROUP & RETURN';$('#result-message').textContent=allDone?'The Warlord Samurai is down. The last stronghold has fallen.':win?`${MISSIONS[selectedMission].setting} is secured. Your army is ready for the next front.`:game.reason||'Your assault has been repelled.';
@@ -51,11 +88,11 @@ function acceptSwap(){
 }
 $('#swap-prompt').addEventListener('click',acceptSwap);
 function updateHud(){if(!game.player)return;updateSwap();const wave=game.deploymentPreview();for(const [i,b]of [...$('#unit-bar').children].entries()){const highlighted=wave.affordable&&i<=wave.tier;b.classList.toggle('unaffordable',game.money<UNITS[i].cost);b.classList.toggle('selected',highlighted);b.setAttribute('aria-pressed',String(highlighted));}$('#auto-deploy').classList.toggle('active',game.selectedUnit<0);$('#deployment-label').textContent=wave.tier>=0?`${wave.unitsPerFront} PER FRONT · ${wave.units} TOTAL · ${formatMoney(wave.cost)}`:'REINFORCEMENTS';$('#deployment-hint').textContent=game.deployCooldown>0?'REGROUPING…':wave.affordable?'SPACE — SEND HIGHLIGHTED WAVE':'INSUFFICIENT FUNDS';$('#mute').textContent=audio.muted?'×♪':'♪';}
-for(const e of document.querySelectorAll('[data-action]'))e.addEventListener('click',async()=>{await audio.unlock();const a=e.dataset.action;
+for(const e of document.querySelectorAll('[data-action]'))e.addEventListener('click',()=>{unlockAudio();const a=e.dataset.action;
  if(a==='continue'){practice=false;$('#practice').checked=false;briefing(progress.unlocked);}else if(a==='menu')menu();else if(a==='missions')missions();else if(a==='start')start();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='retry')start();else if(a==='next'){if(game.phase==='defeat')start();else if(selectedMission===4)missions();else briefing(selectedMission+1);}else if(a==='armory'){$('#armory-grid').replaceChildren(...WEAPONS.map(w=>weaponCard(w,true)));show('armory-screen');}else if(a==='help')modal('help-screen');else if(a==='settings')modal('settings-screen');else if(a==='back')show(returnScreen);else if(a==='mute')mute();else if(a==='fullscreen')fullscreen();});
 for(const e of document.querySelectorAll('[data-character]'))e.addEventListener('click',()=>{character=Number(e.dataset.character);updateCharacter();save();});
 $('#practice').addEventListener('change',missions);
-for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';audio.setVolumes();save();});}
+for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';audio.setVolumes();syncTitle();save();});}
 $('#shake').checked=renderer.shake;$('#shake').addEventListener('change',()=>{renderer.shake=$('#shake').checked;save();});
 const controlCodes=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyR','KeyQ','KeyE','KeyP','Escape','ControlLeft','ControlRight','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'];
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.code==='KeyM'&&!e.repeat){mute();return;}if(e.code==='KeyF'&&!e.repeat){fullscreen();return;}if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(e.repeat)return;if(game.phase==='playing')pause();else if(screen==='pause-screen')resume();else if(screen==='help-screen'||screen==='settings-screen')show(returnScreen);return;}if(game.phase!=='playing'||screen!=='game')return;if(controlCodes.includes(e.code))e.preventDefault();if(e.code==='KeyA'||e.code==='ArrowLeft')held.left=true;if(e.code==='KeyD'||e.code==='ArrowRight')held.right=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat)jumpQueued=Math.min(2,jumpQueued+1);
@@ -75,7 +112,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointercancel',()=>{fire=false;tap=null;});
 window.addEventListener('pointerup',e=>{if(e.button===0)fire=false;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{if(game.phase!=='playing')return;e.preventDefault();game.switchWeapon(e.deltaY>0?1:-1);},{passive:false});
-window.addEventListener('blur',()=>{held={left:false,right:false,down:false};fire=false;if(game.phase==='playing')pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.phase==='playing')pause();});
+window.addEventListener('blur',()=>{held={left:false,right:false,down:false};fire=false;if(game.phase==='playing')pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.phase==='playing')pause();syncTitle();});
 function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTime=time;if(game.phase==='playing'&&screen==='game'){accumulator+=elapsed;let steps=0;while(accumulator>=1/60&&steps++<6){
  const aim=tap||pointer;
  const firing=!!tap||fire&&!renderer.weaponMenu&&pointer.y>=VIEW.top&&pointer.y<=VIEW.bottom;

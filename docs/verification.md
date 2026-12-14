@@ -1,5 +1,13 @@
 # Standalone game verification
 
+## Title music · 14 December 2026
+
+The opening theme [Colours at Dawn](../dist/score.js) runs for 48 bars in 6/8 at 96 dotted quarters per minute. It loops once a minute. The horn call returns with full brass after a quieter flute passage. The five mission themes and their volume settings are unchanged.
+
+Chromium played the theme on load when autoplay was allowed. With autoplay blocked, both **Play Theme** and opening a briefing started it. The same playback continued through the menu screens. Each mission took over at deployment, stayed silent in pause options and returned to its own music on resume. Saved mute and zero music volume stayed silent across reloads.
+
+All 144 tests and the static checks passed. Stereo renders of the complete loop at 44.1 kHz had no clipped samples at either the default or maximum music setting.
+
 ## Five mission playthroughs, boss attacks and battle music · 13 December 2026
 
 All 142 tests passed with `npm test`. The static check validated 33 JavaScript modules, 21 images and 274 atlas cells. The [combat tests](../tests/combat-pressure.test.mjs) cover every front, all seven follow-up moves, patrol effects, mounted firing and planted hooves.

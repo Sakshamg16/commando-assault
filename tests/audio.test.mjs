@@ -15,6 +15,57 @@ function recorder(){
  return {audio,notes,noise};
 }
 
+test('the title has its own meter and score, with a seamless one-minute repeat',()=>{
+ const {audio,notes,noise}=recorder(),d=stepSeconds('title');
+ audio.scene='title';
+ const bars=(start,count)=>{
+  notes.length=noise.length=0;
+  for(let i=0;i<count*12;i++)audio.musicStep(start*12+i,1+i*d,d);
+  assert.ok(notes.every(note=>note[5]===audio.musicBus));
+  assert.ok(noise.every(hit=>hit[4]===audio.musicBus));
+  return notes.map(([f,len,voice,,at])=>[f,len,voice,at]);
+ };
+ assert.equal(48*12*d,60);
+ const opening=bars(0,8);
+ assert.ok(opening.some(n=>n[2]==='horn')&&opening.some(n=>n[2]==='field'));
+ assert.ok(bars(24,8).some(n=>n[2]==='flute'));
+ assert.ok(bars(32,8).length>opening.length);
+ assert.deepEqual(bars(48,8),opening);
+ assert.equal(audio.bossStep,0);
+ audio.muted=true;assert.equal(bars(0,1).length,0);assert.equal(noise.length,0);
+ audio.muted=false;audio.musicVolume=0;assert.equal(bars(0,1).length,0);assert.equal(noise.length,0);
+ audio.musicVolume=.35;audio.scene='march';
+ for(const m of MISSIONS){
+  audio.mission=m.id;
+  // Compare the audible pulse, then compare the same number of ticks
+  // at the same speed to rule out a tempo change of an existing score.
+  assert.notEqual(stepSeconds(m.id)*4,d*6);
+  assert.notDeepEqual(bars(0,8),opening);
+ }
+});
+
+test('the title keeps a single scheduler until deployment and restarts after a battle',()=>{
+ const {audio}=recorder();
+ audio.openMix=()=>{};
+ try{
+  audio.start('title');
+  const timer=audio.timer;
+  audio.ctx.currentTime+=1;audio.schedule();
+  const step=audio.step;
+  audio.start('title');
+  assert.equal(audio.timer,timer);assert.equal(audio.step,step);
+  for(const m of MISSIONS){
+   audio.start(m.id);
+   assert.equal(audio.scene,'march');assert.equal(audio.mission,m.id);
+   assert.equal(audio.bossStep,0);assert.notEqual(audio.timer,timer);
+   audio.setScene('samurai');audio.stop();
+   audio.start('title');
+   assert.equal(audio.scene,'title');assert.equal(audio.bossMix,0);
+  }
+ }finally{audio.stop();}
+ assert.equal(audio.timer,null);
+});
+
 test('each mission has a distinct opening, an answer, a breakdown and a reprise',()=>{
  const intros=new Set();
  for(const m of MISSIONS){

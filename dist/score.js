@@ -52,7 +52,8 @@ const missions=[
    [[0,13,3],[4,8,3],[8,5,4],[12,1,3]],[[0,0,9],[10,5,2],[12,7,3]]
   ]},
 ];
-export const stepSeconds=id=>15/missions[id].bpm;
+// The title marches in 6/8. A dotted quarter takes six ticks.
+export const stepSeconds=id=>id==='title'?60/(96*6):15/missions[id].bpm;
 const hz=midi=>440*2**((midi-69)/12);
 
 function bassDrum(a,t,g){
@@ -82,6 +83,90 @@ function section(a,t,midi,dur,type,g){
  a.tone(f*1.005,dur*.96,type,g*.89,t+.011,a.musicBus,null,-side);
  if(!bow&&dur>.22)a.tone(f*.5,dur*.94,'horn',g*.67,t+.014,a.musicBus);
  if(bow&&dur>.33)a.tone(f*1.001,dur*.92,type,g*.74,t+.021,a.musicBus);
+}
+
+// Colours at Dawn. The horn call climbs from E to A, then opens out
+// into C major. Each line is one bar: bass MIDI note, major/minor third
+// and melody entries [tick, MIDI note, length in sixteenths].
+const call=[
+ [33,3,[[0,64,3],[4,69,1.8],[6,72,4],[10,71,1.8]]],
+ [29,4,[[0,69,8],[8,65,2],[10,69,2]]],
+ [36,4,[[0,67,4],[4,64,2],[6,67,4],[10,72,2]]],
+ [31,4,[[0,71,6],[6,67,4]]],
+ [38,3,[[0,65,3],[4,69,2],[6,74,5]]],
+ [29,4,[[0,72,4],[4,69,2],[6,65,3],[10,67,2]]],
+ [40,4,[[0,69,5],[6,68,4],[10,66,1.7]]],
+ [40,4,[[0,68,8],[10,64,1.6]]],
+];
+const answer=[
+ [29,4,[[0,69,6],[6,72,5]]],
+ [36,4,[[0,76,8],[8,74,2],[10,72,2]]],
+ [31,4,[[0,71,4],[4,67,2],[6,71,3],[10,74,2]]],
+ [33,3,[[0,72,9],[10,69,2]]],
+ [38,3,[[0,74,9],[10,72,2]]],
+ [31,4,[[0,71,5],[6,67,5]]],
+ [36,4,[[0,64,4],[4,67,2],[6,72,5]]],
+ [40,4,[[0,71,6],[6,68,4]]],
+];
+const close=[
+ [29,4,[[0,69,4],[4,72,2],[6,77,5]]],
+ [31,4,[[0,74,6],[6,71,5]]],
+ [33,3,[[0,72,4],[4,71,2],[6,69,6]]],
+ [33,3,[[0,64,8]]],
+ [38,3,[[0,65,4],[4,64,2],[6,62,5]]],
+ [29,4,[[0,60,5],[6,65,4]]],
+ [40,4,[[0,64,10]]],
+ [40,4,[[0,59,6]]],
+];
+const title=[call,answer,call,answer,call,close];
+export function titleStep(a,step,t,d){
+ const tick=step%12,bar=Math.floor(step/12)%8,part=Math.floor(step/96)%title.length;
+ const [root,third,melody]=title[part][bar];
+ const solo=part===3,full=part===4||part===5&&bar<3;
+ const quiet=solo||part===5&&bar>=3;
+ const note=(n,len,voice,g,pan=0)=>a.tone(hz(n),len*d,voice,g,t,a.musicBus,null,pan);
+ const group=(n,len,voice,g)=>section(a,t,n,len*d,voice,g);
+ // Broad downbeats under a lighter second step. Drop the drum line
+ // for the solo, then build a roll back into the full brass reprise.
+ if(tick===0){
+  note(root,quiet?10:5.3,'bass',quiet?.18:.32);
+  group(root+19,11,'violins',quiet?.09:.125);
+  note(root+24+third,11,'strings',quiet?.065:.103,.3);
+  if(!quiet){
+   bassDrum(a,t,full?.92:.75);
+   if(bar===0)cymbal(a,t,full?.9:.5);
+   if(full||part===2)group(root+12,4,'trombone',.21);
+  }
+ }
+ if(!quiet&&tick===6){
+  note(root,4.8,'bass',.23);
+  drum(a,t,hz(root+12),full?.7:.45,.3,'timpani');
+ }
+ if(!quiet&&tick%2===0){
+  const n=root+[12,19,24,12,19,12+third][tick/2];
+  group(n,1.55,'cello',tick%6?.105:.173);
+ }
+ if(bar===7&&tick>=6){
+  const g=.19+.088*(tick-6);
+  snare(a,t,g,tick%2===0);
+  snare(a,t+d*.5,g*.78,tick%2!==0);
+ }else if(!quiet){
+  if(tick===6)snare(a,t,.61,true,true);
+  if(tick===10||tick===4&&bar%2)snare(a,t,.32,false);
+  if(full&&(tick===0||tick===9||tick===11))snare(a,t,tick===0?.51:.27,true);
+ }
+ for(const [at,n,len] of melody){
+  if(tick!==at)continue;
+  if(solo){
+   note(n,len*.96,'flute',.21,-.3);
+   group(n-12,len,'violins',.135);
+  }else{
+   group(n,len*.92,part===1?'violins':'brass',quiet?.13:.195);
+   note(n-12,len,'horn',full?.37:.29,.3);
+   if(full)group(n,len*.88,'bugle',.112);
+   if(part===2||full)group(n-12,len*.94,'trombone',.17);
+  }
+ }
 }
 
 // Write front-specific parts against the same harmony. They enter on a
