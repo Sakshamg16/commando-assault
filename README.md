@@ -27,28 +27,25 @@ npm start
 
 Open [the game](http://127.0.0.1:4173/) in a desktop browser and choose **Deploy to the front**. To try any mission without changing your campaign record, use **Mission Select → Practice**.
 
+## How to play
+
+Protect your headquarters (HQ) and destroy every enemy HQ. Drive the boss back in the first fight, then defeat it when it returns.
+
 | Action | Controls |
 | --- | --- |
-| Move, roll, sprint | **A / D** to move, double-tap to roll, hold **Shift** on secured ground |
-| Jump, crouch, change roads | **W / S** to jump or crouch, double-tap to climb or drop |
-| Attack | Aim and fire with the mouse, tap **V** for melee or a parry |
+| Move left or right | **A / D** |
+| Jump or crouch | **W / S** |
+| Change roads | Double-tap **W** to go up or **S** to drop down |
+| Roll or sprint | Double-tap **A / D** to roll, hold **Shift** to sprint on secured ground |
+| Aim and shoot | Move the mouse to aim and left-click to fire |
+| Melee or parry | **V** |
 | Switch weapons | **1–6**, **Q / E**, **Ctrl** or mouse wheel |
-| Manage gear | **R** to reload or accept a pickup, hold **G** to drop a gun |
-| Call support | **Space** sends the selected squad to every road, **X** calls a flyby at 50 kills and assists |
-| Pause and display | **Esc / P** to pause, **F** for full screen |
-| Audio | **N** or the music note toggles front music, **M** or the speaker toggles all sound |
-
-## Break through
-
-- **Stay near your squad.** Green chevrons mark allies who fight harder beside you. Help take down a tower and reach its ruins to raise a green flag. Your next squad can join you there while the route stays clear.
-- **Drive the boss back.** Cross your outer defenses or breach a tower to start the first fight. Empty the gold **Repel** bar to make the boss retreat. Land a hit yourself in each fight before your squad can damage the boss’s health.
-- **Finish the fight.** In Missions 1–4, expect the boss on the road to the last HQ as you close in or break its defenses. In Mission 5 the Samurai returns at the gate after all three HQs fall. You need both the boss and the HQs down to win. Break the amber bolt, then aim for the blue core.
-- **Choose your route.** In the Military Complex, destroy generators to silence sentries. In the Last Stronghold, taking the upper, middle or lower HQ cuts off aircraft, armor or artillery across all three roads.
-
-Earn a star for victory, another for winning without losing a life or retrying a checkpoint, and a third for beating that mission’s challenge. Stars carry over between runs and unlock **12 cosmetic rewards** in the Field Locker.
-
-### Saved progress
-
-Winning outside Practice records the clear, stars, high score and next unlocked mission in your browser’s local storage under `commando-assault-v1`. Return with the same browser profile and site address, including the port if playing locally. Clearing site data removes the record. Checkpoints only last for the current attempt and disappear on reload.
+| Reload or pick up a weapon | **R** |
+| Drop a weapon | Hold **G** |
+| Deploy your squad | **Space** |
+| Call air support | **X** when ready |
+| Pause or resume | **Esc** or **P** |
+| Toggle full screen | **F** |
+| Toggle music or all sound | **N** for music, **M** for all sound |
 
 [Soundtrack](docs/music-direction.md) · [Playtests](docs/verification.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
