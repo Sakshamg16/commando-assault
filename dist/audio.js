@@ -1,4 +1,3 @@
-import {prepareRadio,radioCall} from './radio.js';
 import {BOSSES} from './data.js';
 import {Synth} from './synth.js';
 import {stepSeconds,titleStep,missionStep,entranceStep,bossStep} from './score.js';
@@ -36,7 +35,6 @@ export class AudioEngine extends Synth {
    let ctx;
    try{ctx=new Context();}catch{return;}
    this.setup(ctx);
-   this.radioReady=prepareRadio(this);
   }
   if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')void this.ctx.resume().catch(()=>{});
  }
@@ -96,7 +94,7 @@ export class AudioEngine extends Synth {
  stop(){
   clearInterval(this.timer);
   this.timer=null;
-  this.accent=null;this.radioUntil=0;this.talk=null;
+  this.accent=null;
   this.closeMix();
  }
  schedule(){
@@ -157,16 +155,27 @@ export class AudioEngine extends Synth {
    return;
   }
   if(e.type==='lastStand'&&this.ctx){this.setScene('samurai');return;}
-  if(this.ctx&&!this.muted&&e.type==='radio'){radioCall(this,e.level);return;}
   if(e.type==='death')this.accent=null;
-  if(!this.ctx||this.muted||!this.sfxVolume)return;
+  if(!this.ctx||this.muted)return;
   const t=this.ctx.currentTime,pan=position(e.offset);
+  if(e.type==='radio'){
+   // Air support acknowledges the call without replacing the streak music.
+   const inbound=e.level===51;
+   if(!inbound)this.accent={level:e.level,start:t+.75,until:t+(e.level===30?20:6.7)};
+   if(!this.sfxVolume)return;
+   const tone=inbound?665:760+e.level*8;
+   this.hiss(.15,.29,2750,t,this.fxBus,'bandpass',0,800);
+   this.tone(tone,.067,'triangle',.19,t,this.fxBus);
+   this.tone(tone*1.32,.08,'triangle',.13,t+.059,this.fxBus);
+   return;
+  }
+  if(!this.sfxVolume)return;
   // Leave a pocket for each warning, including the quieter notes at the
   // end of a charge. Only accompanying fire recedes during that time.
   if(e.type==='counterCue'||e.type==='bossWindup'){
    this.cueUntil=Math.max(this.cueUntil||0,t+e.duration);
   }
-  const warning=t<this.duckUntil||t<this.cueUntil||t<this.radioUntil;
+  const warning=t<this.duckUntil||t<this.cueUntil;
   const background=warning?.29:this.bossMix>0?.48:.68;
   if(e.type==='shot'){
    if(e.player){

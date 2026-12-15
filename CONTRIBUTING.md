@@ -6,6 +6,6 @@ For code or asset changes, run `npm test` and `npm run check` from the project d
 
 ## License and credits
 
-The [MIT License](LICENSE) covers the contributors’ rights in this project's code, documentation and original game assets. The game uses original sprite sheets, synthesizes its score and effects with Web Audio and includes six locally rendered radio calls. The [soundtrack notes](docs/music-direction.md) credit the voices. See the [art records](docs/art-prompts/README.md) and [game references](docs/research.md) for their origins.
+The [MIT License](LICENSE) covers the contributors’ rights in this project's code, documentation and original game assets. The game uses original sprite sheets and synthesizes its score and effects with Web Audio. See the [soundtrack notes](docs/music-direction.md), [art records](docs/art-prompts/README.md) and [game references](docs/research.md) for details.
 
 *Commando Assault* and Miniclip are credited as the inspiration. Third-party names, trademarks and material from the original game remain the property of their respective owners. Submit work you have the right to distribute under the project's license.

@@ -16,15 +16,13 @@ The [score](../dist/score.js) runs on a single musical clock per mission. Climbi
 
 The [audio engine](../dist/audio.js) synthesizes the score and effects with Web Audio. The front music gain is 85% of the title gain at the same slider setting. **N** or the music note toggles the front score, **M** or the speaker toggles all audio. Both preferences survive a reload. The menu offers **Play Theme** when the browser needs a gesture.
 
-A short dip in the music leaves space for the boss alarm. During an attack warning or radio call, ordinary combat effects recede. The soundtrack and effects use separate output channels and a shared compressor. Playback can start on a later click if the browser initially declines an audio context.
+A short dip in the music leaves space for the boss alarm. During an attack warning, ordinary combat effects recede. The soundtrack and effects use separate output channels and a shared compressor. Playback can start on a later click if the browser initially declines an audio context.
 
-## Streak radio
+## Streak cues
 
-Each milestone sends an original radio line through the effects bus. The score answers in the current front’s key, including during boss encounters. The voices stay audible with front music muted, and captions remain visible with all audio off.
+Each streak milestone and air support call triggers a short two-tone signal and an on-screen message. The score responds to each milestone in the current front’s key, including during boss encounters. The signal follows the effects volume, and messages remain visible with all audio off.
 
-The six calls in `dist/assets/radio/` were rendered offline with Kokoro-82M v1.0 voices am_michael and am_fenrir via kokoro-js 1.2.1. Only the filtered, 12 kHz mono calls ship. Decoding starts when the browser grants an audio context. If a clip is unavailable, the radio tones and captions still work.
-
-The score, effects and announcements play locally. Once the game is running on your computer, it needs no internet connection or music service.
+The score and effects play locally. Once the game is running on your computer, it needs no internet connection or music service.
 
 <details>
 <summary>Earlier recording ideas</summary>

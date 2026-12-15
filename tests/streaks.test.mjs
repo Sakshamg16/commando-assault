@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {Game} from '../dist/simulation.js';
 import {AudioEngine} from '../dist/audio.js';
 import {markCheckpoint,saveCheckpoint,retryCheckpoint} from '../dist/checkpoints.js';
@@ -145,18 +144,35 @@ test('a checkpoint rewinds rather than duplicates awards, and unused support fol
  assert.equal(g.airSupport(650),false);
 });
 
-test('all radio lines have short local speech and a captions-only fallback with independent mixer controls',async()=>{
- for(const k of Object.keys(CALLS)){
-  const b=await readFile(new URL('../dist/assets/radio/'+k+'.wav',import.meta.url));
-  assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WAVE');
-  assert.equal(b.readUInt16LE(22),1);assert.equal(b.readUInt32LE(24),12000);
-  assert.ok(b.length>24000&&b.length<72044);
+test('streak rewards and air support use captions and tones without loading speech',t=>{
+ const requests=t.mock.method(globalThis,'fetch',async()=>({ok:false}));
+ const a=new AudioEngine(),g=new Game().start(0);
+ const previous=globalThis.window;
+ globalThis.window={AudioContext:class {currentTime=4;}};
+ try{
+  a.setup=ctx=>{a.ctx=ctx;};
+  a.unlock();
+ }finally{
+  if(previous===undefined)delete globalThis.window;
+  else globalThis.window=previous;
  }
- const a=new AudioEngine();let tones=0;
- Object.assign(a,{ctx:{currentTime:4},fxBus:{},hiss(){},tone(){tones++;},frontMusicMuted:true});
- a.event({type:'radio',level:10});assert.equal(tones,2);assert.equal(a.musicGain,0);
+ const tones=[];
+ Object.assign(a,{fxBus:{},hiss(){},tone(...args){tones.push(args);},frontMusicMuted:true});
+ for(const level of MILESTONES)earn(g,level);
+ assert.ok(g.airSupport(850));
+ const calls=g.events.filter(e=>e.type==='radio');
+ assert.deepEqual(calls.map(e=>e.level),[...MILESTONES,51]);
+ for(const e of calls){
+  assert.ok(e.reward&&e.line&&e.line===CALLS[e.level]);
+  tones.length=0;a.event(e);
+  assert.equal(tones.length,2);
+  assert.ok(tones.every(note=>note[5]===a.fxBus));
+ }
+ assert.equal(requests.mock.callCount(),0);
+ assert.equal(a.accent.level,50);
+ assert.equal(a.musicGain,0);
  a.sfxVolume=0;a.frontMusicMuted=false;
- a.event({type:'radio',level:30});assert.equal(tones,2);assert.equal(a.accent.level,30);
+ a.event({type:'radio',level:30});assert.equal(tones.length,2);assert.equal(a.accent.level,30);
  assert.ok(a.accent.until>=24&&a.musicGain>0);
  a.muted=true;a.event({type:'radio',level:50});assert.equal(a.accent.level,30);
 });
