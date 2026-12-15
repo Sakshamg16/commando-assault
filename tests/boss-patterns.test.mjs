@@ -89,7 +89,9 @@ test('the siege bosses expose their armor to the army during recovery and can al
 
 test('destroying the mission boss first still requires all headquarters, even after the boss wreck disappears',()=>{
  const g=new Game(42).start(1);
- g.bossTimer=0;g.update(dt);
+ g.player.x=2100;g.updateSpawns(0);g.damage(g.missionBoss,1e7,1);
+ for(const b of g.entities.filter(e=>e.team<0&&e.type==='base'))g.damage(b,b.lane?b.hp:1,1);
+ g.time+=2;g.updateSpawns(0);
  const boss=g.missionBoss;
  g.damage(boss,boss.maxHp+1,1,'player');
  for(let i=0;i<375;i++)g.update(dt);

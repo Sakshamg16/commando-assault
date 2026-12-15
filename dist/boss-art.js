@@ -1,7 +1,47 @@
+import {RETREAT_SECONDS} from './campaign.js';
 import {drawSprite} from './assets.js';
 import {supportArmor} from './boss-patterns.js';
 import {dragonMouth,heatShield,maskFocus,tailJoints,tailPose} from './boss-motion.js';
 import {light,puff,flight,iceBurst,firePlume,saturate,grain} from './element-art.js';
+
+// Animate a copy of the last live pose. It can no longer take hits, launch
+// attacks or keep allies aiming at empty ground.
+export function drawWithdrawal(r,g){
+ const {pose,dir,start}=g.withdrawal;
+ const age=g.time-start,t=saturate(age/RETREAT_SECONDS);
+ const e={...pose},c=r.ctx;
+ const accel=t*t,lift=t*t*(3-2*t),ground=g.ground(e.x,e.lane);
+ c.save();
+ c.globalAlpha*=r.reducedMotion?1-lift:saturate((1-t)*4);
+ if(!r.reducedMotion){
+  if(e.air){
+   e.x+=dir*325*accel;
+   e.y-=lift*520-22*Math.sin(t*Math.PI*2);
+   if(e.flight)e.flight={...e.flight,bank:e.flight.bank*(1-lift)+dir*.19*Math.sin(t*Math.PI),
+    phase:e.flight.phase+age*1.45};
+   if(e.duel)light(c,e.x,e.y-e.h*.4,220,'#67caff',Math.sin(t*Math.PI)*.8);
+   else for(let i=0;i<5;i++){
+    const u=(age*2+i*.2)%1;
+    puff(c,e.flight?'dust':'flame',e.x-dir*95*u,e.y+u*110,40+58*u,28+68*u,dir*u,.53*(1-u));
+   }
+  }else if(e.bossIndex===1){
+   e.sink=true;e.y+=lift*e.h*1.2;
+  }else{
+   e.x+=dir*680*accel;e.y=g.ground(e.x,e.lane);
+   e.motion=1;e.travel=(e.travel||0)-680*accel;
+   rubble(c,e.x-dir*e.w*.35,e.y,dir,age,false);
+  }
+ }
+ r.entity(g,e);
+ if(!r.reducedMotion&&e.sink){
+  for(const side of [-1,1]){
+   const x=e.x+side*e.w*.22;
+   rubble(c,x,ground,-side,age,false);
+   puff(c,'mist',x+side*t*64,ground-17,180,65+t*38,side*.13,.92*Math.sin(t*Math.PI));
+  }
+ }
+ c.restore();
+}
 
 const colors={sling:'#b7f5ff',doom:'#ffe69b',hell:'#ff974e'};
 function mark(c,x,y,r,color,next){

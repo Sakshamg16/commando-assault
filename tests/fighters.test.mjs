@@ -8,6 +8,7 @@ const dt=1/60;
 function duel(index=4,distance=420){
  const g=new Game().start(1),p=g.player;
  g.entities=g.entities.filter(e=>e.type==='base');
+ g.updateSpawns=()=>{}; // Isolate the duel from campaign reinforcements.
  g.enemyTimer=g.reserveTimer=999;
  p.x=2200;p.y=g.ground(p.x);p.invulnerable=0;
  const e=g.spawnEnemyVariant(index,0,p.x+distance);

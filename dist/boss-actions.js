@@ -419,7 +419,7 @@ export function updateEncounter(g,e,targets,dt){
  b.heat*=Math.exp(-dt*.88);b.phaseTime+=dt;
  if(b.fields.length)tickFields(g,e,dt,foes);
  const ratio=e.hp/e.maxHp;
- const wanted=ratio<=.34?3:ratio<=.68?2:1;
+ const wanted=e.opening?1:ratio<=.34?3:ratio<=.68?2:1;
  if(!b.action&&b.phase<wanted){
   shift(g,e,b.phase+1);
  }

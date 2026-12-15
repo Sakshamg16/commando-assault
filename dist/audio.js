@@ -260,6 +260,10 @@ export class AudioEngine extends Synth {
    const g=e.distant?.22:1;
    this.hiss(e.heavy?.26:.13,(e.heavy?.41:.23)*g,e.heavy?1100:680,t,this.fxBus,'lowpass',pan);
    this.tone(e.heavy?85:110,e.heavy?.32:.19,'sine',(e.heavy?.4:.24)*g,t,this.fxBus,35,pan);
+  }else if(e.type==='bossRetreat'){
+   this.hiss(.72,.24,920,t,this.fxBus,'lowpass',pan,210);
+   this.tone(220,.27,'horn',.2,t,this.fxBus,196,pan);
+   this.tone(147,.64,'horn',.23,t+.23,this.fxBus,110,pan);
   }else if(e.type==='bossArrival'){
    if(e.entrance){
     this.hiss(1.8,.52,480,t,this.fxBus,'lowpass',.3,2800);

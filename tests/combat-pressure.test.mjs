@@ -291,6 +291,7 @@ test('fixed defenses can slow down a boss but are less effective than a mobile s
   function strike(shooter){
    const g=new Game(9).start(m.id),boss=g.spawnBoss(m.bosses[0]);
    g.time=6;
+   g.damage(boss,1,1,'player');
    return g.hit(boss,70,{team:1,lane:0,shooter,kind:'rocket'});
   }
   const t=strike('turret');

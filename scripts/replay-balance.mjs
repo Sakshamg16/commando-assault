@@ -4,7 +4,7 @@ import {objective,loadProgress,recordRun,totalStars,REWARDS} from '../dist/recor
 
 // Demonstrate attainability using the real simulation. These are known
 // clears on Recruit, not a representative sample of campaign difficulty.
-const seeds=[42,616,42,42,42];
+const seeds=[42,91,42,42,42];
 let progress=loadProgress();
 const rewards=[];
 for(const [id,seed] of seeds.entries()){

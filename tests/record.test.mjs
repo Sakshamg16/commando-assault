@@ -121,7 +121,7 @@ test('a fully decorated commander has identical combat, earnings, drops and AI t
   const input={aimX:a.player.x+330,aimY:a.player.y-56,fire:true,right:true,roll:i===230?1:0};
   a.update(1/60,input);b.update(1/60,input);
  }
- delete b.player.look;assert.deepEqual(b,a);
+ delete b.player.look;delete b.checkpoint?.state.player.look;assert.deepEqual(b,a);
 });
 
 test('standing in a vent with respawn protection is not an escape',()=>{

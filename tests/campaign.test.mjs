@@ -35,9 +35,9 @@ test('checkpoint restores a single battle graph, cash, loadout and RNG without a
  for(const difficulty of Object.keys(DIFFICULTY)){
   const g=new Game(187).start(1,difficulty,1);g.dispatch(2);
   const fort=g.entities.find(e=>e.type==='turret'&&e.team<0);
-  g.damage(fort,fort.hp,1);g.update(1/60);assert.match(g.checkpoint.label,/breached/);
-  assert.ok(g.bossTimer<=12);g.bossTimer=0;g.update(1/60);
-  assert.match(g.checkpoint.label,/Sling Raider/);
+  g.damage(fort,fort.hp,1);g.update(1/60);
+  assert.equal(g.captured,1);assert.ok(g.missionBoss.opening);
+  assert.match(g.checkpoint.label,/Sling Raider · first clash/);
   const money=g.money,score=g.score,hp=g.missionBoss.hp,seed=g.seed;
   const loadout=g.loadout.slice();
   assert.equal(retryCheckpoint(g),false);
@@ -60,9 +60,10 @@ test('checkpoint restores a single battle graph, cash, loadout and RNG without a
 
 test('retry the Last Stand directly without transferring a second escort or repeating the siege',()=>{
  const g=new Game(19).start(4);g.dispatch(5);
+ g.player.x=2100;g.updateSpawns(0);g.damage(g.missionBoss,1e7,1);
  for(const e of g.entities.filter(e=>e.type==='base'&&e.team<0))g.damage(e,e.hp,1);
- for(let i=0;i<270;i++)g.update(1/60);
- assert.equal(g.checkpoint.label,'The Last Stand');
+ for(let i=0;i<350;i++)g.update(1/60);
+ assert.equal(g.checkpoint.label,'The Last Stand');assert.equal(g.bossCount,2);
  g.phase='defeat';assert.equal(retryCheckpoint(g),true);
  assert.equal(g.stage,'lastStand');assert.equal(g.mission.lanes,1);
  assert.equal(g.entities.filter(e=>e.type==='boss').length,1);
@@ -113,4 +114,72 @@ test('a boss crossing behind you screens a new attack until its committed action
  g.updateEntity(base,[p],1/60);assert.ok(!base.attack);
  boss.encounter.action=null;
  g.updateEntity(base,[p],1/60);assert.ok(base.attack);
+});
+
+test('a defensive stand triggers the opening only when the friendly line breaks',()=>{
+ const g=new Game().start(2);
+ g.time=600;g.updateSpawns(0);assert.equal(g.bossCount,0);
+ const tower=g.entities.find(e=>e.type==='turret'&&e.team>0);
+ g.damage(tower,tower.hp,-1,'unit');g.updateSpawns(0);
+ assert.ok(g.missionBoss.opening);assert.equal(g.missionBoss.lane,g.player.lane);
+ g.start(2);g.updateSpawns(0);
+ assert.equal(g.lineBroken,false);assert.equal(g.bossCount,0);
+});
+
+test('retrying a withdrawal, return or victory over a boss cannot duplicate the fight or its reward',()=>{
+ const g=new Game(19).start(0);
+ const tick=(n=1)=>{for(let i=0;i<n;i++)g.update(1/60);};
+ const retry=()=>{g.setPause();assert.equal(retryCheckpoint(g),true);};
+ g.player.x=1900;g.player.y=g.ground(g.player.x);tick();
+ const opening=g.missionBoss;
+ g.damage(opening,opening.hp,1);tick();
+ assert.match(g.checkpoint.label,/driven back/);
+ assert.equal(g.breachReady,false);assert.ok(!g.entities.includes(opening));
+ assert.equal(g.events.filter(e=>e.type==='bossDeath').length,0);
+ const {money,score}=g;
+ g.setPause();tick(100);assert.ok(g.withdrawal);
+ assert.ok(retryCheckpoint(g));tick(80);assert.equal(g.withdrawal,null);
+ assert.equal(g.bossCount,1);assert.equal(g.missionBoss,null);
+ retry();assert.ok(g.withdrawal);assert.equal(g.money,money);assert.equal(g.score,score);
+ tick(80);
+ const hq=g.entities.find(e=>e.type==='base'&&e.team<0);
+ g.damage(hq,1,1);tick();assert.match(g.checkpoint.label,/final battle/);
+ const id=g.missionBoss.id;
+ for(let i=0;i<2;i++){
+  g.damage(g.missionBoss,40,1);retry();tick();
+  assert.equal(g.bossCount,2);assert.equal(g.missionBoss.id,id);
+  assert.equal(g.missionBoss.hp,g.missionBoss.maxHp);
+  assert.equal(g.entities.filter(e=>e.type==='boss').length,1);
+  assert.equal(g.entities.filter(e=>e.team<0&&e.unitIndex===6).length,1);
+ }
+ g.damage(g.missionBoss,1e7,1);tick();
+ assert.equal(g.phase,'playing');assert.equal(g.breachReady,true);
+ assert.match(g.checkpoint.label,/defeated/);
+ const paid=g.money;assert.ok(paid>money);retry();tick(10);
+ assert.equal(g.bossCount,2);assert.equal(g.money,paid);
+ assert.equal(g.events.filter(e=>e.type==='bossArrival'||e.type==='bossDeath').length,0);
+ g.damage(g.entities.find(e=>e.type==='base'&&e.team<0),1e7,1);tick();
+ assert.equal(g.phase,'victory');
+});
+
+test('the commander opens both fights for the squad and only the return can give a kill',()=>{
+ for(const m of MISSIONS){
+  const g=new Game().start(m.id);
+  for(const opening of [true,false]){
+   const b=g.spawnBoss(m.bosses[0],0,opening);
+   for(const shooter of ['unit','base','turret','hazard']){
+    g.hit(b,1e5,{kind:'rocket',shooter,team:shooter==='hazard'?0:1,lane:0});
+    assert.equal(b.hp,b.maxHp);
+   }
+   g.damage(b,b.hp*.8,1);g.updateEntity(b,[g.player],1/60);
+   if(opening){
+    assert.equal(b.encounter.phase,1);
+    if(b.duel)assert.equal(b.duel.phase,1);
+   }
+   g.damage(b,b.hp,1,'unit');
+   assert.equal(b.hp,0);
+   assert.equal(g.stats.kills,opening?0:1);
+   assert.equal(g.events.filter(e=>e.type==='bossRetreat').length,1);
+  }
+ }
 });

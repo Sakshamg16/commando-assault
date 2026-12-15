@@ -125,7 +125,8 @@ test('all six HQ orders cut the intended service across all fronts and still rea
    }
   }
   assert.deepEqual(g.front.order,order);
-  ticks(g,270);
+  g.updateSpawns(0);assert.ok(g.missionBoss.opening);
+  g.damage(g.missionBoss,1e7,1);ticks(g,350);
   assert.equal(g.stage,'lastStand');assert.equal(g.missionBoss.bossIndex,6);
   const guards=g.entities.filter(e=>e.elite);
   assert.equal(guards.length,3);assert.ok(guards.every(e=>!e.air));

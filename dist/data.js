@@ -87,7 +87,7 @@ export const MISSIONS=[
  mission(1,'Mission 2','Frozen Front',2,30000,['cult','stingfire','poncho','maisto','alx'],[1],'#a5c3d0','Brake on ice with S. Hard landings and explosions crack the platforms. Jump before they break, or drop an enemy through. Parry the bald master’s blue ball with V. Watch the Sling Raider’s tail and burrow marks.'),
  mission(2,'Mission 3','Military Complex',3,65000,['defender','catcher','pa4514','moonshadow','dragon'],[2],'#83a4a6','Shoot the blue generators to disable sentries, cut repairs and weaken the HQ on that front. Move when a red beam locks on. Break Doomtraxx’s shield drones and jump the ground wave.'),
  mission(3,'Mission 4','Volcanic Siege',3,75000,['desert','mk150','pa4514','marrugo','dragon'],[5],'#e18f57','Lava vents warn before erupting. Move clear of the glowing cracks as the ground gives way. Watch Hell Bearer’s jaw, roll through its fire and dodge the dive.'),
- mission(4,'Final Battle','The Last Stronghold',3,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Choose your first target. The upper HQ supplies aircraft, the middle HQ supplies armor and the lower HQ directs artillery. Cut each supply line across all fronts, then face the Samurai at the gate.'),
+ mission(4,'Final Battle','The Last Stronghold',3,75000,['desert','avenger','double','dominator','dragon'],[6],'#c3a5c1','Choose your first target. The upper HQ supplies aircraft, the middle HQ supplies armor and the lower HQ directs artillery. Cut each supply line across all fronts, then face the Samurai again at the gate.'),
 ];
 export const DIFFICULTY={
  recruit:{name:'Recruit',enemy:.55,income:1.35,damage:.35,hitGrace:.3,wave:1.5},

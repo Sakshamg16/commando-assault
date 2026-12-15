@@ -1,8 +1,32 @@
 # Game verification
 
-## Five-front campaign · 14 December 2026
+## Two boss encounters per mission · 15 December 2026
 
-The campaign now has one three-phase encounter per mission. The final assault starts on three roads and ends in a single courtyard. Each boss changes tactics near 68% and 34% health. An attack that has already started can finish before the change.
+Chromium and WebKit both finished all five missions on Regular using the [campaign driver](../scripts/driver.mjs) with seed 42, fixed 60 Hz simulation steps and accelerated rendering. Each mission had exactly two appearances of its signature boss. The commander damaged the boss in each fight and saw all three phases on the return. Neither run needed a checkpoint retry.
+
+| Mission | Opening clash | Final fight | Mission clock |
+| --- | ---: | ---: | ---: |
+| Grassland Front | 12.9 s | 48.2 s | 147 s |
+| Frozen Front | 15.7 s | 80.8 s | 215 s |
+| Military Complex | 14.8 s | 121.0 s | 333 s |
+| Volcanic Siege | 11.2 s | 53.3 s | 257 s |
+| The Last Stronghold | 14.0 s | 62.7 s | 318 s |
+
+Fight times count active combat near the boss. Crossing the outer defenses or a breach on either side starts the first clash. In Missions 1–4, the return depends on the last HQ, its defenses and the commander’s position. The Samurai returns in the courtyard. Destroying every HQ early still leaves both encounters mandatory. The [campaign](../tests/campaign.test.mjs), [roads](../tests/fronts.test.mjs), [rush](../tests/game.test.mjs) and [finale](../tests/finale.test.mjs) tests cover these triggers, lane changes, rewards and retries.
+
+After Mission 1, a fresh tab and a reload in each browser showed Mission 2 available and Mission 3 locked. After Mission 5, reloading restored the same stars. The [save code](../dist/app.js) stores [campaign records](../dist/record.js) in local storage. Retrying uses a separate [in-memory checkpoint](../dist/checkpoints.js).
+
+### Repeatable checks
+
+- `npm run check` validated 66 modules, 21 images and 274 atlas cells. All 258 tests passed with `npm test`.
+- `npm run balance:check` covered 40 runs. Supported clears were 10/10 on Recruit, 8/10 on Regular and 4/10 on Veteran. All five unattended squads and all five solo runs lost.
+- `node scripts/regular-balance.mjs` paired four seeds with and without evasion. With evasion, average health lost rose across missions from 2.02 to 3.51, 4.24, 4.72 and 5.65 bars.
+- `npm run balance:recovery` covered 55 attempts with up to four retries per run. Recruit cleared 15/15, Regular 15/15 and Veteran 22/25. Twelve clears required checkpoint recovery.
+- `npm run balance:bosses` covered 120 isolated final fights. `npm run balance:stars` earned all 15 stars and 12 cosmetics. The Frozen Front replay uses seed 91 for a deathless orb reflection on the revised route.
+
+## Previous campaign · 14 December 2026
+
+This version had one three-phase encounter per mission. The final assault starts on three roads and ends in a single courtyard. Each boss changes tactics near 68% and 34% health. An attack that has already started can finish before the change.
 
 ### Browser playthroughs
 

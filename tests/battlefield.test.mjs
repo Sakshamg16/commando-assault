@@ -65,7 +65,9 @@ test('old terrain details are bounded, cosmetic and reset between attempts',()=>
 test('victory runs the final crash without further combat, score or elapsed time',()=>{
  const g=new Game().start(0);
  g.entities=g.entities.filter(e=>e.type==='base'&&e.team>0);
- const heli=g.spawnBoss(0);
+ g.updateSpawns(0);g.damage(g.missionBoss,1e7,1);
+ g.time+=2;g.updateSpawns(0);
+ const heli=g.missionBoss;
  g.damage(heli,heli.hp,1,'player',{kind:'rocket'});
  g.delayed.push({x:g.player.x,y:g.player.y,at:.31,lane:0,r:200,team:-1,damage:500});
  g.update(1/60);

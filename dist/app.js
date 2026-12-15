@@ -283,7 +283,13 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
   if(event.type==='rare')announce('Rare drop. '+WEAPON_MAP[event.id].name+'. '+event.hint);
   if(event.type==='radio')announce(event.line+' '+event.reward);
   if(event.type==='supplyCut')announce(event.service+' offline across all fronts.');
-  if(event.type==='checkpoint')announce('Checkpoint saved · '+event.label);
+  if(event.type==='checkpoint'){
+   const boss=game.missionBoss;
+   let message='Checkpoint saved · '+event.label;
+   if(game.withdrawal&&game.banner?.bossArrival)message+='. '+game.banner.detail;
+   else if(boss?.hp>0&&!boss.playerContribution)message+='. Hit the boss on front '+(boss.lane+1)+' to let your allies damage it.';
+   announce(message);
+  }
   if(event.type==='strongholdFall'){
    announce('All three headquarters destroyed. Regroup at the gate.');
    fire=false;tap=null;jumpQueued=0;lastDown=-1;renderer.weaponMenu=false;

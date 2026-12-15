@@ -25,7 +25,7 @@ export function portContact(x, y, endX, endY, port) {
 
 export function updateSamurai(game, boss, target, dt) {
  const state=boss.duel;
- if(state.phase===1 && boss.hp<=boss.maxHp*.68){
+ if(!boss.opening && state.phase===1 && boss.hp<=boss.maxHp*.68){
   state.phase=2;
   state.stage='advance';
   state.timer=0;

@@ -2,7 +2,7 @@
 
 The Karato Master brings his hands together. A blue orb flies straight at you. Face it and tap **V** just before it hits to send it back.
 
-Lead Jack or Mary across **five fronts** in this unofficial arcade game inspired by *Commando Assault* on Miniclip. Fight alongside your squad, break through enemy headquarters and take on five bosses that change tactics twice each. Every front has its own march and boss theme.
+Lead Jack or Mary across **five fronts** in this unofficial arcade game inspired by *Commando Assault* on Miniclip. Drive the boss back at your front line, break through the defenses with your squad and face the same boss again in a three-phase showdown. Every front has its own march and boss theme.
 
 | Grassland Front · Armored Helicopter | Frozen Front · Sling Raider |
 | :---: | :---: |
@@ -41,9 +41,14 @@ Open [the game](http://127.0.0.1:4173/) in a desktop browser and choose **Deploy
 ## Break through
 
 - **Stay near your squad.** Green chevrons mark allies who fight harder beside you. Help take down a tower and reach its ruins to raise a green flag. Your next squad can join you there while the route stays clear.
-- **Watch the boss.** A last-second dodge slows time and boosts damage. Break the amber bolt, then aim for the blue core. Use **Pause → Field manual** for counters and streak rewards.
+- **Drive the boss back.** Cross your outer defenses or breach a tower to start the first fight. Empty the gold **Repel** bar to make the boss retreat. Land a hit yourself in each fight before your squad can damage the boss’s health.
+- **Finish the fight.** In Missions 1–4, expect the boss on the road to the last HQ as you close in or break its defenses. In Mission 5 the Samurai returns at the gate after all three HQs fall. You need both the boss and the HQs down to win. Break the amber bolt, then aim for the blue core.
 - **Choose your route.** In the Military Complex, destroy generators to silence sentries. In the Last Stronghold, taking the upper, middle or lower HQ cuts off aircraft, armor or artillery across all three roads.
 
-Earn a star for victory, another for winning without losing a life or retrying a checkpoint, and a third for beating that mission’s challenge. Stars carry over between runs and unlock **12 cosmetic rewards** in the Field Locker. Campaign progress saves in your browser. Checkpoints last until you leave the mission.
+Earn a star for victory, another for winning without losing a life or retrying a checkpoint, and a third for beating that mission’s challenge. Stars carry over between runs and unlock **12 cosmetic rewards** in the Field Locker.
+
+### Saved progress
+
+Winning outside Practice records the clear, stars, high score and next unlocked mission in your browser’s local storage under `commando-assault-v1`. Return with the same browser profile and site address, including the port if playing locally. Clearing site data removes the record. Checkpoints only last for the current attempt and disappear on reload.
 
 [Soundtrack](docs/music-direction.md) · [Playtests](docs/verification.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)

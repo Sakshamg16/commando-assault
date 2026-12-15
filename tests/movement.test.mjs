@@ -7,7 +7,7 @@ function field(){
  const g=new Game(9).start(2);
  g.entities=g.entities.filter(e=>e.type==='base');
  g.player.x=1230;g.player.invulnerable=0;
- g.bossTimer=g.enemyTimer=1e6;
+ g.updateSpawns=()=>{};
  return g;
 }
 

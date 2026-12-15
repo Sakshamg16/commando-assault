@@ -10,6 +10,9 @@ const dt=1/60;
 const tick=(g,n=1,input={})=>{for(let f=0;f<n;f++)g.update(dt,input);};
 const bases=(g,team)=>g.entities.filter(e=>e.type==='base'&&e.team===team);
 function breach(g){
+ // Isolate the hand-off from the siege, including tests with a dead player.
+ g.firstClash={name:'Warlord Samurai',lane:0,active:12,playerShare:1,repelledAt:g.time};
+ g.bossCount=1;
  for(const b of bases(g,-1))g.damage(b,b.maxHp,1);
  tick(g);
 }
@@ -19,11 +22,14 @@ test('any HQ can be the last holdout and no timer can skip the siege',()=>{
  for(const last of [2,0,1]){
   const g=new Game(42).start(4);
   assert.equal(g.mission.lanes,3);assert.equal(g.stage,'stronghold');
+  g.player.x=2100;g.updateSpawns(0);assert.equal(g.missionBoss.bossIndex,6);
+  assert.equal(g.samuraiSpawned,false);
+  g.damage(g.missionBoss,1e7,1);tick(g,76);
   const forts=bases(g,-1);
   assert.equal(forts.length,3);
   for(const b of forts)if(b.lane!==last)g.damage(b,b.hp,1);
-  g.time=620;g.bossTimer=0;tick(g,3);
-  assert.equal(g.stage,'stronghold');assert.equal(g.bossCount,0);
+  g.time=620;tick(g,3);
+  assert.equal(g.stage,'stronghold');assert.equal(g.bossCount,1);
   const lastHQ=forts.find(b=>b.lane===last);
   g.hit(lastHQ,lastHQ.hp,{team:1,shooter:'unit',structure:1,kind:'cannon'});tick(g);
   assert.equal(g.stage,'stronghold');assert.ok(lastHQ.hp>0);
@@ -32,11 +38,11 @@ test('any HQ can be the last holdout and no timer can skip the siege',()=>{
   assert.equal(g.events.filter(e=>e.type==='strongholdFall').length,1);
   finishEntrance(g);
   assert.equal(g.stage,'lastStand');assert.equal(g.phase,'playing');
-  assert.equal(g.missionBoss.bossIndex,6);assert.equal(g.bossCount,1);
+  assert.equal(g.missionBoss.bossIndex,6);assert.equal(g.bossCount,2);
   assert.equal(g.entities.filter(e=>e.elite).length,3);
-  assert.equal(g.events.filter(e=>e.type==='bossArrival').length,1);
+  assert.equal(g.events.filter(e=>e.type==='bossArrival').length,2);
   assert.equal(g.events.filter(e=>e.type==='lastStand').length,1);
-  g.updateSpawns(700);assert.equal(g.bossCount,1);
+  g.updateSpawns(700);assert.equal(g.bossCount,2);
   g.hit(g.missionBoss,1e7,{team:1,shooter:'unit',kind:'cannon'});tick(g);assert.equal(g.phase,'playing');
   g.damage(g.missionBoss,1e7,1);tick(g);assert.equal(g.phase,'victory');
   tick(g,10);assert.equal(g.events.filter(e=>e.type==='victory').length,1);
@@ -79,7 +85,7 @@ test('entrance is pausable and a clean courtyard preserves progress and one esco
  assert.equal(g.lives,1);
  g.start(4);assert.equal(g.stage,'stronghold');assert.equal(g.mission.lanes,3);
  assert.equal(g.arenaLeft,0);assert.equal(g.missionBoss,null);
- g.start(2);assert.equal(g.stage,null);assert.equal(g.bossTimer,92);
+ g.start(2);assert.equal(g.stage,null);assert.equal(g.bossCount,0);assert.equal(g.firstClash,null);
 });
 
 test('the locked blue crescent passes through escorts and can be jumped',()=>{

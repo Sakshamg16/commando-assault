@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../dist/simulation.js';
+import {outerLine} from '../dist/campaign.js';
 import {MISSIONS} from '../dist/data.js';
 import {PATROLS,sendPatrol} from '../dist/patrol.js';
 import {advanceStride,stridePose} from '../dist/stride.js';
@@ -52,27 +53,42 @@ test('each patrol commits to the directions it warned about even if the player d
  }
 });
 
-test('finishing the last HQ early shortens the countdown without delaying a nearer boss',()=>{
- for(const timer of [120,2]){
-  const g=new Game().start(0);
-  g.entities=g.entities.filter(e=>e.team>0);
-  g.banner=null;g.bossTimer=timer;
-  g.update(dt,{});
-  assert.equal(g.banner.bossCountdown,true);
-  assert.ok(g.bossTimer<=Math.min(timer,6));
-  for(let i=0;i<Math.min(timer,6)*60+2&&!g.missionBoss;i++)g.update(dt,{});
-  assert.equal(g.missionBoss.bossIndex,g.mission.bosses[0]);
-  assert.equal(g.phase,'playing');
-  g.missionBoss.hp=0;g.update(dt,{});
-  assert.equal(g.phase,'victory');
+test('the return follows the last surviving HQ and the state of its defenses',()=>{
+ for(const {id,lanes} of MISSIONS.slice(0,4))for(let lane=0;lane<lanes;lane++){
+  for(const trigger of ['damaged','approach','breach']){
+   const g=new Game().start(id);
+   g.player.x=2100;g.updateSpawns(0);g.damage(g.missionBoss,1e6,1);
+   const bases=g.entities.filter(e=>e.type==='base'&&e.team<0);
+   const last=bases.find(e=>e.lane===lane);
+   g.time+=600;g.player.lane=lane;g.updateSpawns(0);assert.equal(g.missionBoss,null);
+   if(lanes>1){
+    g.player.x=last.x-300;g.updateSpawns(0);assert.equal(g.missionBoss,null);
+    for(const b of bases)if(b!==last)g.damage(b,b.hp,1);
+    g.player.lane=(lane+1)%lanes;g.updateSpawns(0);assert.equal(g.missionBoss,null);
+    g.player.lane=lane;
+   }
+   g.player.x=outerLine(g,lane)-750;
+   g.updateSpawns(0);assert.equal(g.missionBoss,null);
+   if(trigger==='damaged')g.damage(last,1,1);
+   if(trigger==='approach')g.player.x=last.x-last.range-260;
+   if(trigger==='breach'){
+    const defenses=g.entities.filter(e=>e.team<0&&e.type==='turret'&&e.lane===lane);
+    for(const t of defenses.slice(1))g.damage(t,t.hp,1);
+   }
+   g.updateSpawns(0);
+   assert.equal(g.missionBoss.lane,lane);assert.equal(g.missionBoss.opening,false);
+   assert.equal(g.bossCount,2);assert.ok(last.hp>0);
+  }
  }
 });
 
 test('a defeated boss stays down and simultaneous HQ losses give one result',()=>{
  const g=new Game().start(2);
- g.bossTimer=0;g.updateSpawns(dt);g.missionBoss.hp=0;
+ g.player.x=2100;g.updateSpawns(0);g.damage(g.missionBoss,1e7,1);
+ for(const b of g.entities.filter(e=>e.type==='base'&&e.team<0))g.damage(b,b.lane?b.hp:1,1);
+ g.time+=2;g.updateSpawns(dt);g.damage(g.missionBoss,1e7,1);
  for(let i=0;i<4;i++){
-  g.bossTimer=0;g.updateSpawns(dt);assert.equal(g.bossCount,1);
+  g.updateSpawns(dt);assert.equal(g.bossCount,2);
  }
  for(const e of g.entities)if(e.type==='base')e.hp=0;
  g.update(dt,{});

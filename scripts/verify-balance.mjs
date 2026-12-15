@@ -40,6 +40,9 @@ for (const r of results) {
     assert.equal(r.phase, 'defeat', label + ' did not need reinforcements');
   } else if (r.phase === 'victory') {
     assert.equal(r.enemyHQ, 0);
+    assert.equal(r.bossCount,2,label+' must encounter the boss twice');
+    assert.ok(r.firstClash?.playerShare>0 && r.firstClash.active>0 &&
+      r.firstClash.name===r.bossFight?.name,label+' skipped its opening clash');
     assert.ok(r.bossFight?.defeated && r.bossFight.seconds>0, label + " skipped its signature boss");
     assert.ok(r.platesBroken>0&&r.hqShares.some(share=>share>0),label+' never breached an objective');
     assert.ok(r.bossFight.playerShare>.4,label+' left its boss to the army');

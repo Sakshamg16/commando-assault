@@ -190,15 +190,15 @@ export function encounterLabel(r,e,prompt){
  c.save();
  c.fillStyle='#101619ec';c.fillRect(x,y,w,46);
  c.fillStyle=color;c.fillRect(x,y,3,46);
- const name=e.name.toUpperCase(),cue=roman[b.phase-1]+'   /   '+label;
+ const name=e.name.toUpperCase(),cue=(e.opening?'REPEL':roman[b.phase-1])+'   /   '+label;
  r.text(name,x+13,y+21,16,'#f2ead8','left',800);
  const space=w-39-c.measureText(name).width;
  c.font='800 14px "Barlow Condensed",Arial,sans-serif';
  c.textAlign='right';c.fillStyle=color;c.fillText(cue,x+w-12,y+21,space);
  c.fillStyle='#4c3834';c.fillRect(x+13,y+29,w-25,7);
- c.fillStyle='#ee7856';c.fillRect(x+13,y+29,(w-25)*unit(e.hp/e.maxHp),7);
+ c.fillStyle=e.opening?'#f4c464':'#ee7856';c.fillRect(x+13,y+29,(w-25)*unit(e.hp/e.maxHp),7);
  c.fillStyle='#101619';
- for(const threshold of [.34,.68])c.fillRect(x+12+(w-25)*threshold,y+28,3,9);
+ if(!e.opening)for(const threshold of [.34,.68])c.fillRect(x+12+(w-25)*threshold,y+28,3,9);
  if(charge!=null){c.fillStyle=color;c.fillRect(x,y+43,w*charge,3);}
  c.restore();
 }

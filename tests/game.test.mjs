@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LINES} from '../dist/campaign.js';
+import {LINES,contactLine} from '../dist/campaign.js';
 import {SQUADS,TEAM_HEALTH} from '../dist/squads.js';
 import {Game,segmentHit,hitBox} from '../dist/simulation.js';
 import {MISSIONS,UNITS,WEAPONS,WEAPON_MAP,VIEW,WORLD_WIDTH,ENEMIES,LANE_HEIGHT,BOSSES,DIFFICULTY} from '../dist/data.js';
@@ -52,22 +52,33 @@ test('swept collision catches fast bullets without tunneling',()=>{assert.ok(seg
 test('all weapons have distinct usable data, consume ammo and damage a hostile target',()=>{assert.equal(WEAPONS.length,24);for(const w of WEAPONS){const g=new Game().start();g.entities=[];g.loadout=['knife',w.id];g.weaponSlot=1;g.ammo[w.id]=w.ammo;const target=g.spawnUnit(7,-1,0,g.player.x+(w.range&&w.range<150?48:180));target.speed=0;target.range=0;target.hp=target.maxHp=100000;g.player.aim=Math.atan2(target.y-43-(g.player.y-43),target.x-g.player.x);g.firePlayer();for(let i=0;i<90;i++)g.updateBullets(1/60);assert.ok(target.hp<100000,`${w.id} should deal damage`);if(Number.isFinite(w.ammo))assert.equal(g.ammo[w.id],w.ammo-1);}});
 test('friendly fire is ignored; hostile damage and respawn consume a life',()=>{const g=new Game().start();const p=g.player;p.invulnerable=0;const hp=p.hp;g.damage(p,40,1);assert.equal(p.hp,hp);g.damage(p,hp+1,-1);assert.equal(g.lives,2);assert.equal(p.alive,false);step(g,155);assert.equal(p.alive,true);assert.equal(p.hp,p.maxHp);});
 test('ammo and health supplies apply; special weapons replace a non-default slot',()=>{const g=new Game().start();g.player.hp=100;g.ammo[g.weapon.id]=0;g.pickups=[{x:g.player.x,y:g.player.y-24,type:'ammo',life:2}];g.updatePickups(1/60);assert.equal(g.ammo[g.weapon.id],g.weapon.ammo);g.pickups=[{x:g.player.x,y:g.player.y-24,type:'health',life:2}];g.updatePickups(1/60);assert.ok(g.player.hp>100);g.weaponSlot=0;g.pickups=[{x:g.player.x,y:g.player.y-24,type:'weapon',weapon:'terminator',life:2}];g.updatePickups(1/60);assert.equal(g.weapon.id,'terminator');assert.equal(g.loadout[0],'knife');assert.equal(g.ammo.terminator,750);});
-test('victory requires all enemy HQs and the mission signature boss, even after an early siege',()=>{
- const opening=[];
- for(let i=0;i<MISSIONS.length;i++){
-  const g=new Game().start(i);
+test('even an immediate HQ rush requires both appearances of the same signature boss',()=>{
+ const names=new Set();
+ for(const {id} of MISSIONS){
+  const g=new Game().start(id);
   for(const base of g.entities.filter(e=>e.type==='base'&&e.team<0))base.hp=0;
-  step(g,1);assert.equal(g.phase,'playing');assert.equal(g.missionBoss,null);
-  if(i===4){
+  step(g,1);assert.equal(g.phase,'playing');
+  const first=g.missionBoss;
+  assert.ok(first.opening);names.add(first.name);
+  const {money,score,rewardKills,weaponDrops}=g;
+  for(const shooter of ['unit','turret','base'])assert.equal(g.damage(first,1e7,1,shooter),0);
+  g.damage(first,first.hp,1);
+  assert.equal(g.missionBoss,null);assert.equal(first.death,undefined);
+  assert.deepEqual([g.money,g.score,g.rewardKills,g.weaponDrops],[money,score,rewardKills,weaponDrops]);
+  assert.ok(g.withdrawal);assert.equal(g.events.filter(e=>e.type==='bossRetreat').length,1);
+  step(g,76);
+  if(id===4){
    assert.equal(g.stage,'entrance');step(g,260);assert.equal(g.stage,'lastStand');
-  }else{
-   g.banner=null;step(g,1);assert.ok(g.banner.bossCountdown);assert.match(g.banner.detail,/ 6s$/);
-   g.bossTimer=0;step(g,1);
   }
-  assert.equal(g.phase,'playing');
-  opening.push(g.missionBoss.name);g.missionBoss.hp=0;step(g,1);assert.equal(g.phase,'victory');
+  const last=g.missionBoss;
+  assert.equal(g.phase,'playing');assert.equal(g.bossCount,2);
+  assert.equal(last.name,first.name);assert.notEqual(last.id,first.id);
+  assert.ok(!last.opening&&last.maxHp>first.maxHp);
+  assert.equal(g.damage(last,1e7,1,'unit'),0);
+  g.damage(last,last.hp,1);step(g,3);
+  assert.equal(g.phase,'victory');assert.equal(g.events.filter(e=>e.type==='victory').length,1);
  }
- assert.equal(new Set(opening).size,5);
+ assert.equal(names.size,5);
 });
 test('pause freezes simulation and mission restart resets transient state',()=>{const g=new Game().start();step(g,10);const time=g.time;g.setPause();step(g,50,{right:true});assert.equal(g.time,time);g.start(3);assert.equal(g.mission.id,3);assert.equal(g.time,0);assert.equal(g.money,75000);assert.equal(g.lives,3);});
 
@@ -576,23 +587,20 @@ test('enemy tanks carry area weapons that explode on ground impact and damage ne
  }
 });
 
-test('each campaign mission announces one full-sized boss on its occupied front',()=>{
+test('crossing the friendly battery triggers one full-sized opening clash on any road, independent of time',()=>{
  for(const mission of MISSIONS)for(const difficulty of Object.keys(DIFFICULTY)){
-  const g=new Game().start(mission.id,difficulty);g.entities=g.entities.filter(e=>e.type==='base');g.enemyTimer=9999;
-  if(mission.id===4){
-   g.updateSpawns(500);assert.equal(g.bossCount,0);assert.equal(g.bossTimer,null);
-   continue;
-  }
-  g.player.lane=mission.lanes-1;
-  g.updateSpawns(g.bossTimer-.1);assert.equal(g.bossCount,0);
-  g.updateSpawns(.11);const boss=g.missionBoss;
-  assert.equal(boss.lane,g.player.lane);
-  assert.equal(boss.w,BOSSES[boss.bossIndex].w*1.5);assert.equal(boss.h,BOSSES[boss.bossIndex].h*1.5);
-  assert.ok(g.events.some(e=>e.type==='bossArrival'&&e.lane===boss.lane));
-  assert.equal(boss.bossIndex,mission.bosses[0]);assert.equal(g.bossTimer,null);
-  for(const active of [true,false]){
-   if(!active)g.damage(boss,boss.hp,1);
+  for(let lane=0;lane<mission.lanes;lane++){
+   const g=new Game().start(mission.id,difficulty);g.enemyTimer=9999;
+   g.player.lane=lane;g.player.x=contactLine(g,lane)-1;
+   g.time=1000;g.updateSpawns(500);assert.equal(g.bossCount,0);
+   g.player.x++;g.updateSpawns(0);const boss=g.missionBoss;
+   assert.equal(boss.lane,lane);assert.equal(boss.bossIndex,mission.bosses[0]);
+   assert.equal(boss.w,BOSSES[boss.bossIndex].w*1.5);assert.equal(boss.h,BOSSES[boss.bossIndex].h*1.5);
+   assert.ok(g.events.some(e=>e.type==='bossArrival'&&e.lane===lane&&e.opening));
+   g.player.lane=(lane+1)%mission.lanes;
    g.updateSpawns(900);assert.equal(g.bossCount,1);
+   g.damage(boss,boss.hp,1);g.time+=900;g.updateSpawns(900);
+   assert.equal(g.bossCount,1);assert.equal(g.missionBoss,null);
   }
  }
 });
@@ -635,7 +643,7 @@ test('the boss arrival alarm is distinct from ordinary warnings and respects mut
 });
 
 test('waiting and unassisted battles cannot create spendable money or supply rewards',()=>{
- const g=new Game().start(2);g.enemyTimer=g.bossTimer=9999;g.entities=g.entities.filter(e=>e.type==='base');g.pickups=[];
+ const g=new Game().start(2);g.updateSpawns=()=>{};g.entities=g.entities.filter(e=>e.type==='base');g.pickups=[];
  const funds=g.money,target=g.spawnUnit(6,-1,0,1600);g.damage(target,target.hp,1,'unit');
  step(g,900);assert.equal(g.money,funds);assert.equal(g.stats.earned,0);assert.equal(g.score,0);assert.equal(g.pickups.length,0);
  const assisted=g.spawnUnit(6,-1,0,1600);g.damage(assisted,1,1,'player');assert.equal(g.money,funds);g.damage(assisted,assisted.hp,1,'unit');

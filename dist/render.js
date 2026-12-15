@@ -18,7 +18,7 @@ import {drawCounter} from './counter-art.js';
 import {drawFighter} from './fighter-art.js';
 import {drawGather,drawEnergyBall,drawEnergyBreak} from './energy-art.js';
 import {drawPatrol,drawPatrolShot,drawHornetPod} from './patrol-art.js';
-import {drawBossPattern,drawBossHinge,drawMaskCharge} from './boss-art.js';
+import {drawBossPattern,drawBossHinge,drawMaskCharge,drawWithdrawal} from './boss-art.js';
 import {drawHelicopter} from './helicopter-art.js';
 import {drawSpecialist,drawDevice} from './specialist-art.js';
 import {samuraiPort,samuraiPattern} from './samurai.js';
@@ -73,6 +73,7 @@ export class Renderer {
    this.entity(g,e,spotters.has(e.id));
    if(e.blackoutUntil)blackout(c,e,g,this.reducedMotion);
   }
+  if(g.withdrawal)drawWithdrawal(this,g);
   for(const item of g.pickups)if(visible(item.x,item.y,70))this.pickup(g,item);
   for(const d of g.devices)if(d.kind!=='fire')drawDevice(c,g,d);
   for(const b of g.bullets)if(b.kind!=='spiritBall'&&b.shooter!=='boss'&&visible(b.x,b.y,150))this.bullet(b);
@@ -143,9 +144,10 @@ export class Renderer {
    c.fillStyle='#ee9458';c.fillRect(302,VIEW.top+6,420,2);
    this.text(g.banner.text,512,VIEW.top+29,20,'#ffd18f','center',800);
    this.text(g.banner.detail,512,VIEW.top+47,13,'#ffecc6','center');c.restore();
-  }else if(g.banner?.bossCountdown){
+  }else if(!g.banner&&g.player.alive&&boss?.hp>0&&g.stage!=='entrance'&&!showEncounter(g,boss)){
+   const where=boss.lane!==g.player.lane?'FRONT '+(boss.lane+1):boss.x<g.player.x?'← LEFT':'RIGHT →';
    c.fillStyle='#152017dc';c.fillRect(306,VIEW.top+8,412,29);
-   this.text(g.banner.detail,512,VIEW.top+28,15,'#f4d579','center');
+   this.text(`${boss.opening?'DRIVE BACK':'DEFEAT'} ${boss.name.toUpperCase()}  ·  ${where}`,512,VIEW.top+28,14,'#f4d579','center');
   }else if(g.banner&&g.time>3){
    if(!bar){
     c.save();c.globalAlpha=clamp(g.banner.t*2,0,1);

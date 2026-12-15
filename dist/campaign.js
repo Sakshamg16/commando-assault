@@ -66,6 +66,8 @@ export function sendColumn(g,bases){
 }
 
 export function objectiveFell(g,e){
+ // Defending at home also progresses if the enemy breaches a battery.
+ if(e.type==='turret'&&e.team>0)g.lineBroken=true;
  if(e.team>=0)return;
  if(e.type==='turret'){
   g.captured++;
@@ -76,21 +78,59 @@ export function objectiveFell(g,e){
  if(e.type==='boss')markCheckpoint(g,e.name+' defeated');
 }
 
+// The outermost friendly battery marks the start of contested ground.
+// Capturing an objective also counts, so long-range play cannot skip it.
+export function contactLine(g,lane){
+ return WORLD_WIDTH-outerLine(g,lane)+110;
+}
+function onFinalApproach(g,bases){
+ if(!bases.length)return true;
+ if(bases.length!==1)return false;
+ const last=bases[0],p=g.player;
+ if(last.lane!==p.lane)return false;
+ const towers=g.entities.filter(e=>e.type==='turret'&&e.team<0&&e.lane===last.lane&&e.hp>0);
+ return last.hp<last.maxHp||p.x>=last.x-last.range-260||
+  (towers.length<=1&&p.x>=outerLine(g,p.lane)-750);
+}
+
 export function updateBossArrival(g,bases){
- if(g.stage||g.missionBoss)return;
- // The first defense breach brings the fight forward. The clock is only a
- // fallback for a stalled push. A cleared map never leaves a long wait.
- if(!bases.length)g.bossTimer=Math.min(g.bossTimer,6);
- else if(g.captured>=1)g.bossTimer=Math.min(g.bossTimer,7);
- if(g.bossTimer>0)return;
- const front=bases.find(b=>b.lane===g.player.lane)??bases[0];
- const boss=g.spawnBoss(g.mission.bosses[0],front?.lane??g.player.lane);
- // Enter by the outer line, away from the barrage around a live HQ.
- const entry=outerLine(g,boss.lane)-280;
- boss.x=Math.max(entry,Math.min(WORLD_WIDTH-1230,g.player.x+510));
- if(Math.abs(boss.x-g.player.x)<350)boss.x=g.player.x-465;
- if(!boss.flight)boss.facing=g.player.x>=boss.x?1:-1;
- boss.y=g.ground(boss.x,boss.lane)-(boss.air?130:0);
- g.bossTimer=null;
- markCheckpoint(g,boss.name+' approaching');
+ const p=g.player;
+ if(!p.alive||g.missionBoss||g.withdrawal||g.stage==='entrance'||g.stage==='lastStand')return;
+ if(!g.entities.some(e=>e.type==='base'&&e.team>0&&e.hp>0))return;
+ const opening=!g.firstClash;
+ if(opening){
+  if(p.x<contactLine(g,p.lane)&&!g.captured&&!g.lineBroken&&
+    bases.length===g.mission.lanes&&bases.every(b=>b.hp===b.maxHp))return;
+ }else if(g.stage==='stronghold'||!onFinalApproach(g,bases))return;
+
+ const boss=g.spawnBoss(g.mission.bosses[0],p.lane,opening);
+ // Leave room for the warning even if the commander rushes the HQ.
+ boss.x=p.x+510<=WORLD_WIDTH-195?p.x+510:p.x-465;
+ if(!boss.flight)boss.facing=p.x>=boss.x?1:-1;
+ boss.y=g.ground(boss.x,p.lane)-(boss.air?130:0);
+ // Grassland has just one road. The intact HQ sends its reserve tank
+ // with the returning helicopter, leaving the opening clash one-on-one.
+ const hq=bases[0];
+ if(!opening&&g.mission.id===0&&hq&&hq.x-p.x>500&&enemyCount(g,p.lane)<frontLimit(g)){
+  g.spawnUnit(6,-1,p.lane,hq.x-225);
+ }
+ markCheckpoint(g,boss.name+(opening?' · first clash':' · final battle'));
+}
+
+export const RETREAT_SECONDS=1.25;
+export function repelBoss(g,e){
+ // Keep the opening fight out of the death, loot and streak systems.
+ // Only a detached pose remains on screen as the boss leaves the road.
+ g.firstClash={name:e.name,lane:e.lane,active:e.encounter.active,
+  playerShare:(e.playerContribution||0)/e.maxHp,repelledAt:g.time};
+ e.departed=true;
+ g.missionBoss=null;
+ g.withdrawal={pose:{...e,hp:1,submerged:true,flash:0,recoil:0,attack:null,counter:null},
+  start:g.time,dir:e.x>=g.player.x?1:-1};
+ const hasHQ=g.entities.some(b=>b.type==='base'&&b.team<0&&b.hp>0);
+ const detail=g.stage==='stronghold'?'HE WILL RETURN AT THE GATE':
+  hasHQ?'IT WILL RETURN AT THE LAST HQ':'HOLD YOUR GROUND FOR THE FINAL BATTLE';
+ g.banner={bossArrival:true,text:e.name.toUpperCase()+' RETREATS',detail,t:3};
+ g.emit('bossRetreat',{boss:e.bossIndex,lane:e.lane});
+ markCheckpoint(g,e.name+' driven back');
 }

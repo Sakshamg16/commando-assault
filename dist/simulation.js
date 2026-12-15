@@ -10,7 +10,7 @@ import {newEncounter,updateEncounter,bossImpact,droneCover,updateDrone} from './
 import {sapperPack,punish,parry,counter} from './counters.js';
 import {focusDamage,motionClock,nearMiss,rollSpeed,rollThrough,startMotion} from './movement.js';
 import {plateFor,plateDamage,weakPoint} from './armor.js';
-import {buildLine,outerLine,sendColumn,frontLimit,enemyCount,objectiveFell,updateBossArrival} from './campaign.js';
+import {buildLine,outerLine,sendColumn,frontLimit,enemyCount,objectiveFell,updateBossArrival,repelBoss,RETREAT_SECONDS} from './campaign.js';
 import {saveCheckpoint} from './checkpoints.js';
 import {preview,forwardPost,musterPoint,solidApproach,SQUAD_SPACING,TEAM_HEALTH,inCommand,breakFormation} from './squads.js';
 import {strongholdFalls,updateEntrance} from './finale.js';
@@ -84,7 +84,10 @@ export class Game {
  cosmeticRandom(){this.effectSeed=(Math.imul(1664525,this.effectSeed)+1013904223)>>>0;return this.effectSeed/4294967296;}
  ground(x,lane=0){const y=800-lane*LANE_HEIGHT+groundShift(this,x,lane);if(this.mission.id===0)return y-48*Math.sin(clamp((x-600)/(WORLD_WIDTH-1200),0,1)*Math.PI*2)-28*Math.sin(x/450);if(this.mission.id===4)return y-22*Math.sin(x/420);return y;}
  start(index=0,difficulty='regular',character=0){
-  this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.bossTimer=[76,86,92,98,null][this.mission.id];this.bossCount=0;this.wave=0;this.rewardKills=0;this.weaponDrops=0;this.missionBoss=null;this.breachReady=false;this.breachUntil=0;this.samuraiSpawned=false;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
+  this.mission=MISSIONS[clamp(index,0,4)];this.difficulty=DIFFICULTY[difficulty]||DIFFICULTY.regular;this.character=character;this.phase='playing';this.reason=null;this.time=0;this.nextId=1;this.entities=[];this.bullets=[];this.particles=[];this.pickups=[];this.texts=[];this.events=[];this.money=this.mission.money;this.score=0;this.lives=3;this.selectedUnit=-1;this.deployCooldown=0;this.enemyTimer=3;this.wave=0;this.rewardKills=0;this.weaponDrops=0;
+  this.lineBroken=false;this.firstClash=null;this.withdrawal=null;
+  this.bossCount=0;this.missionBoss=null;this.samuraiSpawned=false;
+  this.breachReady=false;this.breachUntil=0;this.respawnTimer=0;this.screenShake=0;this.banner={text:'MISSION START',detail:this.mission.setting,t:3};this.stats={kills:0,deployments:0,unitsDeployed:0,earned:0,damage:0,playerDamage:0,armyDamage:0,defenseDamage:0,offFrontAlliedDamage:0,weaponsCollected:0};
   this.challengeNotice=null;
   this.lastImpact={};this.triggers={};this.lootSeed=this.seed;this.discardHeld=false;this.discovery=null;
   this.stats.rareDrops=0;this.stats.specialShots=0;this.stats.discards=0;
@@ -97,8 +100,7 @@ export class Game {
   this.stage=this.mission.id===4?'stronghold':null;
   this.stageTime=0;this.arenaLeft=0;
   if(this.stage){
-   this.bossTimer=null;
-   this.banner={text:'I   /   THE STRONGHOLD',detail:'DESTROY THREE HEADQUARTERS TO REACH THE SAMURAI',t:3};
+   this.banner={text:'I   /   THE STRONGHOLD',detail:'DRIVE BACK THE SAMURAI AND DESTROY THREE HQs',t:3};
   }
   setupFront(this);
   this.devices=[];this.nextSpecialSignal=Array(this.mission.lanes).fill(0);this.reserveTimer=0;
@@ -174,18 +176,28 @@ export class Game {
   this.entities.push(e);return e;
  }
  spawnEnemyVariant(index,lane=0,x=WORLD_WIDTH-200){if(!variantAllowed(this,index))return null;const u=ENEMIES[index];const e={...u,id:this.nextId++,type:'unit',sprite:-2,team:-1,x,y:this.ground(x,lane)-(u.air?u.airHeight:0),lane,hp:u.hp*this.difficulty.enemy*this.threat.hp,maxHp:u.hp*this.difficulty.enemy*this.threat.hp,damage:Math.round(u.damage*this.threat.damage*1.18),cooldown:.5,facing:-1,frame:0,flash:0,vx:0,crouch:u.role==='raider',mineCooldown:.5};this.entities.push(e);return e;}
- spawnBoss(index,lane=0){
+ spawnBoss(index,lane=0,opening=false){
   const b=BOSSES[index];
-  const hp=Math.round(b.hp*this.difficulty.enemy*this.threat.bossHP);
-  const e={...b,id:this.nextId++,type:'boss',enteredAt:this.time,bossIndex:index,w:b.w*1.5,h:b.h*1.5,damage:Math.round(b.damage*this.threat.bossDamage),team:-1,x:WORLD_WIDTH-360,y:this.ground(WORLD_WIDTH-360,lane)-(b.air?130:0),lane,hp,maxHp:hp,cooldown:1.8,facing:-1,frame:0,flash:0,vx:0,unitIndex:-1};this.entities.push(e);this.bossCount++;
+  const full=b.hp*this.difficulty.enemy*this.threat.bossHP;
+  // The first bar measures the resolve to hold this position. Only the
+  // return has a full health bar and three attack phases.
+  const resolve=[.08,.09,.16,.15,.15][this.mission.id];
+  const hp=Math.round(full*(opening?resolve:1));
+  const e={...b,id:this.nextId++,type:'boss',opening,enteredAt:this.time,bossIndex:index,w:b.w*1.5,h:b.h*1.5,damage:Math.round(b.damage*this.threat.bossDamage),team:-1,x:WORLD_WIDTH-360,y:this.ground(WORLD_WIDTH-360,lane)-(b.air?130:0),lane,hp,maxHp:hp,cooldown:1.8,facing:-1,frame:0,flash:0,vx:0,unitIndex:-1};this.entities.push(e);this.bossCount++;
+  if(opening)e.damage=Math.round(e.damage*.78);
   if(b.id==='helicopter'){e.flight=crewFlight();e.cooldown=.68;}
   startBossPattern(e,b.id);
   e.plating=plateFor(e);e.encounter=newEncounter(e);
   if(!this.missionBoss&&index===this.mission.bosses[0]){this.missionBoss=e;e.arrivedAt=this.time;}
   if(index===6){
-   this.samuraiSpawned=true;
+   this.samuraiSpawned=!opening;
    e.duel={stage:'advance',phase:1,timer:.35,bearing:Math.PI,shot:0,completed:[0,0],arrival:this.time};
-  }this.banner={bossArrival:true,text:b.name.toUpperCase(),detail:`ENEMY BOSS INBOUND · FRONT ${lane+1}`,t:3};this.emit('bossArrival',{lane,boss:index,entrance:this.stage==='entrance'});return e;}
+  }
+  const objective=opening?'DRIVE BACK':'FINAL BATTLE';
+  this.banner={bossArrival:true,text:b.name.toUpperCase(),detail:`${objective} · FRONT ${lane+1} · LAND THE FIRST HIT`,t:3};
+  this.emit('bossArrival',{lane,boss:index,opening,entrance:this.stage==='entrance'});
+  return e;
+ }
  switchWeapon(delta){
   for(let n=1;n<=INVENTORY_SIZE;n++){
    const slot=(this.weaponSlot+delta*n+INVENTORY_SIZE*2)%INVENTORY_SIZE;
@@ -221,12 +233,9 @@ export class Game {
   this.updateBullets(dt);updateDevices(this,dt);this.updatePickups(dt);this.updateDeaths(dt);this.updateEffects(dt);
   if(this.phase!=='playing')return;
   const enemyBases=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
-  if(!this.stage&&!enemyBases.length&&!this.missionBoss&&(!this.banner||this.banner.bossCountdown)){
-   this.banner={bossCountdown:true,detail:`${BOSSES[this.mission.bosses[0]].name.toUpperCase()} INBOUND · ${Math.ceil(this.bossTimer)}s`,t:1};
-  }
   if(!this.entities.some(e=>e.type==='base'&&e.team>0&&e.hp>0)){this.phase='defeat';this.reason='Your headquarters have fallen.';this.emit('defeat');}
-  else if(this.stage==='stronghold'&&!enemyBases.length&&this.player.alive)strongholdFalls(this);
-  else if(!enemyBases.length&&this.missionBoss?.hp<=0&&this.lives>0){
+  else if(this.stage==='stronghold'&&!enemyBases.length&&this.player.alive&&this.firstClash&&!this.withdrawal)strongholdFalls(this);
+  else if(!enemyBases.length&&this.firstClash&&this.missionBoss?.hp<=0&&this.lives>0){
    this.phase='victory';this.completionTime=this.time;this.emit('victory');
    this.bullets=[];this.delayed=this.delayed.filter(d=>!d.damage);
    this.checkpointNotice=null;this.banner=null;
@@ -602,7 +611,7 @@ export class Game {
  updateSpawns(dt){
   if(this.arenaLeft||this.stage==='entrance')return;
   this.enemyTimer-=dt;
-  if(this.bossTimer!=null&&!this.missionBoss)this.bossTimer-=dt;
+  if(this.withdrawal&&this.time-this.withdrawal.start>=RETREAT_SECONDS)this.withdrawal=null;
   const surviving=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
   // While the commander engages, reinforcements maintain the other lanes.
   // Existing enemies and active defenses on the boss front keep fighting.
@@ -1050,6 +1059,8 @@ export class Game {
    e.cinderUntil=this.time+1.5;
    this.delayed.push({x:e.x,y:this.ground(e.x,e.lane),at:this.time+.92,lane:e.lane,r:72,damage:impact.damage*.68,team});
   }
+  // Allies can break plates, but the commander must engage each boss.
+  if(e===this.missionBoss&&!e.playerContribution&&(team!==1||shooter!=='player'))return 0;
   const dealt=Math.min(e.hp,amount);e.hp-=dealt;e.hurt=.14;e.interrupted=1.3;
   flinch(this,e,impact.knockX??impact.vx,Math.min(1,.45+dealt/e.maxHp*1.6));
   if(e.type==='player'){const dir=Math.sign(impact.knockX??impact.vx??-e.facing)||-e.facing;e.hitReaction={age:0,dir,x:clamp(impact.x??e.x,e.x-e.w*.5,e.x+e.w*.5),y:clamp(impact.y??e.y-e.h*.58,e.y-e.h,e.y-4),kind:impact.kind||'rifle'};e.hurt=.2;e.invulnerable=this.difficulty.hitGrace;this.emit('hurt');this.screenShake=Math.max(this.screenShake,1.8);}
@@ -1066,6 +1077,7 @@ export class Game {
     if(e.lane!==this.player.lane)this.stats.offFrontAlliedDamage+=dealt;
    }
   }
+  if(e.hp<=0&&e.opening){repelBoss(this,e);return dealt;}
   if(e.hp<=0){e.deadAt=this.time;e.attack=null;e.healing=null;e.planting=null;e.guard=false;e.death=beginDeath(e,{...impact,team},this.cosmeticRandom());
    if(e.death.family==='structure')storeWreck(this,e);
    const infantry=e.type==='player'||e.type==='unit'&&(e.sprite<0||e.unitIndex===3);this.spark(e.x,e.y-e.h*.45,infantry?'#e4b087':'#f8c15a',infantry?12:26);
@@ -1167,5 +1179,5 @@ export class Game {
    if((p.casing||p.spriteName)&&p.y>=this.ground(p.x,p.lane)){p.y=this.ground(p.x,p.lane);p.vy=-Math.abs(p.vy)*.28;p.vx*=.7;p.spin*=.6;}}
   this.particles=this.particles.filter(p=>p.life>0).slice(-420);for(const t of this.texts){t.life-=dt;t.y-=22*dt;}this.texts=this.texts.filter(t=>t.life>0);
  }
- snapshot(){return {phase:this.phase,mission:this.mission.id,stage:this.stage,fronts:this.mission.lanes,time:Math.round((this.completionTime??this.time)*10)/10,money:Math.floor(this.money||0),player:{x:Math.round(this.player?.x||0),y:Math.round(this.player?.y||0),hp:Math.round(this.player?.hp||0),lane:this.player?.lane,weapon:this.weapon?.name},alliedHQ:this.entities.filter(e=>e.type==='base'&&e.team>0&&e.hp>0).length,enemyHQ:this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0).length,allies:this.entities.filter(e=>e.type==='unit'&&e.team>0&&e.hp>0).length,enemies:this.entities.filter(e=>e.team<0&&e.hp>0).length,loadout:(this.loadout||[]).map(id=>id?WEAPON_MAP[id].name:null),wave:this.wave,reinforcements:this.deploymentPreview(),...this.stats};}
+ snapshot(){return {phase:this.phase,mission:this.mission.id,stage:this.stage,fronts:this.mission.lanes,bossCount:this.bossCount,firstClash:this.firstClash,time:Math.round((this.completionTime??this.time)*10)/10,money:Math.floor(this.money||0),player:{x:Math.round(this.player?.x||0),y:Math.round(this.player?.y||0),hp:Math.round(this.player?.hp||0),lane:this.player?.lane,weapon:this.weapon?.name},alliedHQ:this.entities.filter(e=>e.type==='base'&&e.team>0&&e.hp>0).length,enemyHQ:this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0).length,allies:this.entities.filter(e=>e.type==='unit'&&e.team>0&&e.hp>0).length,enemies:this.entities.filter(e=>e.team<0&&e.hp>0).length,loadout:(this.loadout||[]).map(id=>id?WEAPON_MAP[id].name:null),wave:this.wave,reinforcements:this.deploymentPreview(),...this.stats};}
 }
