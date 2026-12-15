@@ -29,7 +29,7 @@ Open [the game](http://127.0.0.1:4173/) in a desktop browser and choose **Deploy
 
 ## How to play
 
-Protect your headquarters (HQ) and destroy every enemy HQ. Drive the boss back in the first fight, then defeat it when it returns.
+**Losing even one allied HQ ends the mission.** Destroy every enemy HQ, drive the boss back in the first fight and defeat it when it returns.
 
 | Action | Controls |
 | --- | --- |

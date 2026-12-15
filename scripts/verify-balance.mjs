@@ -53,7 +53,7 @@ for (const r of results) {
       assert.ok(r.duel?.secondsToDefeat>0 && r.duel.completedSweeps.every(count=>count>0),
         label + ' must encounter both Samurai patterns before victory');
     }
-    assert.ok(r.alliedHQ > 0);
+    assert.equal(r.alliedHQ,r.fronts,label+' cleared with a lost allied HQ');
     // A smaller escort must help without doing most of the fighting.
     const damageWithCommando = r.damage - r.offFrontAlliedDamage;
     assert.ok(r.playerDamage > damageWithCommando * .45 && r.armyDamage > 0,

@@ -10,7 +10,7 @@ import {newEncounter,updateEncounter,bossImpact,droneCover,updateDrone} from './
 import {sapperPack,punish,parry,counter} from './counters.js';
 import {focusDamage,motionClock,nearMiss,rollSpeed,rollThrough,startMotion} from './movement.js';
 import {plateFor,plateDamage,weakPoint} from './armor.js';
-import {buildLine,outerLine,sendColumn,frontLimit,enemyCount,objectiveFell,updateBossArrival,repelBoss,RETREAT_SECONDS} from './campaign.js';
+import {buildLine,outerLine,sendColumn,frontLimit,enemyCount,objectiveFell,lostHQFront,updateBossArrival,repelBoss,RETREAT_SECONDS} from './campaign.js';
 import {saveCheckpoint} from './checkpoints.js';
 import {preview,forwardPost,musterPoint,solidApproach,SQUAD_SPACING,TEAM_HEALTH,inCommand,breakFormation} from './squads.js';
 import {strongholdFalls,updateEntrance} from './finale.js';
@@ -232,10 +232,17 @@ export class Game {
   }
   this.updateBullets(dt);updateDevices(this,dt);this.updatePickups(dt);this.updateDeaths(dt);this.updateEffects(dt);
   if(this.phase!=='playing')return;
-  const enemyBases=this.entities.filter(e=>e.type==='base'&&e.team<0&&e.hp>0);
-  if(!this.entities.some(e=>e.type==='base'&&e.team>0&&e.hp>0)){this.phase='defeat';this.reason='Your headquarters have fallen.';this.emit('defeat');}
-  else if(this.stage==='stronghold'&&!enemyBases.length&&this.player.alive&&this.firstClash&&!this.withdrawal)strongholdFalls(this);
-  else if(!enemyBases.length&&this.firstClash&&this.missionBoss?.hp<=0&&this.lives>0){
+  // Resolve HQ losses before victory, the courtyard transition or a new checkpoint.
+  const lost=lostHQFront(this);
+  if(lost!==null){
+   this.phase='defeat';
+   this.reason=this.mission.lanes>1?`Your HQ on Front ${lost+1} was destroyed.`:'Your HQ was destroyed.';
+   this.emit('defeat');
+   return;
+  }
+  const cleared=!this.entities.some(e=>e.type==='base'&&e.team<0&&e.hp>0);
+  if(this.stage==='stronghold'&&cleared&&this.player.alive&&this.firstClash&&!this.withdrawal)strongholdFalls(this);
+  else if(cleared&&this.firstClash&&this.missionBoss?.hp<=0&&this.lives>0){
    this.phase='victory';this.completionTime=this.time;this.emit('victory');
    this.bullets=[];this.delayed=this.delayed.filter(d=>!d.damage);
    this.checkpointNotice=null;this.banner=null;
@@ -1062,6 +1069,10 @@ export class Game {
   // Allies can break plates, but the commander must engage each boss.
   if(e===this.missionBoss&&!e.playerContribution&&(team!==1||shooter!=='player'))return 0;
   const dealt=Math.min(e.hp,amount);e.hp-=dealt;e.hurt=.14;e.interrupted=1.3;
+  if(e.type==='base'&&e.team>0&&e.hp>0){
+   if(!(e.alertUntil>this.time))this.emit('warning',{hqLane:e.lane});
+   e.alertUntil=this.time+4;
+  }
   flinch(this,e,impact.knockX??impact.vx,Math.min(1,.45+dealt/e.maxHp*1.6));
   if(e.type==='player'){const dir=Math.sign(impact.knockX??impact.vx??-e.facing)||-e.facing;e.hitReaction={age:0,dir,x:clamp(impact.x??e.x,e.x-e.w*.5,e.x+e.w*.5),y:clamp(impact.y??e.y-e.h*.58,e.y-e.h,e.y-4),kind:impact.kind||'rifle'};e.hurt=.2;e.invulnerable=this.difficulty.hitGrace;this.emit('hurt');this.screenShake=Math.max(this.screenShake,1.8);}
   if(team>0){

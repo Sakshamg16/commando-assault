@@ -58,13 +58,33 @@ test('checkpoint restores a single battle graph, cash, loadout and RNG without a
  }
 });
 
+test('a remote HQ warns once per attack and a fatal hit cannot replace a safe checkpoint',()=>{
+ const g=new Game().start(2);
+ const home=g.entities.find(e=>e.type==='base'&&e.team>0&&e.lane===2);
+ const target=g.entities.find(e=>e.type==='base'&&e.team<0);
+ g.player.x=2100;g.update(1/60);
+ const safe=g.checkpoint;
+ assert.ok(safe);const banner=g.banner;
+ g.damage(home,90,-1,'unit');g.damage(home,100,-1,'unit');
+ assert.equal(g.banner,banner);assert.ok(home.alertUntil>g.time);
+ assert.deepEqual(g.events.filter(e=>e.type==='warning').map(e=>e.hqLane),[2]);
+ g.damage(target,target.hp,1);g.damage(home,home.hp,-1,'unit');
+ g.update(1/60);
+ assert.equal(g.phase,'defeat');assert.equal(g.checkpoint,safe);
+ assert.ok(retryCheckpoint(g));g.update(1/60);
+ assert.equal(g.phase,'playing');assert.equal(g.reason,null);
+ assert.equal(g.snapshot().alliedHQ,3);assert.equal(g.snapshot().enemyHQ,3);
+});
+
 test('retry the Last Stand directly without transferring a second escort or repeating the siege',()=>{
  const g=new Game(19).start(4);g.dispatch(5);
  g.player.x=2100;g.updateSpawns(0);g.damage(g.missionBoss,1e7,1);
  for(const e of g.entities.filter(e=>e.type==='base'&&e.team<0))g.damage(e,e.hp,1);
  for(let i=0;i<350;i++)g.update(1/60);
  assert.equal(g.checkpoint.label,'The Last Stand');assert.equal(g.bossCount,2);
- g.phase='defeat';assert.equal(retryCheckpoint(g),true);
+ const camp=g.entities.find(e=>e.type==='base'&&e.team>0);
+ g.damage(camp,camp.hp,-1,'boss');g.update(1/60);
+ assert.equal(g.phase,'defeat');assert.equal(retryCheckpoint(g),true);
  assert.equal(g.stage,'lastStand');assert.equal(g.mission.lanes,1);
  assert.equal(g.entities.filter(e=>e.type==='boss').length,1);
  assert.equal(g.entities.filter(e=>e.type==='unit'&&e.team>0).length,3);

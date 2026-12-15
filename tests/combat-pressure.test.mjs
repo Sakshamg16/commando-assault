@@ -207,8 +207,6 @@ test('a lost life regroups behind a passed, intact tower without skipping a brea
  assert.ok(p.x<towers.at(-1).x);
  const base=g.entities.find(e=>e.type==='base'&&e.lane===2&&e.team===1);
  p.x=base.x+210;g.regroup();assert.equal(p.x,base.x+125);
- base.hp=0;p.x=4200;g.regroup();
- assert.ok(p.lane!==2);assert.equal(p.x,base.x+125);
 });
 
 test('beating a boss earns one timed opening for the commando across HQs',()=>{
@@ -300,11 +298,20 @@ test('fixed defenses can slow down a boss but are less effective than a mobile s
  }
 });
 
-test('the first respawn frame shows the new post even when changing roads under attack',()=>{
+test('an HQ lost during respawn ends the mission before the commando can regroup elsewhere',()=>{
+ const g=new Game().start(2),p=g.player;
+ p.lane=2;p.invulnerable=0;g.damage(p,p.hp,-1,'unit');
+ assert.equal(g.lives,2);assert.equal(p.alive,false);
+ const base=g.entities.find(e=>e.type==='base'&&e.team===1&&e.lane===2);
+ g.damage(base,base.hp,-1,'unit');
+ for(let i=0;i<160;i++)g.update(dt);
+ assert.equal(g.phase,'defeat');assert.equal(p.alive,false);
+ assert.ok(!g.events.some(e=>e.type==='respawn'));
+});
+
+test('the first respawn frame shows the new post on the same road under attack',()=>{
  const g=new Game().start(2),p=g.player;
  p.x=4500;p.lane=2;p.y=g.ground(p.x,2);p.invulnerable=0;
- const base=g.entities.find(e=>e.type==='base'&&e.team===1&&e.lane===2);
- base.hp=0;
  const boss=g.spawnBoss(2,2);
  boss.x=p.x-565;
  for(let i=0;i<120;i++)g.updateCamera(dt);
@@ -314,9 +321,9 @@ test('the first respawn frame shows the new post even when changing roads under 
   g.updatePlayer(dt,{});
   if(!p.alive)g.updateCamera(dt);
  }
- assert.ok(p.alive&&p.lane!==2);
+ assert.ok(p.alive&&p.lane===2);
  assert.ok(p.x-g.camera.x>=145&&p.x-g.camera.x<=405);
  assert.equal(p.y-g.camera.y,450);
- assert.equal(g.camera.bossShift,0);
+ assert.equal(Math.abs(g.camera.bossShift),0);
  assert.equal(p.invulnerable,3);
 });

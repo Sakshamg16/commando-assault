@@ -93,16 +93,24 @@ function onFinalApproach(g,bases){
   (towers.length<=1&&p.x>=outerLine(g,p.lane)-750);
 }
 
+// The courtyard has one active front after the three-road siege.
+export function lostHQFront(g){
+ for(let lane=0;lane<g.mission.lanes;lane++){
+  if(!g.entities.some(e=>e.type==='base'&&e.team>0&&e.lane===lane&&e.hp>0))return lane;
+ }
+ return null;
+}
+
 export function updateBossArrival(g,bases){
  const p=g.player;
  if(!p.alive||g.missionBoss||g.withdrawal||g.stage==='entrance'||g.stage==='lastStand')return;
- if(!g.entities.some(e=>e.type==='base'&&e.team>0&&e.hp>0))return;
  const opening=!g.firstClash;
  if(opening){
   if(p.x<contactLine(g,p.lane)&&!g.captured&&!g.lineBroken&&
     bases.length===g.mission.lanes&&bases.every(b=>b.hp===b.maxHp))return;
  }else if(g.stage==='stronghold'||!onFinalApproach(g,bases))return;
 
+ if(lostHQFront(g)!==null)return;
  const boss=g.spawnBoss(g.mission.bosses[0],p.lane,opening);
  // Leave room for the warning even if the commander rushes the HQ.
  boss.x=p.x+510<=WORLD_WIDTH-195?p.x+510:p.x-465;

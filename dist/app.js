@@ -283,6 +283,7 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
   if(event.type==='rare')announce('Rare drop. '+WEAPON_MAP[event.id].name+'. '+event.hint);
   if(event.type==='radio')announce(event.line+' '+event.reward);
   if(event.type==='supplyCut')announce(event.service+' offline across all fronts.');
+  if(event.type==='warning'&&event.hqLane!=null)announce('HQ under attack on Front '+(event.hqLane+1)+'.');
   if(event.type==='checkpoint'){
    const boss=game.missionBoss;
    let message='Checkpoint saved · '+event.label;

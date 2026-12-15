@@ -54,7 +54,7 @@ test('entrance is pausable and a clean courtyard preserves progress and one esco
  g.dispatch(6);g.collectWeapon('dominator');g.ammo.dominator=1;
  g.lives=2;p.hp=90;p.lane=2;p.jumpTargetLane=2;p.grounded=false;p.y=g.ground(p.x,2)-85;
  p.frozenUntil=32;p.climbing=true;g.pickups=[];
- bases(g,1)[0].hp=0;
+ bases(g,1)[0].hp=1;
  breach(g);
  const {score,money}=g,loadout=[...g.loadout];
  assert.equal(g.dispatch(0),false);
@@ -127,7 +127,7 @@ test('losing a life at the breach waits for a respawn without refunding a life',
 test('last life or allied HQ loss takes priority over the transition',()=>{
  for(const loss of ['hq','life']){
   const g=new Game().start(4);
-  if(loss==='hq')for(const b of bases(g,1))b.hp=0;
+  if(loss==='hq')g.damage(bases(g,1)[1],1e7,-1,'unit');
   else{g.lives=1;g.player.invulnerable=0;g.damage(g.player,1e6,-1);}
   breach(g);finishEntrance(g);
   assert.equal(g.phase,'defeat');assert.equal(g.missionBoss,null);

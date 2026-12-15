@@ -158,6 +158,19 @@ export class Renderer {
   if(!g.player.alive&&g.phase==='playing'&&g.time-g.player.deadAt>1.25){c.save();c.globalAlpha=clamp((g.time-g.player.deadAt-1.25)*2,0,1);c.fillStyle='#101a1544';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);this.text(g.lives>0?'REGROUPING…':'COMMANDO DOWN',512,330,32,'#ffe8b4','center',800);this.text(`${g.lives} ${g.lives===1?'LIFE':'LIVES'} REMAINING`,512,358,18,'#dddfc6','center');c.restore();}
   if(g.stage)finaleOverlay(this,g);
   if(bar)encounterLabel(this,boss,bar);
+  if(g.phase==='playing'&&g.stage!=='entrance'){
+   const threatened=g.entities.filter(e=>e.alertUntil>g.time&&e.hp>0);
+   if(threatened.length){
+    // Keep every threatened road visible even while the boss has the main banner.
+    const status=threatened.map(e=>`FRONT ${e.lane+1}  ${Math.max(1,Math.floor(100*e.hp/e.maxHp))}%`).join('  /  ');
+    const label='HQ UNDER ATTACK   ·   '+status;
+    c.save();c.font='800 14px "Barlow Condensed",Arial,sans-serif';
+    const y=VIEW.top+(bar||g.banner||boss?.hp>0?61:9),w=Math.min(466,Math.ceil(c.measureText(label).width)+32);
+    c.fillStyle='#421c16f5';c.fillRect(512-w/2,y,w,28);
+    c.fillStyle='#ff9365';c.fillRect(512-w/2,y,4,28);
+    c.fillStyle='#ffe1a6';c.textAlign='center';c.fillText(label,512,y+19,w-32);c.restore();
+   }
+  }
   if(g.phase==='playing'&&g.player.alive&&g.stage!=='entrance')this.crosshair(g);
  }
  background(g){const c=this.ctx,im=art['mission'+(g.mission.id+1)];if(!im){c.fillStyle='#222c23';c.fillRect(0,0,1024,768);return;}const sh=im.height,sw=Math.min(im.width,sh*1024/610),sx=clamp(g.camera.x/(WORLD_WIDTH-1024),0,1)*(im.width-sw);c.drawImage(im,sx,0,sw,sh,0,VIEW.top,1024,VIEW.bottom-VIEW.top);c.fillStyle=g.mission.id===2?'#15282944':'#18211a12';c.fillRect(0,VIEW.top,1024,VIEW.bottom-VIEW.top);}
@@ -497,6 +510,9 @@ export class Renderer {
      const base=e.type==='base',ih=g.mission.lanes>1?(base?20:16):(base?40:30),iw=base?ih*.78:ih*.68;
      c.save();c.globalAlpha=alive?.22+.78*clamp(e.hp/e.maxHp,0,1):.2;c.drawImage(this.mapIcon('fortifications',base?(e.fortSprite??(e.team>0?4:5)):(e.tier||0),col),px-iw/2,py-ih,iw,ih);c.restore();
      if(alive&&e.hp<e.maxHp){c.fillStyle='#19231a';c.fillRect(px-iw/2,py+1,iw,2);c.fillStyle=col;c.fillRect(px-iw/2,py+1,iw*e.hp/e.maxHp,2);}
+     if(base&&alive&&e.alertUntil>g.time){
+      c.strokeStyle='#ff9b62';c.lineWidth=2;c.strokeRect(px-iw/2-2,py-ih-1,iw+4,ih+5);
+     }
     }else if(alive){c.fillStyle=col;if(e.air){c.beginPath();c.moveTo(px-4,py-10);c.lineTo(px+4,py-10);c.lineTo(px,py-14);c.closePath();c.fill();}else if(e.sprite>=0){c.fillRect(px-3,py-4,6,3);c.fillRect(px-1,py-6,3,2);}else{c.fillRect(px-1,py-5,2,5);}}
    }
   }

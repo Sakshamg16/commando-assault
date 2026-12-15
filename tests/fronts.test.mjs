@@ -82,7 +82,24 @@ test('the return follows the last surviving HQ and the state of its defenses',()
  }
 });
 
-test('a defeated boss stays down and simultaneous HQ losses give one result',()=>{
+test('losing any single allied HQ ends the mission even on a different road',()=>{
+ for(const {id,lanes} of MISSIONS)for(let lane=0;lane<lanes;lane++){
+  const g=new Game().start(id);
+  g.player.lane=(lane+1)%lanes;
+  const hq=g.entities.find(e=>e.type==='base'&&e.team>0&&e.lane===lane);
+  g.damage(hq,hq.hp-1,-1,'unit');g.update(dt);
+  assert.equal(g.phase,'playing');assert.equal(hq.hp,1);
+  g.hit(hq,100,{team:-1,shooter:'unit',structure:1,kind:'cannon',lane});
+  g.update(dt);g.update(dt);
+  assert.equal(g.phase,'defeat');assert.equal(g.lives,3);
+  assert.equal(g.snapshot().alliedHQ,lanes-1);
+  if(lanes>1)assert.ok(g.reason.includes('Front '+(lane+1)));
+  assert.equal(g.events.filter(e=>e.type==='defeat').length,1);
+  assert.ok(!g.events.some(e=>e.type==='victory'||e.type==='strongholdFall'));
+ }
+});
+
+test('a defeated boss stays down and a single allied HQ loss overrides a simultaneous victory',()=>{
  const g=new Game().start(2);
  g.player.x=2100;g.updateSpawns(0);g.damage(g.missionBoss,1e7,1);
  for(const b of g.entities.filter(e=>e.type==='base'&&e.team<0))g.damage(b,b.lane?b.hp:1,1);
@@ -90,9 +107,10 @@ test('a defeated boss stays down and simultaneous HQ losses give one result',()=
  for(let i=0;i<4;i++){
   g.updateSpawns(dt);assert.equal(g.bossCount,2);
  }
- for(const e of g.entities)if(e.type==='base')e.hp=0;
+ for(const e of g.entities)if(e.type==='base'&&(e.team<0||e.lane===1))e.hp=0;
  g.update(dt,{});
  assert.equal(g.phase,'defeat');
+ assert.equal(g.snapshot().alliedHQ,2);
  assert.deepEqual(g.events.filter(e=>['defeat','victory'].includes(e.type)).map(e=>e.type),['defeat']);
 });
 

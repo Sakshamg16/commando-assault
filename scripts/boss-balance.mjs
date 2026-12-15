@@ -8,6 +8,7 @@ import {createDriver} from './driver.mjs';
 // A stocked ammo cache replaces the ammo from enemy drops in the campaign.
 function trial(mission,seed,evade){
  const g=new Game(seed).start(mission,'regular'),p=g.player;
+ g.mission={...g.mission,lanes:1};
  g.entities=g.entities.filter(e=>e.type==='base'&&e.team===1&&e.lane===0);
  g.updateSpawns=()=>{};
  // Stage hazards and interactive defenses are exercised by the campaign runs.

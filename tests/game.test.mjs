@@ -273,7 +273,7 @@ test('a manual wave reaches quiet and contested fronts and leaves existing troop
  const g=new Game().start(2);
  const existing=g.spawnUnit(7,1,1,1600);
  for(const e of g.entities){
-  if(e.team<0&&e.lane===0 || e.team>0&&e.type==='base'&&e.lane===2)e.hp=0;
+  if(e.team<0&&e.lane===0 || e.team>0&&e.type==='turret'&&e.lane===2)e.hp=0;
  }
  g.money=75000;
  g.selectedUnit=5;
