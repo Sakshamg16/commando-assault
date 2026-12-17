@@ -1,5 +1,19 @@
 # Game verification
 
+## One checkpoint retry per level · 17 December 2026
+
+Chromium, Firefox and WebKit passed the retry checks in the first mission. The browser tests triggered deaths and HQ losses, then used the on-screen controls. Pause and defeat shared one retry. Defeat before the first checkpoint or after spending the retry offered a full restart. The [campaign tests](../tests/campaign.test.mjs) also checked that ordinary respawns preserve live progress and that entering the Last Stand cannot restore a spent retry.
+
+The [recovery runs](../scripts/checkpoint-balance.mjs) cleared every mission on every difficulty at least once. These results describe the scripted runs only.
+
+| Difficulty | Attempts | Wins without a retry | Wins after one retry |
+| --- | ---: | ---: | ---: |
+| Recruit | 15 | 15 | 0 |
+| Regular | 15 | 13 | 1 |
+| Veteran | 25 | 12 | 6 |
+
+The separate 40-run balance check recorded 10/10 supported wins on Recruit, 8/10 on Regular and 4/10 on Veteran. The star challenge runs earned all 15 stars.
+
 ## Two boss encounters per mission · 15 December 2026
 
 Chromium and WebKit both finished all five missions on Regular using the [campaign driver](../scripts/driver.mjs) with seed 42, fixed 60 Hz simulation steps and accelerated rendering. Each mission had exactly two appearances of its signature boss. The commander damaged the boss in each fight and saw all three phases on the return. Neither run needed a checkpoint retry.

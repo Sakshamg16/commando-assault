@@ -137,6 +137,6 @@ test('the result explains why a deathless star was missed on this attempt',()=>{
  g.stats.deaths++;assert.equal(survivalDetail(g),'1 life lost');
  g.stats.deaths++;assert.equal(survivalDetail(g),'2 lives lost');
  g.retries++;assert.equal(survivalDetail(g),'1 checkpoint retry');
- g.stats.deaths=0;g.retries++;
- assert.equal(survivalDetail(g),'2 checkpoint retries');
+ g.stats.deaths=0;
+ assert.equal(survivalDetail(g),'1 checkpoint retry');
 });

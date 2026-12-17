@@ -22,7 +22,8 @@ function play(id,seed,{difficulty,interval,error}){
  for(let frame=0;frame<60*1400;frame++){
   if(g.phase==='victory')break;
   if(g.phase==='defeat'){
-   if(g.retries>=4||!retryCheckpoint(g))break;
+   if(!retryCheckpoint(g))break;
+   assert.equal(g.retries,1,label);
    assert.equal(g.lives,3,label);
    assert.equal(g.player.hp,g.player.maxHp,label);
   }
@@ -61,5 +62,5 @@ for(const policy of policies){
   }
  }
  console.log(policy.difficulty+' · '+completed+'/'+(policy.seeds.length*MISSIONS.length)+
-  ' wins · '+firstTry+' first attempts · '+recovered+' after retries');
+  ' wins · '+firstTry+' first attempts · '+recovered+' after one retry');
 }

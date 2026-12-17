@@ -3,7 +3,7 @@ import {stars,orders,trackChallenge,showAwards} from './record-ui.js';
 import {openLocker,equipLook,updateTally} from './locker.js';
 import {isRare,STYLES} from './weapon-styles.js';
 import {directionTap} from './movement.js';
-import {retryCheckpoint} from './checkpoints.js';
+import {canRetryCheckpoint,retryCheckpoint} from './checkpoints.js';
 import {ROLES} from './squads.js';
 import {loadArt,drawMenu,spriteURL} from './assets.js';
 import {Game,clamp} from './simulation.js';
@@ -136,14 +136,16 @@ function resumeCheckpoint(){
  if(!retryCheckpoint(game))return;
  report=null;challengeMark=objective(game).count;
  finished=false;accumulator=0;audio.start(game.mission.id);show('game');updateHud();
- announce('Resuming from '+game.checkpoint.label);
+ announce('Resuming from '+game.checkpointNotice.label+'. Three lives. No retries left.');
 }
 function pause(){if(game.phase==='playing'){
+ game.setPause();
  trackChallenge(game,practice);
- const retry=$('[data-action="checkpoint"]');
- retry.classList.toggle('hidden',!game.checkpoint);
- if(game.checkpoint)retry.textContent='RETRY · '+game.checkpoint.label.toUpperCase();
- game.setPause();audio.stop();show('pause-screen');}}
+ const available=canRetryCheckpoint(game);
+ $('#pause-screen .eyebrow').textContent=available?'1 RETRY LEFT · '+game.checkpoint.label.toUpperCase():
+  game.retries?'NO RETRIES LEFT':'RETRY UNLOCKS AT FIRST CHECKPOINT';
+ $('[data-action="checkpoint"]').classList.toggle('hidden',!available);
+ audio.stop();show('pause-screen');}}
 function resume(){if(game.phase==='paused'){game.setPause(false);audio.start(game.mission.id,true);show('game');}}
 function modal(id){if(game.phase==='playing'){pause();returnScreen='pause-screen';}else returnScreen=screen;show(id);}
 function syncSoundButtons(){
@@ -173,14 +175,18 @@ async function fullscreen(){try{if(document.fullscreenElement)await document.exi
 function result(){
  recordOutcome();finished=true;const win=game.phase==='victory';audio.finish(win);
  const summary=showAwards(game,report);
+ const available=canRetryCheckpoint(game);
  const allDone=win&&selectedMission===4;$('#result-label').textContent=win?'FRONT SECURED':'MISSION FAILED';$('#result-title').textContent=allDone?'ASSAULT COMPLETE':win?'MISSION COMPLETE':'REGROUP & RETURN';$('#result-message').textContent=allDone?'The Warlord Samurai is down. The last stronghold has fallen.':win?`${MISSIONS[selectedMission].setting} is secured. Your army is ready for the next front.`:game.reason||'Your assault has been repelled.';
+ if(!win)$('#result-message').textContent+=available?' One retry left at '+game.checkpoint.label+'.':
+  game.retries?' No retries left.':' No checkpoint reached.';
  if(win&&practice)$('#result-label').textContent='PRACTICE  ·  FRONT SECURED';
- const duration=game.completionTime??game.time,mins=Math.floor(duration/60),secs=Math.floor(duration%60);$('#result-stats').innerHTML=`<div><strong>${mins}:${String(secs).padStart(2,'0')}</strong><small>TIME</small></div><div><strong>${game.stats.kills}</strong><small>KILLS + ASSISTS</small></div><div><strong>${game.stats.bestStreak}</strong><small>BEST STREAK</small></div><div><strong>${game.stats.deployments}</strong><small>SQUADS</small></div><div><strong>${game.score.toLocaleString()}</strong><small>SCORE</small></div>`;$('#result-primary').textContent=allDone?'RETURN TO OPERATIONS':win?'NEXT MISSION ▶':game.checkpoint?'RETRY · '+game.checkpoint.label.toUpperCase():'TRY AGAIN ▶';
+ const duration=game.completionTime??game.time,mins=Math.floor(duration/60),secs=Math.floor(duration%60);$('#result-stats').innerHTML=`<div><strong>${mins}:${String(secs).padStart(2,'0')}</strong><small>TIME</small></div><div><strong>${game.stats.kills}</strong><small>KILLS + ASSISTS</small></div><div><strong>${game.stats.bestStreak}</strong><small>BEST STREAK</small></div><div><strong>${game.stats.deployments}</strong><small>SQUADS</small></div><div><strong>${game.score.toLocaleString()}</strong><small>SCORE</small></div>`;
+ $('#result-primary').textContent=allDone?'RETURN TO OPERATIONS':win?'NEXT MISSION ▶':available?'RETRY CHECKPOINT ▶':'RESTART MISSION ▶';
  const exit=$('#result-exit');
  exit.dataset.action=allDone?'menu':'missions';
  exit.textContent=allDone?'MAIN MENU':'MISSION SELECT';
  $('#result-retry').textContent=win?'REPLAY MISSION':'RESTART MISSION';
- $('#result-retry').classList.toggle('hidden',!win&&!game.checkpoint);
+ $('#result-retry').classList.toggle('hidden',!win&&!available);
  show('result-screen');announce($('#result-title').textContent+' '+summary);
 }
 function initArmy(){const bar=$('#unit-bar');for(let i=0;i<UNITS.length;i++){const u=UNITS[i],b=document.createElement('button');b.className='unit-button';b.type='button';b.setAttribute('aria-label',`${u.name}, ${ROLES[i]}, ${formatMoney(u.cost)}`);b.innerHTML=`<img src="${u.sprite<0?spriteURL('infantry',0,2):spriteURL('vehicles',u.sprite)}" alt=""><span>${u.cost.toLocaleString()}</span>`;
@@ -229,7 +235,7 @@ for(const e of document.querySelectorAll('[data-action]'))e.addEventListener('cl
  }else if(a==='close-locker')leaveLocker();
  else if(a==='equip'){
   if(equipLook(progress)){save();leaveLocker();}
- }else if(a==='continue'){practice=false;$('#practice').checked=false;briefing(progress.unlocked);}else if(a==='menu')menu();else if(a==='missions')missions();else if(a==='start')start();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='checkpoint')resumeCheckpoint();else if(a==='retry')start();else if(a==='next'){if(game.phase==='defeat'&&game.checkpoint)resumeCheckpoint();else if(game.phase==='defeat')start();else if(selectedMission===4)missions();else briefing(selectedMission+1);}else if(a==='armory'){showWeapons(false);show('armory-screen');}else if(a==='help')modal('help-screen');else if(a==='settings')modal('settings-screen');else if(a==='back')show(returnScreen);else if(a==='mute')mute();else if(a==='mute-music')toggleFrontMusic();else if(a==='fullscreen')fullscreen();});
+ }else if(a==='continue'){practice=false;$('#practice').checked=false;briefing(progress.unlocked);}else if(a==='menu')menu();else if(a==='missions')missions();else if(a==='start')start();else if(a==='pause')pause();else if(a==='resume')resume();else if(a==='checkpoint')resumeCheckpoint();else if(a==='retry')start();else if(a==='next'){if(canRetryCheckpoint(game))resumeCheckpoint();else if(game.phase==='defeat')start();else if(selectedMission===4)missions();else briefing(selectedMission+1);}else if(a==='armory'){showWeapons(false);show('armory-screen');}else if(a==='help')modal('help-screen');else if(a==='settings')modal('settings-screen');else if(a==='back')show(returnScreen);else if(a==='mute')mute();else if(a==='mute-music')toggleFrontMusic();else if(a==='fullscreen')fullscreen();});
 for(const e of document.querySelectorAll('[data-character]'))e.addEventListener('click',()=>{character=Number(e.dataset.character);updateCharacter();save();});
 $('#practice').addEventListener('change',missions);
 for(const [key,value]of [['music',audio.musicVolume],['sfx',audio.sfxVolume]]){$('#'+key).value=Math.round(value*100);$('#'+key+'-value').textContent=Math.round(value*100)+'%';$('#'+key).addEventListener('input',()=>{const v=Number($('#'+key).value);if(key==='music')audio.musicVolume=v/100;else audio.sfxVolume=v/100;$('#'+key+'-value').textContent=v+'%';applySoundSettings();});}
@@ -284,9 +290,9 @@ function loop(time){const elapsed=Math.min((time-lastTime)/1000||1/60,.1);lastTi
   if(event.type==='radio')announce(event.line+' '+event.reward);
   if(event.type==='supplyCut')announce(event.service+' offline across all fronts.');
   if(event.type==='warning'&&event.hqLane!=null)announce('HQ under attack on Front '+(event.hqLane+1)+'.');
-  if(event.type==='checkpoint'){
+  if(event.type==='checkpoint'||event.type==='milestone'){
    const boss=game.missionBoss;
-   let message='Checkpoint saved · '+event.label;
+   let message=(event.type==='checkpoint'?'Checkpoint saved · ':'')+event.label;
    if(game.withdrawal&&game.banner?.bossArrival)message+='. '+game.banner.detail;
    else if(boss?.hp>0&&!boss.playerContribution)message+='. Hit the boss on front '+(boss.lane+1)+' to let your allies damage it.';
    announce(message);

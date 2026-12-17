@@ -135,7 +135,7 @@ export class Renderer {
   if(g.checkpointNotice?.until>g.time){
    c.save();c.globalAlpha=clamp((g.checkpointNotice.until-g.time)*2,0,1);
    c.fillStyle='#162a23ee';c.fillRect(16,VIEW.top+9,250,38);
-   this.text('✓  CHECKPOINT',27,VIEW.top+25,13,'#a1e699');
+   this.text(g.retries?'RETRY USED  ·  3 LIVES':'✓  CHECKPOINT  ·  1 RETRY LEFT',27,VIEW.top+25,13,'#a1e699');
    this.text(g.checkpointNotice.label.toUpperCase(),27,VIEW.top+41,12,'#eeead2');c.restore();
   }
   if(g.banner?.bossArrival&&!bar){

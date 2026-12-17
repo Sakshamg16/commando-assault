@@ -20,7 +20,7 @@ export function trackChallenge(g,practice){
 }
 
 export function survivalDetail(g){
- if(g.retries)return g.retries===1?'1 checkpoint retry':g.retries+' checkpoint retries';
+ if(g.retries)return '1 checkpoint retry';
  const deaths=g.stats.deaths;
  return deaths===0?'No deaths or retries':deaths===1?'1 life lost':deaths+' lives lost';
 }

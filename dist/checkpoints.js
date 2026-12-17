@@ -10,19 +10,24 @@ export function saveCheckpoint(g){
  if(!g.pendingCheckpoint||g.phase!=='playing'||!g.player.alive||g.stage==='entrance')return;
  const label=g.pendingCheckpoint;
  g.pendingCheckpoint=null;
- const {checkpoint,events,difficulty,particles,impacts,texts,discharges,banner,...state}=g;
+ // Keep announcing boss encounters after the mission's only retry is spent.
+ if(g.retries){g.emit('milestone',{label});return;}
+ const {checkpoint,retries,events,difficulty,particles,impacts,texts,discharges,banner,...state}=g;
  const clean=Object.fromEntries(Object.entries(state).filter(([,v])=>typeof v!=='function'));
  g.checkpoint={label,difficulty:Object.keys(DIFFICULTY).find(k=>DIFFICULTY[k]===difficulty),state:structuredClone(clean)};
  g.checkpointNotice={label,until:g.time+2.8};
  g.emit('checkpoint',{label});
 }
 
+export function canRetryCheckpoint(g){
+ return g.retries===0&&!!g.checkpoint&&(g.phase==='paused'||g.phase==='defeat');
+}
+
 export function retryCheckpoint(g){
+ if(!canRetryCheckpoint(g))return false;
  const checkpoint=g.checkpoint;
- if(!checkpoint||!['paused','defeat'].includes(g.phase))return false;
- const retries=g.retries+1;
  Object.assign(g,structuredClone(checkpoint.state),{
-  checkpoint,retries,difficulty:DIFFICULTY[checkpoint.difficulty],events:[],texts:[],
+  checkpoint:null,retries:1,difficulty:DIFFICULTY[checkpoint.difficulty],events:[],texts:[],
   particles:[],impacts:[],discharges:[],banner:null,screenShake:0,reason:null,
   lives:3,phase:'playing',checkpointNotice:{label:checkpoint.label,until:checkpoint.state.time+2.5}
  });

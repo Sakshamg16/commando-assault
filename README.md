@@ -31,6 +31,8 @@ Open [the game](http://127.0.0.1:4173/) in a desktop browser and choose **Deploy
 
 **Losing even one allied HQ ends the mission.** Destroy every enemy HQ, drive the boss back in the first fight and defeat it when it returns.
 
+You get **three lives and one retry per level**. The battle continues when you respawn. Use your retry from Pause or after defeat to return to the latest checkpoint with three lives. Once it's spent, a defeat means restarting the level from the beginning.
+
 | Action | Controls |
 | --- | --- |
 | Move left or right | **A / D** |
